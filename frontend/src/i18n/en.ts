@@ -970,7 +970,6 @@ export const en = {
   widget: { none: 'No routines today', next: 'Next' },
   tests: {
     kicker: 'Performance',
-    title: 'Fitness tests',
     none: 'No test yet - one test day shows where you stand compared with amateurs and pros.',
     lastOk: 'Last test {date} · next around {next}',
     retest: 'Last test {n} days ago - time to retest',
@@ -1646,7 +1645,6 @@ export const en = {
     toast: { saved: 'Match saved - it counts towards your training load.' },
   },
   sleep: {
-    title: 'Sleep',
     range: 'Period',
     ranges: { week: '7 days', month: '30 days', all: 'All time' },
     chart: 'Hours of sleep',
@@ -1954,7 +1952,6 @@ export const en = {
       savedOffline: 'Profile saved - syncs when you are online',
     },
     analysis: {
-      title: 'Coach review',
       intro: 'The coach looks at your load, strength, speed, recovery and matches - with exact numbers - and tells you what matters most.',
       runFull: 'Full analysis',
       runWeek: 'Week review',

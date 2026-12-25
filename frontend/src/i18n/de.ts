@@ -971,7 +971,6 @@ export const de: Messages = {
   widget: { none: 'Heute keine Routinen', next: 'Als Nächstes' },
   tests: {
     kicker: 'Leistung',
-    title: 'Leistungstests',
     none: 'Noch kein Test - ein Testtag zeigt, wo du im Vergleich zu Amateuren und Profis stehst.',
     lastOk: 'Letzter Test {date} · nächster etwa {next}',
     retest: 'Letzter Test vor {n} Tagen - Zeit für einen neuen',
@@ -1647,7 +1646,6 @@ export const de: Messages = {
     toast: { saved: 'Spiel gespeichert - es zählt zur Trainingsbelastung.' },
   },
   sleep: {
-    title: 'Schlaf',
     range: 'Zeitraum',
     ranges: { week: '7 Tage', month: '30 Tage', all: 'Gesamt' },
     chart: 'Schlafstunden',
@@ -1955,7 +1953,6 @@ export const de: Messages = {
       savedOffline: 'Profil gespeichert - wird synchronisiert, sobald du online bist',
     },
     analysis: {
-      title: 'Coach-Analyse',
       intro: 'Der Coach schaut auf Belastung, Kraft, Schnelligkeit, Erholung und Spiele - mit exakten Zahlen - und sagt dir, was am meisten zählt.',
       runFull: 'Gesamtanalyse',
       runWeek: 'Wochenbilanz',
