@@ -16,6 +16,7 @@ import { useOnboardingStore } from '@/stores/onboarding';
 import { useRemindersStore } from '@/stores/reminders';
 import { useTourStore } from '@/stores/tour';
 import AppIcon from '@/components/AppIcon.vue';
+import SubPage from '@/components/SubPage.vue';
 import SettingsAccount from './settings/SettingsAccount.vue';
 import SettingsData from './settings/SettingsData.vue';
 import SettingsLook from './settings/SettingsLook.vue';
@@ -55,7 +56,7 @@ const summary = computed<Record<SettingsPage, { text: string; warn?: boolean }>>
 
 // ---------- Wege ----------
 const panel = useTemplateRef<HTMLElement>('panel');
-const pageBody = useTemplateRef<HTMLElement>('pageBody');
+const pageBody = useTemplateRef<InstanceType<typeof SubPage>>('pageBody');
 const close = () => { settingsOpen.value = false; };
 const back = () => { if (settingsPage.value) settingsPage.value = null; else close(); };
 function startTour() { close(); useTourStore().start(); }
@@ -66,7 +67,7 @@ watch(settingsPage, async (next, before) => {
   panel.value.scrollTop = 0;
   panel.value.querySelector<HTMLElement>(next ? '[data-back]' : `[data-settings-page="${before}"]`)?.focus({ preventScroll: true });
 });
-useSwipeNav(pageBody, (dir) => { if (dir < 0) back(); });
+useSwipeNav(computed(() => (pageBody.value?.$el as HTMLElement | undefined) ?? null), (dir) => { if (dir < 0) back(); });
 </script>
 
 <template>
@@ -76,16 +77,14 @@ useSwipeNav(pageBody, (dir) => { if (dir < 0) back(); });
       <div ref="panel" v-sheet-drag="back" class="settings-panel" role="dialog" aria-modal="true" :aria-label="settingsPage ? t(`settings.pages.${settingsPage}`) : t('settings.title')" data-no-sheet-drag data-test="settings">
         <div class="app-header bar-glass">
           <div class="app-header-row">
-            <button v-if="settingsPage" type="button" class="settings-back" data-back data-test="settings-back" @click="back"><AppIcon name="back" />{{ t('settings.title') }}</button>
-            <h2 v-else class="app-title">{{ t('settings.title') }}</h2>
+            <h2 class="app-title">{{ t('settings.title') }}</h2>
             <button type="button" class="sheet-close" :aria-label="t('common.close')" @click="close">✕</button>
           </div>
         </div>
 
-        <div v-if="settingsPage" :key="settingsPage" ref="pageBody" class="settings-body swipe-nav" :data-page="settingsPage">
-          <div class="frame-top"><h2 class="display text-3xl text-white">{{ t(`settings.pages.${settingsPage}`) }}</h2></div>
-          <div class="frame-sheet"><component :is="PAGES[settingsPage].part" /></div>
-        </div>
+        <SubPage v-if="settingsPage" :key="settingsPage" ref="pageBody" :title="t(`settings.pages.${settingsPage}`)" test="settings-back" class="settings-body swipe-nav" :data-page="settingsPage" @back="back">
+          <component :is="PAGES[settingsPage].part" />
+        </SubPage>
 
         <div v-else class="settings-body">
           <div class="frame-top">
