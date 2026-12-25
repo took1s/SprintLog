@@ -234,6 +234,63 @@ describe('1c: Durchgang über Mitternacht', () => {
 });
 
 describe('1d: Rückkehr in die App', () => {
+  const feeling = (date: string) => ({ date, sleep: 4, energy: 4, soreness: 2, mood: 4, sleepHours: 8, note: null, pending: true });
+
+  it('Befinden wird bei der Rückkehr gesendet, auch bei zwei Ereignissen nur einmal', async () => {
+    const puts = recordPuts();
+    const app = signedIn();
+    await app.init();
+    app.user = { userId: 7, username: 'tester' } as typeof app.user;
+    puts.length = 0;
+    app.wellness = [feeling('2026-11-13')];
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('pageshow'));
+    for (let i = 0; i < 5; i++) await tick();
+    expect(puts.map((p) => p.url)).toEqual(['/api/wellness/2026-11-13']);
+    expect(app.wellness[0]!.pending).toBeFalsy();
+  });
+
+  it.each([503, 500, 429, 0])('Befinden, Server antwortet %i: bleibt ausstehend, kein Fehler, nächster Versuch sendet es', async (status) => {
+    let ok = false;
+    const puts = recordPuts(() => { if (ok) return json({}); if (!status) throw new TypeError('Failed to fetch'); return json({ title: 'x' }, status); });
+    const app = signedIn();
+    app.wellness = [feeling('2026-11-13'), feeling('2026-11-12')];
+    await app.pushPendingWellness();
+    expect(app.wellness.map((w) => w.pending)).toEqual([true, true]);
+    ok = true;
+    puts.length = 0;
+    await app.pushPendingWellness();
+    expect(puts).toHaveLength(2);
+    expect(app.wellness.some((w) => w.pending)).toBe(false);
+  });
+
+  it('ein abgelehnter Tag hält die übrigen nicht auf', async () => {
+    const puts = recordPuts((url) => (url.endsWith('2026-11-13') ? json({ title: 'Ungültig' }, 400) : json({})));
+    const app = signedIn();
+    app.wellness = [feeling('2026-11-13'), feeling('2026-11-12')];
+    await app.pushPendingWellness();
+    expect(puts).toHaveLength(2);
+    expect(app.wellness.some((w) => w.pending)).toBe(false);
+  });
+
+  it('Befinden während des Sendens geändert: der neue Wert wird danach gesendet', async () => {
+    let release!: () => void;
+    const puts = recordPuts((_u, n) => (n === 1 ? new Promise((r) => { release = () => r(json({})); }) : json({})));
+    const app = signedIn();
+    app.openCheckIn();
+    app.setWellnessValue('sleep', 2);
+    const first = app.saveCheckIn();
+    await tick();
+    app.openCheckIn();
+    app.setWellnessValue('sleep', 5);
+    const second = app.saveCheckIn();
+    await tick();
+    release();
+    await first; await second;
+    expect(puts.map((p) => p.body.sleep)).toEqual([2, 5]);
+    expect(app.todayWellness).toMatchObject({ sleep: 5, pending: false });
+  });
+
   it('sendet ausstehende Routinen, Zusatz-Einheiten, Ziele, Tests und Tageswerte', async () => {
     const puts = recordPuts();
     const app = signedIn();

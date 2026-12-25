@@ -6,7 +6,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { createApi, type Api, type FieldErrors, forAccount, isApiError } from '../lib/api';
 import { Keys, userKeys, readJson, writeJson, remove, decodeToken, newClientId } from '../lib/storage';
-import { createAckLog, mergeFresh } from '../lib/clientSync';
+import { createAckLog, isTemporaryError, mergeFresh } from '../lib/clientSync';
 import { countUnsent, keepOnlyUnsent } from '../lib/unsent';
 import { syncQueue, queueAsWorkouts, migrateLegacyQueue, QueueStatus, isUpdate } from '../lib/sync';
 import { fetchChanges, mergeChanges, sortHistory } from '../lib/history';
@@ -1238,6 +1238,7 @@ export const useAppStore = defineStore('app', () => {
     else if (pendingCount.value) void syncNow();
     // Ohne Ausstehendes senden die Stores nichts
     for (const store of [routinesStore, plannedStore, goalsStore, athleteStore]) void store.pushPending();
+    void pushPendingWellness();
   }
 
   /**
@@ -2394,7 +2395,16 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  async function pushPendingWellness() {
+  let pushingWellness: Promise<void> | null = null;
+  /** Ausstehendes Befinden senden. Nie parallel: Sonst könnte ein älterer Wert nach dem neueren ankommen. */
+  async function pushPendingWellness(): Promise<void> {
+    while (pushingWellness) await pushingWellness;
+    if (!wellness.value.some((w) => w.pending)) return;
+    pushingWellness = sendWellness().finally(() => { pushingWellness = null; });
+    return pushingWellness;
+  }
+
+  async function sendWellness() {
     const client = api(); // einmal: gilt nur für dieses Konto
     for (const entry of wellness.value.filter((w) => w.pending)) {
       const { date, pending: _pending, updatedAt: _updated, ...body } = entry;
@@ -2403,8 +2413,11 @@ export const useAppStore = defineStore('app', () => {
         wellnessAcks.ack(date);
         entry.pending = false;
       } catch (e) {
-        if (isNetworkError(e)) return;
-        throw e;
+        if (isNetworkError(e)) break;
+        if (isTemporaryError(e)) continue; // Server wacht auf oder ist überlastet: behalten, später erneut
+        // Dauerhaft abgelehnt: melden, aber die übrigen Tage nicht aufhalten
+        entry.pending = false;
+        toast(errorMessage(e), 'error');
       }
     }
     persistWellness();
@@ -2451,9 +2464,7 @@ export const useAppStore = defineStore('app', () => {
     persistWellness();
     c.open = false;
     toast(c.date === localDay(clockDate.value) ? t('wellness.toast.saved') : t('wellness.toast.savedFor', { date: formatDate(c.date, { weekday: 'short', day: 'numeric', month: 'short' }) }), 'success');
-    if (online.value) {
-      try { await pushPendingWellness(); } catch (e) { toast(errorMessage(e), 'error'); }
-    }
+    await pushPendingWellness();
   }
 
   const progressInPlan = computed(() => programProgress(activeProgram.value, allWorkouts.value, clockDate.value));
@@ -3104,7 +3115,7 @@ export const useAppStore = defineStore('app', () => {
     calendarFocus, openCalendarDay, activeProgram, otherPrograms, programInfo, nextPlanKicker, loadInfo, loadZone, planTargets, planProgress, exerciseGroups,
     planWeek, isDeloadNow, currentPrescription, templateFilter, filteredTemplates,
     rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, setWorkoutHealth, logWatchSession, wellness, checkIn, todayWellness, readinessToday, readinessWeek, readinessDays, readinessHint,
-    loadWellness, openCheckIn, setWellnessValue, saveCheckIn, checkInDays, missedYesterday, progressInPlan,
+    loadWellness, pushPendingWellness, openCheckIn, setWellnessValue, saveCheckIn, checkInDays, missedYesterday, progressInPlan,
     pendingCount, failedCount, syncState,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,
     sessionActive, hasSets, isEditing, finishLoad, sessionElapsed, sessionGroups, sessionSummary,
