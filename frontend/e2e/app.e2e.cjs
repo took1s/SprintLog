@@ -794,7 +794,14 @@ test('gym extras: comma decimals, drag & drop order, hold timer for planks, repl
   await plank.locator('input[aria-label="s"]').fill('30');
   await plank.locator('[data-test=start-hold]').click();
   await page.waitForSelector('[data-test=hold-timer]');
+  // +15 s, aus Versehen abgebrochen, zurückgeholt (pausiert), weiter
+  await page.click('[data-test=hold-plus]');
+  await page.click('[data-test=hold-cancel]');
+  await page.waitForSelector('[data-test=hold-timer]', { state: 'detached' });
+  await page.click('[data-test=toast-action]');
+  await page.click('[data-test=hold-timer] button:has-text("Resume")');
   await page.waitForTimeout(4600);
+  assert.match(await page.textContent('[data-test=hold-timer]'), /of 45 s/);
   await page.click('[data-test=hold-done]');
   await page.waitForSelector('[data-test=hold-timer]', { state: 'detached' });
   await plank.locator('[data-test=set-row]').waitFor();

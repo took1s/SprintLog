@@ -433,6 +433,10 @@ export const ru: Messages = {
   },
   timer: {
     label: 'Таймер отдыха',
+    minusShort: '−15 с',
+    plusShort: '+15 с',
+    closed: 'Таймер закрыт',
+    restore: 'Вернуть',
     minus: 'Минус 15 секунд',
     plus: 'Плюс 15 секунд',
     stop: 'Остановить таймер',
@@ -667,7 +671,7 @@ export const ru: Messages = {
     player: {
       start: 'Начать', startLong: 'Начать с таймером', exit: 'Остановить рутину', stepOf: 'Шаг {n} из {total}', total: '≈ {n} мин',
       set: 'Подход {n} из {total}', go: 'Поехали', left: 'левая сторона', right: 'правая сторона', switch: 'Смена стороны', rest: 'Отдых', prepare: 'Приготовься',
-      next: 'Дальше', paused: 'Пауза', pause: 'Пауза', resume: 'Продолжить', skip: 'Пропустить', back: 'Назад', plus: '+15 с', doneStep: 'Готово',
+      next: 'Дальше', paused: 'Пауза', pause: 'Пауза', resume: 'Продолжить', skip: 'Пропустить', back: 'Назад', doneStep: 'Готово',
       reps: { one: '{n} повторение', few: '{n} повторения', many: '{n} повторений', other: '{n} повторения' }, noTimer: 'Нажми «Готово», когда сделаешь',
       finishTitle: 'Готово!', finishText: 'Отмечено: {done} из {total} сегодня', close: 'Закрыть', allToday: 'На сегодня всё сделано', nextRound: 'Дальше: {slot} в {time}', nextRoundNoTime: 'Дальше: {slot}', roundDone: '{slot} - готово!', resumed: 'Продолжаем с места, где остановился', restart: 'Сначала', continue: 'Продолжить', again: 'Ещё раз',
     },

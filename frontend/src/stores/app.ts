@@ -1683,6 +1683,19 @@ export const useAppStore = defineStore('app', () => {
     holdTimer.value = { ...h, side: 2, firstSide: seconds, target: Math.max(1, Math.round(seconds)), startedAt: Date.now(), pausedAt: null, pausedMs: 0, lead: 5 };
   }
   function closeHoldTimer() { holdTimer.value = null; }
+  /** Abgebrochen (vielleicht aus Versehen): "Zurückholen" öffnet ihn pausiert an derselben Stelle. */
+  function cancelHold() {
+    const h = holdTimer.value;
+    if (!h) return;
+    const pausedAt = h.pausedAt ?? Date.now();
+    holdTimer.value = null;
+    toast(t('timer.closed'), 'info', { label: t('timer.restore'), run: () => { if (!holdTimer.value && user.value) holdTimer.value = { ...h, pausedAt }; } });
+  }
+  /** Zielzeit ändern (auch pausiert). */
+  function adjustHold(delta: number) {
+    const h = holdTimer.value;
+    if (h) holdTimer.value = { ...h, target: h.target + delta };
+  }
   /** Gehaltene Sekunden als Satz loggen (wie ✓, nur mit der gemessenen Zeit). */
   function logHold(id: number, seconds: number) {
     holdTimer.value = null;
@@ -2750,6 +2763,18 @@ export const useAppStore = defineStore('app', () => {
     timer.value = { endAt: null, duration: 0 };
     persistTimer();
   }
+  /** Pause vom Nutzer geschlossen: "Zurückholen" setzt das alte Ende wieder (die Pause lief ja weiter). */
+  function dismissTimer() {
+    const old = timer.value;
+    if (!old.endAt) return;
+    stopTimer();
+    toast(t('timer.closed'), 'info', { label: t('timer.restore'), run: () => {
+      if (timer.value.endAt || !user.value) return; // inzwischen läuft die nächste Pause
+      timer.value = old;
+      persistTimer();
+      checkTimer();
+    } });
+  }
   // Vorlauf vor dem Pausen-Ende: Musik leiser, leise 3-2-1 (lib/signals.ts)
   const restSignal = createSignalScheduler();
   watch(() => [timer.value.endAt, settings.value.sound, settings.value.duckMusic, settings.value.countdown] as const, ([endAt]) => {
@@ -3092,7 +3117,7 @@ export const useAppStore = defineStore('app', () => {
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,
     sessionActive, hasSets, isEditing, finishLoad, sessionElapsed, sessionGroups, sessionSummary,
     workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerMuscles, searchExercises,
-    exerciseInfo, openExerciseInfo, closeExerciseInfo, holdTimer, startHold, closeHoldTimer, logHold,
+    exerciseInfo, openExerciseInfo, closeExerciseInfo, holdTimer, startHold, closeHoldTimer, cancelHold, adjustHold, logHold,
     lastLogged, rpePrompt, completeBlock, reopenBlock, setSetRpe, dismissRpePrompt, deleteSessionSet,
     setSchedule, todayPlan, recovery, sessionRecovery, startLine, summary, closeSummary, coach, planBuilder, planChoices, openPlanBuilder, startPlanChoice,
     addExercises, removeBlock, moveBlock, reorderBlock, openReplace, replaceBlock, replaceSuggestions, setGhostValue, stepGhost, toggleGhostWarmup, quickLog, openPicker, togglePicked, addFromCatalog, confirmPicker, startWorkout, exerciseFor,
@@ -3112,7 +3137,7 @@ export const useAppStore = defineStore('app', () => {
     dayLabel, programNameForDay, startProgramDay, openPlanTarget, startTemplate, activateProgram, stopProgram, deleteProgram,
     openProgramEditor, addDay, removeDay, addExerciseRow, removeExerciseRow, moveExerciseRow, rowType, saveProgram,
     openCustomModal, saveCustomExercise, deleteCustomExercise,
-    startTimer, adjustTimer, stopTimer, openProgress, setBadges,
+    startTimer, adjustTimer, stopTimer, dismissTimer, openProgress, setBadges,
     openSettings, exportData, confirmDeleteAccount, applyUpdate, closeTopLayer,
   };
 });

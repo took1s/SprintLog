@@ -427,6 +427,10 @@ export const de: Messages = {
   },
   timer: {
     label: 'Pausen-Timer',
+    minusShort: '−15 s',
+    plusShort: '+15 s',
+    closed: 'Timer geschlossen',
+    restore: 'Zurückholen',
     minus: 'Minus 15 Sekunden',
     plus: 'Plus 15 Sekunden',
     stop: 'Timer stoppen',
@@ -661,7 +665,7 @@ export const de: Messages = {
     player: {
       start: 'Starten', startLong: 'Mit Timer starten', exit: 'Routine beenden', stepOf: 'Schritt {n} von {total}', total: '≈ {n} Min.',
       set: 'Satz {n} von {total}', go: 'Los', left: 'linke Seite', right: 'rechte Seite', switch: 'Seite wechseln', rest: 'Pause', prepare: 'Bereit machen',
-      next: 'Als Nächstes', paused: 'Pausiert', pause: 'Pause', resume: 'Weiter', skip: 'Überspringen', back: 'Zurück', plus: '+15 s', doneStep: 'Fertig',
+      next: 'Als Nächstes', paused: 'Pausiert', pause: 'Pause', resume: 'Weiter', skip: 'Überspringen', back: 'Zurück', doneStep: 'Fertig',
       reps: { one: '{n} Wiederholung', other: '{n} Wiederholungen' }, noTimer: 'Tippe auf Fertig, wenn du so weit bist',
       finishTitle: 'Durchgang geschafft', finishText: 'Abgehakt: {done} von {total} heute', close: 'Schließen', allToday: 'Für heute alles erledigt', nextRound: 'Weiter: {slot} um {time}', nextRoundNoTime: 'Weiter: {slot}', roundDone: '{slot} erledigt!', resumed: 'Weiter an der Stelle von vorhin', restart: 'Von vorn', continue: 'Fortsetzen', again: 'Noch einmal',
     },
