@@ -446,7 +446,7 @@ export const de: Messages = {
   data: {
     pages: { overview: 'Überblick', ai: 'Coach-Analyse', history: 'Verlauf', progress: 'Fortschritt', records: 'Rekorde', calendar: 'Monat', body: 'Gewicht, Eiweiß', sleep: 'Schlaf', tests: 'Tests' },
     back: 'Zurück',
-    tiles: { week: 'diese Woche', none: 'keine Einträge', unknown: 'nicht geladen', protein: 'Eiweiß {g} g', weekRow: 'Diese Woche: {n}' },
+    tiles: { week: 'diese Woche', none: 'keine Einträge', unknown: 'nicht geladen', protein: 'Eiweiß {g} g', quarter: 'in 3 Monaten', sinceStart: 'seit Beginn' },
     empty: 'Noch keine Daten',
     emptyInfo: 'Trage unter Training deine ersten Sätze ein und schließe die Einheit ab.',
     startTraining: 'Training starten',

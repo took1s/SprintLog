@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeRecords, exerciseSeries, metricsFor } from '@/lib/analytics';
-import { exerciseTrends, inRange, matchesQuery, sortTrends, sparkPoints, summarize, usefulRanges } from '@/lib/progress';
+import { exerciseTrends, inRange, matchesQuery, sortTrends, sparkPoints, summarize, usefulRanges, niceTicks, recentSeries } from '@/lib/progress';
 import type { Workout } from '@/types';
 
 const now = new Date(2026, 10, 6, 12);
@@ -86,5 +86,28 @@ describe('Fortschritt', () => {
     expect(matchesQuery('Жим лёжа', 'ЖИМ')).toBe(true);
     expect(matchesQuery('Squat', '')).toBe(true);
     expect(matchesQuery('Squat', 'bench')).toBe(false);
+  });
+});
+
+describe('line on «Данные»', () => {
+  const p = (date: string, value: number) => ({ date, value }) as never;
+  const now = new Date(2026, 11, 25);
+
+  it('last 3 months, or everything when there are fewer than two values', () => {
+    const old = [p('2026-01-01', 50), p('2026-02-01', 60)];
+    expect(recentSeries(old, now)).toEqual({ points: old, all: true });
+    expect(recentSeries([...old, p('2026-12-01', 70), p('2026-12-20', 80)], now)).toMatchObject({ points: [{ value: 70 }, { value: 80 }], all: false });
+    expect(recentSeries([], now)).toEqual({ points: [], all: true });
+  });
+
+  it('grid: 2 to 4 round lines around all values', () => {
+    for (const v of [[75, 95], [60], [0], [4.21, 4.3], [0.5, 1200], [82.5, 82.5], [99.9, 100.1], [-20, -5]]) {
+      const ticks = niceTicks(v);
+      expect(ticks.length, String(v)).toBeGreaterThan(1);
+      expect(ticks.length, String(v)).toBeLessThan(5);
+      expect(ticks[0]!).toBeLessThanOrEqual(Math.min(...v));
+      expect(ticks[ticks.length - 1]!).toBeGreaterThanOrEqual(Math.max(...v));
+    }
+    expect(niceTicks([])).toEqual([]);
   });
 });

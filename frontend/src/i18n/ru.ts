@@ -452,7 +452,7 @@ export const ru: Messages = {
   data: {
     pages: { overview: 'Обзор', ai: 'Разбор тренера', history: 'История', progress: 'Прогресс', records: 'Рекорды', calendar: 'Месяц', body: 'Вес и белок', sleep: 'Сон', tests: 'Тесты' },
     back: 'Назад',
-    tiles: { week: 'за эту неделю', none: 'нет записей', unknown: 'не загружено', protein: 'белок {g} г', weekRow: 'Эта неделя: {n}' },
+    tiles: { week: 'за эту неделю', none: 'нет записей', unknown: 'не загружено', protein: 'белок {g} г', quarter: 'за 3 месяца', sinceStart: 'с начала' },
     empty: 'Пока нет данных',
     emptyInfo: 'Запиши первые подходы во вкладке «Тренировка» и заверши её.',
     startTraining: 'Начать тренировку',

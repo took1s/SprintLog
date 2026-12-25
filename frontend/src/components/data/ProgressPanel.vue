@@ -9,7 +9,8 @@ import { exerciseName, unitLabel } from '@/i18n/content';
 import { useAppStore } from '@/stores/app';
 import { renderProgressChart } from '@/lib/charts';
 import { appearance, activeScheme } from '@/lib/theme';
-import { formatClock, formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber } from '@/lib/format';
+import { metricParts, metricText } from '@/lib/metricText';
 import { tap } from '@/lib/native';
 import { exerciseSeries, type MetricOption } from '@/lib/analytics';
 import { gymKey, isGymDependent } from '@/lib/liveWorkout';
@@ -22,17 +23,6 @@ const app = useAppStore();
 const { progress, progressMetric, progressMetrics, progressRecord, progressSeries, records, allWorkouts, clockDate, mainGym, sessionGym, exercisesById } = storeToRefs(app);
 
 // ---------- Werte lesbar machen ----------
-/** Wert + Einheit getrennt (große Zahl, kleine Einheit). Lange Dauern als m:ss. */
-function parts(value: number | null | undefined, metric: MetricOption): { value: string; unit: string } {
-  if (value == null) return { value: '--', unit: '' };
-  if (metric.unit === 's' && value >= 60) return { value: formatClock(Math.round(value)), unit: '' };
-  const digits = metric.unit === 'm' || metric.unit === 'reps' || metric.unit === 'W' ? 0 : metric.unit === 's' || metric.unit === 'kg' || metric.unit === 'km' ? 2 : 1;
-  return { value: formatNumber(value, digits), unit: unitLabel(metric.unit) };
-}
-const text = (value: number | null | undefined, metric: MetricOption) => {
-  const p = parts(value, metric);
-  return p.unit ? `${p.value} ${p.unit}` : p.value;
-};
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 /** Schritt mit Vorzeichen in Zahlenformat der Sprache (Komma), Nachkommastellen wie beim Wert. */
 const signedValue = (n: number, metric: MetricOption) => {
@@ -76,7 +66,7 @@ const ranges = computed(() => usefulRanges(fullSeries.value, clockDate.value));
 const range = computed<ProgressRange>(() => (ranges.value.includes(progress.value.range) ? progress.value.range : 'all'));
 const series = computed(() => inRange(fullSeries.value, range.value, clockDate.value));
 const summary = computed(() => summarize(series.value, !!progressMetric.value.lowerIsBetter));
-const headline = computed(() => parts(summary.value?.latest.value, progressMetric.value));
+const headline = computed(() => metricParts(summary.value?.latest.value, progressMetric.value));
 const lowerIsBetter = computed(() => !!progressMetric.value.lowerIsBetter);
 
 /** Letzte Einheiten (neueste zuerst) mit Schritt zur vorherigen - "besser" ist grün, auch bei Zeiten. */
@@ -177,7 +167,7 @@ function toList() {
         </div>
         <p v-if="summary" class="mt-2 text-xs text-slate-400">
           {{ t(`progress.metrics.${progressMetric.key}`) }} · {{ formatDate(summary.latest.date, { day: 'numeric', month: 'short' }) }}
-          <template v-if="!summary.latestIsBest"> · {{ t('progress.best') }} {{ text(summary.best.value, progressMetric) }}</template>
+          <template v-if="!summary.latestIsBest"> · {{ t('progress.best') }} {{ metricText(summary.best.value, progressMetric) }}</template>
           <span v-else class="prog-best-tag">{{ t('progress.newBest') }}</span>
         </p>
 
@@ -212,7 +202,7 @@ function toList() {
         <div v-if="summary" class="mt-4 grid grid-cols-3 gap-2">
           <div class="prog-stat">
             <div class="stat-label">{{ t('progress.best') }}</div>
-            <div class="prog-stat-value text-yellow-400">{{ text(summary.best.value, progressMetric) }}</div>
+            <div class="prog-stat-value text-yellow-400">{{ metricText(summary.best.value, progressMetric) }}</div>
             <div class="prog-stat-sub">{{ formatDate(summary.best.date, { day: 'numeric', month: 'short' }) }}</div>
           </div>
           <div class="prog-stat">
@@ -237,7 +227,7 @@ function toList() {
             <li v-for="p in recent" :key="p.date" class="flex items-center gap-3 py-2.5">
               <span class="w-16 flex-shrink-0 text-xs text-slate-400">{{ formatDate(p.date, { day: 'numeric', month: 'short' }) }}</span>
               <span class="flex-1 font-mono text-sm font-bold text-white">
-                {{ text(p.value, progressMetric) }}
+                {{ metricText(p.value, progressMetric) }}
                 <span v-if="p.isBest" class="prog-best-tag">{{ t('progress.newBest') }}</span>
               </span>
               <span class="w-16 text-right font-mono text-xs" :class="p.step == null || p.step === 0 ? 'text-slate-500' : p.step > 0 ? 'text-emerald-400' : 'text-red-400'">
@@ -284,7 +274,7 @@ function toList() {
               <circle v-else cx="32" cy="12" r="2.5" fill="currentColor" />
             </svg>
             <span class="w-[4.5rem] flex-shrink-0 text-right">
-              <span class="block truncate font-mono text-xs font-bold text-white">{{ text(tr.latest, tr.metric) }}</span>
+              <span class="block truncate font-mono text-xs font-bold text-white">{{ metricText(tr.latest, tr.metric) }}</span>
               <span class="block font-mono text-tiny" :class="tr.change == null || tr.change === 0 ? 'text-slate-500' : tr.change > 0 ? 'text-emerald-400' : 'text-red-400'"
                     :title="t('progress.trendHint')">
                 {{ tr.change == null ? '--' : `${signed(tr.change)}%` }}
