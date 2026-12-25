@@ -3103,7 +3103,7 @@ export const useAppStore = defineStore('app', () => {
     user, authMode, authForm, authBusy, authError, authFields, authNotice, authOptions, resetToken, recoveryCodes, booting, security,
     online, syncing, updateWorker,
     exercises, history, favorites, queue, loadingExercises, loadingHistory, programs, templates, loadingPrograms, programEditor, expandedDay,
-    tab, dataTab, search, sortMode, sortOpen, muscleFilters, homeOnly,
+    tab, dataTab, search, sortMode, sortOpen, muscleFilters,
     session, showReview, finishModal, setModal, customModal,
     gyms, mainGym, currentGym, sessionGym, addGym, removeGym, makeMainGym, setSessionGym, gymRecords, recordKeyFor,
     noteSheetFor, openNoteSheet, closeNoteSheet, setExerciseNote, liveSessionForAi, applyWorkoutChange, switchHoldSide, updateExerciseFlags,
@@ -3130,6 +3130,7 @@ export const useAppStore = defineStore('app', () => {
     weekly, kpis, muscleSplit, recentPRs, filteredHistory, visibleHistory,
     progressOptions, progressRecord, progressMetrics, progressMetric, progressSeries, progressDelta,
     recordList, heatmap, selectedDayWorkouts, activeDaysLast30,
+    homeOnly,
     // Aktionen
     init, api, submitAuth, toggleAuthMode, setAuthMode, loadAuthOptions, fieldError, logout, clearAuth, refreshAll,
     openSecurity, changePassword, saveEmail, regenerateRecoveryCodes, logoutEverywhere, dismissRecoveryCodes,
