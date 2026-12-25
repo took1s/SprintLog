@@ -106,10 +106,12 @@ describe('nicht Gesendetes überlebt das Abmelden', () => {
     expectOnlyUnsent(7);
     put(7, 'routines', [routine('rt-sent0001')]);
     put(7, 'athlete', { heightCm: 180, pending: false });
+    put(7, 'sport', { value: 'gym', pending: false });
     app.user = { userId: 7, username: 'anna' } as typeof app.user;
     app.clearAuth();
     expect(stored(7, 'routines')).toBeNull();
     expect(stored(7, 'athlete')).toBeNull();
+    expect(stored(7, 'sport')).toBeNull();
   });
 
   it('gleich nach der Anmeldung etwas angelegt, während der Server noch lädt: Ausstehendes wird nicht überschrieben', async () => {

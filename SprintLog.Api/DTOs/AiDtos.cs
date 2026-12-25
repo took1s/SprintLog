@@ -53,7 +53,7 @@ public record AiPlanAnswers(string? Focus, int DaysPerWeek, int? MatchDay, strin
 public record AiPlanInput(AiPlanAnswers? Answers, string? Notes, string? Context, string? Locale, string? RequestId = null)
 {
     public const int MaxNotes = 600;
-    public static readonly string[] Focuses = { "football", "speed", "strength", "muscle", "rehab" };
+    public static readonly string[] Focuses = { "football", "speed", "strength", "muscle", "fitness", "rehab" };
     public static readonly string[] Levels = { "Beginner", "Intermediate", "Advanced" };
 
     public ValidationErrors Validate() => new ValidationErrors()

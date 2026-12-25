@@ -1,6 +1,7 @@
 // Trainingspläne: nächster Tag, Zielvorgaben mit Double Progression, Belastungssteuerung (ACWR).
 // Reine Funktionen ohne DOM/Netzwerk -> unit-getestet (tests/program.test.ts).
 
+import { targetText } from './effort';
 import { t, tDynamic } from '../i18n';
 import { epley1RM, exerciseKey, isWorkingSet, sessionLoad, roundTo } from './analytics';
 import type { Exercise, ProgramDay, ProgramExercise, TrainingProgram, WeekStep, Workout, WorkoutSet } from '../types';
@@ -343,7 +344,7 @@ export function prescriptionText(px: ProgramExercise): string {
   else if (px.trackingType === 'Duration') parts.push(`${px.sets} × ${formatDurationShort(px.time)}`);
   else parts.push(`${px.sets} × ${px.repsMin === px.repsMax || px.repsMax == null ? px.repsMin ?? px.repsMax : `${px.repsMin}-${px.repsMax}`}`);
   if (px.percentOf1Rm) parts.push(t('plan.prescription.percent', { pct: px.percentOf1Rm }));
-  if (px.targetRpe) parts.push(t('plan.prescription.rpe', { rpe: px.targetRpe }));
+  if (px.targetRpe) parts.push(targetText(px.targetRpe));
   if (px.restSeconds) parts.push(t('plan.prescription.rest', { time: `${Math.floor(px.restSeconds / 60)}:${String(px.restSeconds % 60).padStart(2, '0')}` }));
   return parts.join(' · ');
 }

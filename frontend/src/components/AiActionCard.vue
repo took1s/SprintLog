@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Vorschlag des KI-Coachs als Karte (neuer Plan, Plan-Änderung mit Diff, Ziel, Wochenplan). Gespeichert wird nur über den Knopf - die KI ändert nie selbst etwas.
 // Die Karte steht in voller Breite unter der Antwort (nicht in der 85-%-Blase) - sonst wird es für Tagesliste und Knopf zu eng.
+import { targetText } from '@/lib/effort';
 import { computed, shallowRef, useId, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { intlLocale, t, tn } from '@/i18n';
@@ -29,7 +30,7 @@ const nameOf = (id: number) => { const ex = exercisesById.value.get(id); return 
 /** "4×5 @RPE 8" / "6×30 m" / "3×45 s" */
 function dose(x: DiffItem) {
   const what = x.distance ? `${x.distance} ${t('units.m')}` : x.time ? `${x.time} ${t('units.s')}` : x.repsMin ? `${x.repsMin}${x.repsMax && x.repsMax !== x.repsMin ? `-${x.repsMax}` : ''}` : '';
-  return `${x.sets}×${what}${x.targetRpe ? ` @RPE ${formatNumber(x.targetRpe, 1)}` : ''}`;
+  return `${x.sets}×${what}${x.targetRpe ? ` · ${targetText(x.targetRpe)}` : ''}`;
 }
 const prescription = (x: DiffItem) => `${nameOf(x.exerciseId)} ${dose(x)}`;
 
@@ -107,7 +108,7 @@ function opDose(o: WorkoutOp): string {
     : o.trackingType === 'DistanceTime' ? (o.distance ? `${o.distance} ${t('units.m')}` : '')
     : [o.reps ? String(o.reps) : '', kg].filter(Boolean).join(' · ');
   const sets = o.sets ? (o.op === 'adjust' ? t('ai.actions.remaining', { sets: o.sets }) : `${o.sets}×`) : '';
-  const rpe = o.targetRpe ? `@RPE ${formatNumber(o.targetRpe, 1)}` : '';
+  const rpe = o.targetRpe ? `· ${targetText(o.targetRpe)}` : '';
   return [sets, what, rpe].filter(Boolean).join(' ');
 }
 const OP_TONE: Record<WorkoutOp['op'], string> = {

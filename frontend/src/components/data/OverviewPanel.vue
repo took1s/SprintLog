@@ -4,6 +4,7 @@ import { exerciseNameByKey, muscleName } from '@/i18n/content';
 
 const WEEKLY = ['volume', 'sessions', 'distance', 'load'] as const;
 import { storeToRefs } from 'pinia';
+import { useOnboardingStore } from '@/stores/onboarding';
 import { useAppStore, prValue } from '@/stores/app';
 import { formatCompact, formatRelative } from '@/lib/format';
 
@@ -15,6 +16,7 @@ import { appearance, activeScheme } from '@/lib/theme';
 const app = useAppStore();
 const { activeDaysLast30, clockDate, kpis, muscleSplit, recentPRs, weeklyMetric, weekly } = storeToRefs(app);
 const { openProgress } = app;
+const { football } = storeToRefs(useOnboardingStore());
 
 // Chart-Instanz bewusst NICHT reaktiv (Vue-Proxies um Chart.js kosten viel Performance).
 const canvas = useTemplateRef<HTMLCanvasElement>('weeklyCanvas');
@@ -53,7 +55,7 @@ onBeforeUnmount(() => chart?.destroy());
               <div class="font-mono text-tiny text-slate-500">{{ t('data.weeksInRow') }}</div>
           </div>
           <div class="stat-card">
-              <div class="stat-label">{{ t('data.field') }}</div>
+              <div class="stat-label">{{ football ? t('data.field') : t('data.distanceLabel') }}</div>
               <div class="stat-value">{{ formatCompact(kpis.distance) }}<span class="ml-1 text-xs text-slate-500">{{ t('units.m') }}</span></div>
               <div class="font-mono text-tiny text-slate-500">{{ t('data.distanceThisWeek') }}</div>
           </div>

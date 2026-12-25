@@ -132,6 +132,7 @@ public class AppDbContext : DbContext
         {
             e.ToTable("AthleteProfiles");
             e.HasKey(p => p.UserId);
+            e.Property(p => p.Sport).HasMaxLength(16);
             e.Property(p => p.Position).HasMaxLength(20);
             e.Property(p => p.Level).HasMaxLength(60);
             e.Property(p => p.Goals).HasMaxLength(400);

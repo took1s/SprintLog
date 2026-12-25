@@ -2,9 +2,10 @@
 // auswählen und einen Wochenplan vorschlagen. Bewertet werden die eingebauten, geprüften Vorlagen.
 
 import type { ProgramTemplate } from '../types';
+import type { Sport } from './onboarding';
 import { bit, suggestTrainingDays } from './schedule';
 
-export type PlanFocus = 'strength' | 'speed' | 'football' | 'muscle' | 'rehab';
+export type PlanFocus = 'strength' | 'speed' | 'football' | 'muscle' | 'fitness' | 'rehab';
 export type PlanLevel = 'Beginner' | 'Intermediate' | 'Advanced';
 
 export interface PlanAnswers {
@@ -13,6 +14,8 @@ export interface PlanAnswers {
   /** Wochentag des Spiels (0 = Montag ... 6 = Sonntag) oder null. */
   matchDay: number | null;
   level: PlanLevel;
+  /** Fehlt oder null: alle Vorlagen kommen in Frage (wie bisher). */
+  sport?: Sport | null;
 }
 
 export interface PlanChoice { template: ProgramTemplate; score: number; reasons: ('goal' | 'days' | 'level' | 'football')[] }
@@ -22,13 +25,22 @@ const GOAL_OF: Record<PlanFocus, string[]> = {
   speed: ['Speed'],
   football: ['Speed', 'Strength', 'General'],
   muscle: ['Hypertrophy'],
+  fitness: ['General', 'Strength'],
   rehab: ['Rehab'],
 };
 const LEVELS: PlanLevel[] = ['Beginner', 'Intermediate', 'Advanced'];
 
+/** Vorlagen, die ohne Studio auskommen. */
+const HOME_TEMPLATES = ['bodyweight-rr'];
+function fitsSport(tpl: ProgramTemplate, sport: Sport | null | undefined): boolean {
+  if (sport === 'home') return HOME_TEMPLATES.includes(tpl.key);
+  return sport !== 'gym' || tpl.category !== 'Football';
+}
+
 export function recommendPlans(templates: readonly ProgramTemplate[], a: PlanAnswers, limit = 3): PlanChoice[] {
   const goals = GOAL_OF[a.focus];
   return templates
+    .filter((tpl) => fitsSport(tpl, a.sport))
     .map((tpl) => {
       const reasons: PlanChoice['reasons'] = [];
       let score = 0;

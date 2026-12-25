@@ -2,6 +2,7 @@
 // Sportler-Profil für den KI-Coach. Alle Felder optional; gespeichert wird lokal + Server (offline nachgereicht).
 import { nextTick, reactive, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
+import { useOnboardingStore } from '@/stores/onboarding';
 import { t } from '@/i18n';
 import DecimalInput from '@/components/DecimalInput.vue';
 import { POSITIONS, emptyProfile, useAiStore, type AthleteProfile } from '@/stores/ai';
@@ -10,6 +11,7 @@ import MemoryIcon from './MemoryIcon.vue';
 
 const ai = useAiStore();
 const { profile, profileOpen, profileBusy, memory } = storeToRefs(ai);
+const { football } = storeToRefs(useOnboardingStore());
 const panel = ref<HTMLElement | null>(null);
 
 // Bearbeitungskopie: erst "Speichern" übernimmt
@@ -66,7 +68,7 @@ function save() {
               </div>
 
               <div class="flex-1 space-y-5 overflow-y-auto px-6 pb-4">
-                  <fieldset>
+                  <fieldset v-if="football">
                       <legend class="label-xs mb-2">{{ t('ai.profile.fields.position') }}</legend>
                       <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="t('ai.profile.fields.position')">
                           <button v-for="p in POSITIONS" :key="p" type="button" role="radio" :aria-checked="form.position === p" @click="form.position = form.position === p ? null : p"

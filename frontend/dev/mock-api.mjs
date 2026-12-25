@@ -438,6 +438,13 @@ async function handleApi(req, res, url) {
 
   // ---- Kraft-Ziele (pro Übung)
   // ---------- Sportler-Profil ----------
+  if (method === 'PUT' && path === '/api/profile/athlete/sport') {
+    const { sport } = await readBody(req);
+    if (!['football', 'gym', 'home'].includes(sport)) return problem(res, 400, 'Validation failed', { sport: ['Unknown sport.'] });
+    db.athlete ??= {};
+    db.athlete[user.id] = { ...db.athlete[user.id], sport, updatedAt: new Date().toISOString() };
+    return json(res, 200, db.athlete[user.id]);
+  }
   if (path === '/api/profile/athlete') {
     db.athlete ??= {};
     const empty = { position: null, birthYear: null, heightCm: null, weightKg: null, level: null, goals: null, injuries: null, equipment: null, sessionMinutes: null, notes: null, updatedAt: null };
@@ -448,7 +455,7 @@ async function handleApi(req, res, url) {
       if (body.position != null && !positions.includes(body.position)) return problem(res, 400, 'Validation failed', { position: ['Unknown position.'] });
       if (body.heightCm != null && (body.heightCm < 120 || body.heightCm > 230)) return problem(res, 400, 'Validation failed', { heightCm: ['Height must be 120-230 cm.'] });
       const clean = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
-      db.athlete[user.id] = { ...empty, ...body, level: clean(body.level), goals: clean(body.goals), injuries: clean(body.injuries), equipment: clean(body.equipment), notes: clean(body.notes), updatedAt: new Date().toISOString() };
+      db.athlete[user.id] = { ...empty, ...body, level: clean(body.level), goals: clean(body.goals), injuries: clean(body.injuries), equipment: clean(body.equipment), notes: clean(body.notes), sport: db.athlete[user.id]?.sport ?? null, updatedAt: new Date().toISOString() };
       return json(res, 200, db.athlete[user.id]);
     }
   }

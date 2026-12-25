@@ -7,7 +7,8 @@ import { formatClock, formatDate } from '@/lib/format';
 const app = useAppStore();
 const { isEditing, session, sessionActive, sessionElapsed, tab } = storeToRefs(app);
 const { finishSession } = app;
-// Im Gym-/Feld-Tab zeigt WorkoutView die Einheit selbst - die Leiste dient nur als Rückweg aus dem Plan.
+// Unter Training zeigt WorkoutView die Einheit selbst, auf dem Startbildschirm führt die Hauptaktion zurück -
+// die Leiste dient nur als Rückweg aus dem Plan.
 </script>
 
 <template>
@@ -23,7 +24,7 @@ const { finishSession } = app;
                   </div>
               </div>
               <div class="flex flex-shrink-0 gap-2">
-                  <button @click="tab = session.sets.some((s) => s.category === 'Football') && !session.sets.some((s) => s.category === 'Gym') ? 'Football' : 'Gym'" class="btn-secondary h-11 rounded-xl px-4 text-sm font-bold">{{ t('workout.open') }}</button>
+                  <button @click="tab = 'Training'" class="btn-secondary h-11 rounded-xl px-4 text-sm font-bold">{{ t('workout.open') }}</button>
                   <button @click="finishSession" :disabled="!session.sets.length" class="btn-primary h-11 rounded-xl px-4 text-sm">{{ isEditing ? t('session.save') : t('session.finish') }}</button>
               </div>
           </div>

@@ -1,23 +1,21 @@
 <script setup lang="ts">
 // Главная карточка дня: дата и фаза матча (MD), вердикт тренера (тренироваться / легко / отдых / матч / реабилитация)
-// с причинами по запросу, одна главная кнопка (день плана или пустая тренировка) и вторичные действия рядом.
+// с причинами по запросу и одна главная кнопка (идущая тренировка, день плана или пустая тренировка).
 // Объединяет прежние "Тренер" и блок кнопок старта - ничего не удалено, только порядок и вес.
 import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { intlLocale, t, tn } from '@/i18n';
-import { dayName, exerciseName } from '@/i18n/content';
-import { useAppStore, MATCH } from '@/stores/app';
+import { dayName } from '@/i18n/content';
+import { useAppStore } from '@/stores/app';
 import { usePlannedStore } from '@/stores/planned';
-import { formatRelative } from '@/lib/format';
 import { mdInfo } from '@/lib/matchDay';
 import { localDay } from '@/lib/wellness';
 import type { Reason, TodayKind } from '@/lib/coach';
 
 const app = useAppStore();
-const { activeProgram, allWorkouts, clockDate, coach, exercisesById, nextPlanKicker, programInfo, startLine, tab } = storeToRefs(app);
-const { openPlanBuilder, repeatWorkout, startProgramDay, startWorkout } = app;
+const { activeProgram, clockDate, coach, newcomer, nextPlanKicker, programInfo, sessionActive, startLine } = storeToRefs(app);
+const { openPlanBuilder, openTraining, startProgramDay, startWorkout } = app;
 
-const isField = computed(() => tab.value === 'Football');
 const today = computed(() => localDay(clockDate.value));
 const md = computed(() => mdInfo(today.value, activeProgram.value));
 const dateLabel = computed(() => clockDate.value.toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long' }));
@@ -35,18 +33,9 @@ function reasonText(r: Reason): string {
 }
 const reasons = computed(() => coach.value.reasons.map(reasonText));
 const showWhy = ref(false);
+/** Allererster Start: eine klare Aufforderung statt Tagesurteil. */
+const first = computed(() => newcomer.value && coach.value.kind === 'train');
 
-/** Server-Sätze tragen keine Kategorie - sie kommt aus dem Katalog. */
-const categoryOf = (s: { exerciseId?: number | null; category?: string }) => (s.exerciseId != null ? exercisesById.value.get(s.exerciseId)?.category : undefined) ?? s.category ?? 'Gym';
-const lastWorkout = computed(() => allWorkouts.value
-  .filter((w) => w.workoutType !== MATCH && (w.sets ?? []).some((s) => categoryOf(s) === (isField.value ? 'Football' : 'Gym')))
-  .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] ?? null);
-const lastSummary = computed(() => {
-  const w = lastWorkout.value;
-  if (!w) return '';
-  const names = [...new Set((w.sets ?? []).map((s) => exerciseName(s.exerciseId ?? null, s.exerciseName ?? s.name)))];
-  return names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '');
-});
 const planned = usePlannedStore();
 /** Heute ersetzt eine Einheit (meist vom Coach) den Plan-Tag: sie ist der Haupt-Knopf, der Plan-Tag rückt weiter. */
 const replacement = computed(() => (planned.replacementToday?.status === 'planned' ? planned.replacementToday : null));
@@ -76,11 +65,11 @@ const showFocus = computed(() => !!md.value && md.value.label !== 'MD' && ['trai
           <span v-if="md" class="md-chip ml-auto flex-shrink-0" :class="`is-${md.load}`" :title="t(`md.focus.${md.focus}`)" data-test="today-md">{{ md.label }}<template v-if="showFocus"> · {{ t(`md.focus.${md.focus}`) }}</template></span>
       </div>
 
-      <h2 id="today-title" class="today-title display mt-2 break-words">{{ t(`coach.kinds.${coach.kind}.title`) }}</h2>
-      <p class="today-text mt-1">{{ t(`coach.kinds.${coach.kind}.text`) }}</p>
-      <p v-if="line" class="mt-1 text-[13px] leading-snug text-slate-400" data-test="start-line">{{ line }}</p>
+      <h2 id="today-title" class="today-title display mt-2 break-words">{{ first ? t('start.first.title') : t(`coach.kinds.${coach.kind}.title`) }}</h2>
+      <p class="today-text mt-1" data-test="coach-text">{{ first ? t('start.first.text') : coach.noPlan ? t('coach.noPlanToday') : t(`coach.kinds.${coach.kind}.text`) }}</p>
+      <p v-if="line && !first" class="mt-1 text-[13px] leading-snug text-slate-400" data-test="start-line">{{ line }}</p>
 
-      <button v-if="reasons.length" type="button" class="mt-1 inline-flex min-h-[2.25rem] items-center gap-1 text-[13px] font-semibold text-slate-400 hover:text-white" :aria-expanded="showWhy" data-test="coach-why" @click="showWhy = !showWhy">
+      <button v-if="reasons.length && !first" type="button" class="mt-1 inline-flex min-h-[2.25rem] items-center gap-1 text-[13px] font-semibold text-slate-400 hover:text-white" :aria-expanded="showWhy" data-test="coach-why" @click="showWhy = !showWhy">
           {{ t('coach.why') }}
           <svg class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': showWhy }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
       </button>
@@ -92,8 +81,15 @@ const showFocus = computed(() => !!md.value && md.value.label !== 'MD' && ['trai
           </div>
       </transition>
 
-      <!-- Hauptaktion: Ersatz-Einheit > Plan-Tag (wenn heute dran) > leere Einheit -->
-      <template v-if="replacement">
+      <!-- Hauptaktion: laufende Einheit > Ersatz-Einheit > Plan-Tag (wenn heute dran) > leere Einheit -->
+      <button v-if="sessionActive" type="button" class="today-cta mt-4" data-test="resume-workout" @click="openTraining()">
+          <span class="min-w-0 flex-1 text-left">
+              <span class="today-cta-kicker">{{ t('start.running') }}</span>
+              <span class="today-cta-title">{{ t('start.resume') }}</span>
+          </span>
+          <svg class="h-6 w-6 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 001.5.86l10.5-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/></svg>
+      </button>
+      <template v-else-if="replacement">
           <button type="button" class="today-cta mt-4" data-test="start-replacement" @click="planned.start(replacement.clientId)">
               <span class="min-w-0 flex-1 text-left">
                   <span class="today-cta-kicker">{{ t('planned.replaceKicker') }}<template v-if="replacement.source === 'coach'"> · {{ t('planned.byCoach') }}</template></span>
@@ -121,23 +117,11 @@ const showFocus = computed(() => !!md.value && md.value.label !== 'MD' && ['trai
           <svg v-else class="h-5 w-5 flex-shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>
       </button>
       <button v-else type="button" class="today-cta mt-4 justify-center" data-test="start-empty" @click="startWorkout">
-          <span class="text-xl leading-none">+</span> <span class="text-base font-bold">{{ t('start.empty') }}</span>
+          <span class="text-xl leading-none">+</span> <span class="text-base font-bold">{{ first ? t('start.first.cta') : t('start.empty') }}</span>
       </button>
 
-      <!-- Weitere Wege in eine Einheit -->
-      <div class="mt-2 grid gap-2" :class="(next || replacement) && lastWorkout ? 'grid-cols-2' : 'grid-cols-1'">
-          <button v-if="next || replacement" type="button" class="today-secondary" data-test="start-empty" @click="startWorkout">
-              <span class="text-base leading-none">+</span> {{ t('start.emptyShort') }}
-          </button>
-          <button v-if="lastWorkout" type="button" class="today-secondary min-w-0" data-test="start-repeat" :title="lastSummary" @click="repeatWorkout(lastWorkout)">
-              <svg class="h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 0113.7-5.7L20 8.6M20 4v4.6h-4.6M20 12a8 8 0 01-13.7 5.7L4 15.4M4 20v-4.6h4.6"/></svg>
-              <span class="flex min-w-0 flex-col items-start leading-tight">
-                  <span>{{ t('start.repeatShort') }}</span>
-                  <span class="max-w-full truncate text-[11px] font-medium text-slate-500">{{ formatRelative(lastWorkout.date, clockDate) }}</span>
-              </span>
-          </button>
-      </div>
-      <button v-if="!activeProgram" type="button" class="mt-3 w-full rounded-xl border border-dashed border-white/15 px-3 py-2.5 text-left text-[13px] text-slate-300 hover:bg-white/5" data-test="coach-build" @click="openPlanBuilder()">
+      <button v-if="first && !sessionActive" type="button" class="today-secondary mt-2 w-full" data-test="coach-build" @click="openPlanBuilder()">{{ t('start.first.plan') }}</button>
+      <button v-else-if="!activeProgram && !sessionActive" type="button" class="mt-3 w-full rounded-xl border border-dashed border-white/15 px-3 py-2.5 text-left text-[13px] text-slate-300 hover:bg-white/5" data-test="coach-build" @click="openPlanBuilder()">
           <span class="font-bold text-white">{{ t('coach.buildPlan') }}</span> · {{ t('coach.noPlanShort') }}
       </button>
   </section>

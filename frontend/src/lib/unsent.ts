@@ -27,12 +27,12 @@ export function keepOnlyUnsent(k: UserKeys): void {
     if (rest.length) writeJson(k[name], rest);
     else remove(k[name]);
   }
-  if (!pending(readJson(k.athlete))) remove(k.athlete);
+  for (const key of [k.athlete, k.sport]) if (!pending(readJson(key))) remove(key);
 }
 
 /** Anzahl nicht gesendeter Änderungen (Einheiten, Routinen, Ziele, Tageswerte ...) - für die Warnung beim Abmelden. */
 export function countUnsent(k: UserKeys): number {
   const lists = (Object.keys(LISTS) as (keyof typeof LISTS)[]).reduce((n, name) => n + list(k[name]).filter(LISTS[name]).length, 0);
   const maps = [k.favoritesPending, k.schedulePending].reduce((n, key) => n + Object.keys(readJson<object>(key, {})).length, 0);
-  return list(k.queue).length + lists + maps + (pending(readJson(k.athlete)) ? 1 : 0);
+  return list(k.queue).length + lists + maps + [k.athlete, k.sport].filter((key) => pending(readJson(key))).length;
 }

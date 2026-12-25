@@ -65,7 +65,7 @@ describe('eigene Norm', () => {
 });
 
 it('Coach nutzt die Einstufung gegen die Norm, ohne sie die festen Grenzen', () => {
-  const base: CoachInput = { now: new Date(2026, 11, 25), todayKind: 'training', tomorrowKind: null, loadZone: 'optimal', readiness: 40, recovery: [], daysSinceLast: 1, trainedToday: false, rehab: false, nextDay: 'A', nextDayRegions: [] };
+  const base: CoachInput = { now: new Date(2026, 11, 25), todayKind: 'training', tomorrowKind: null, loadZone: 'optimal', readiness: 40, recovery: [], daysSinceLast: 1, trainedToday: false, rehab: false, hasPlan: true, nextDay: 'A', nextDayRegions: [] };
   expect(coachToday(base).kind).toBe('light');
   expect(coachToday({ ...base, readinessLevel: 'ok' }).kind).toBe('train');
   expect(coachToday({ ...base, readiness: 58, readinessLevel: 'low' }).kind).toBe('light');
