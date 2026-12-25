@@ -673,6 +673,13 @@ test('exercise choice by zone: several zones -> family -> variant, search and fa
   await page.click('[data-test=picker-add]:has-text("Add 2 exercises")');
   await page.waitForSelector('[data-block="30"]');
   await page.waitForSelector('[data-block="38"]');
+  // Neu geöffnet: keine alte Zone. Beim Ersetzen: gleich die Zone der alten Übung
+  await page.click('[data-test=add-exercise]');
+  await page.waitForSelector('[data-zone=chest][aria-pressed=false]');
+  await page.click('[role=dialog] button[aria-label="Close"]');
+  await page.click('[data-block="30"] button[aria-haspopup=dialog]');
+  await page.click('[data-test=block-sheet] [role=menuitem]:has-text("Replace")');
+  await page.waitForSelector('[data-zone=chest][aria-pressed=true]');
   assert.deepEqual(errors, []);
   await context.close();
 });

@@ -1905,21 +1905,29 @@ export const useAppStore = defineStore('app', () => {
   // ---------- Übungsauswahl ----------
   const picker = ref({
     open: false, query: '', filter: 'recent' as PickerFilter, category: 'Gym' as 'Gym' | 'Football', muscle: null as string | null, selected: [] as number[],
-    /** "Was trainieren wir?" unter "Alle": gewählte Zonen und die aufgeklappte Familie. */
-    zones: [] as Zone[], family: null as string | null,
     /** Ersetzen-Modus: diese Übung wird gegen die gewählte getauscht (ein Tipp genügt). */
     replaceFor: null as number | null,
   });
 
+  /** "Was trainieren wir?" unter "Alle": gewählte Zonen und die aufgeklappte Familie. */
+  const pickerZones = ref<Zone[]>([]);
+  const pickerFamily = ref<string | null>(null);
+  function resetPickerZones(zones: Zone[]) { pickerZones.value = zones; pickerFamily.value = null; }
+  // Jedes Öffnen setzt ein neues Objekt: beim Ersetzen mit den Zonen der alten Übung starten, auf dem Platz mit "Platz"
+  watch(picker, (p) => {
+    const old = p.replaceFor != null ? exerciseFor(p.replaceFor) : null;
+    resetPickerZones(old ? zonesOf(old) : p.category === 'Football' ? ['field'] : []);
+  }, { flush: 'sync' });
+
   function openPicker() {
     void loadAllLocales(); // mehrsprachige Suche
-    picker.value = { open: true, query: '', filter: records.value.size ? 'recent' : 'all', category: area.value, muscle: null, zones: area.value === 'Football' ? ['field'] : [], family: null, selected: [], replaceFor: null };
+    picker.value = { open: true, query: '', filter: records.value.size ? 'recent' : 'all', category: area.value, muscle: null, selected: [], replaceFor: null };
   }
   /** "Ersetzen" im Block-Menü: z. B. kein Ball da -> passende Alternative wählen. */
   function openReplace(id: number) {
     void loadAllLocales();
     const ex = exerciseFor(id);
-    picker.value = { open: true, query: '', filter: 'all', category: ex?.category === 'Football' ? 'Football' : 'Gym', muscle: null, zones: ex ? zonesOf(ex) : [], family: null, selected: [], replaceFor: id };
+    picker.value = { open: true, query: '', filter: 'all', category: ex?.category === 'Football' ? 'Football' : 'Gym', muscle: null, selected: [], replaceFor: id };
   }
   /** Vorschläge im Ersetzen-Modus. */
   const replaceSuggestions = computed<Alternative[]>(() => {
@@ -1998,16 +2006,15 @@ export const useAppStore = defineStore('app', () => {
   });
 
   function togglePickerZone(zone: Zone) {
-    const { zones } = picker.value;
-    picker.value.zones = zones.includes(zone) ? zones.filter((z) => z !== zone) : [...zones, zone];
-    picker.value.family = null;
+    const zones = pickerZones.value;
+    resetPickerZones(zones.includes(zone) ? zones.filter((z) => z !== zone) : [...zones, zone]);
   }
   /** Tab "Alle" ohne Suche: Zone -> Familie -> Variante. */
   const pickerGroups = computed(() => {
     const inWorkout = new Set(workoutBlocks.value.map((b) => b.exercise.id));
     const picked = new Set(picker.value.selected);
     const pool = homeOnly.value ? exercises.value.filter(isHomeFriendly) : exercises.value;
-    return groupByZone(pool, picker.value.zones, (a, b) => trExerciseName(a).localeCompare(trExerciseName(b), intlLocale())).map(({ zone, families }) => ({
+    return groupByZone(pool, pickerZones.value, (a, b) => trExerciseName(a).localeCompare(trExerciseName(b), intlLocale())).map(({ zone, families }) => ({
       zone,
       families: families.map(({ key, items }: { key: FamilyKey; items: Exercise[] }) => ({
         key, id: `${zone ?? 'own'}:${key}`,
@@ -3245,7 +3252,7 @@ export const useAppStore = defineStore('app', () => {
     user, authMode, authForm, authBusy, authError, authFields, authNotice, authOptions, resetToken, recoveryCodes, booting, security,
     online, syncing, updateWorker,
     exercises, history, favorites, queue, loadingExercises, loadingHistory, programs, templates, loadingPrograms, programEditor, expandedDay,
-    tab, area, openTraining, dataTab, search, sortMode, sortOpen, muscleFilters, homeOnly,
+    tab, area, openTraining, dataTab, search, sortMode, sortOpen, muscleFilters,
     session, showReview, finishModal, setModal, customModal,
     gyms, mainGym, currentGym, sessionGym, addGym, removeGym, makeMainGym, setSessionGym, gymRecords, recordKeyFor,
     noteSheetFor, openNoteSheet, closeNoteSheet, setExerciseNote, liveSessionForAi, applyWorkoutChange, switchHoldSide, updateExerciseFlags,
@@ -3261,7 +3268,7 @@ export const useAppStore = defineStore('app', () => {
     pendingCount, failedCount, syncState,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,
     sessionActive, hasSets, isEditing, finishLoad, sessionElapsed, sessionGroups, sessionSummary,
-    workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerGroups, togglePickerZone, pairingsOf, pickerMuscles, searchExercises,
+    workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerMuscles, searchExercises,
     exerciseInfo, openExerciseInfo, closeExerciseInfo, holdTimer, startHold, closeHoldTimer, cancelHold, adjustHold, logHold,
     lastLogged, rpePrompt, completeBlock, reopenBlock, setSetRpe, dismissRpePrompt, deleteSessionSet,
     setSchedule, todayPlan, recovery, sessionRecovery, startLine, summary, closeSummary, coach, planBuilder, planChoices, newcomer, historyKnown, openPlanBuilder, startPlanChoice,
@@ -3272,6 +3279,7 @@ export const useAppStore = defineStore('app', () => {
     weekly, kpis, muscleSplit, recentPRs, filteredHistory, visibleHistory,
     progressOptions, progressRecord, progressMetrics, progressMetric, progressSeries, progressDelta,
     recordList, heatmap, selectedDayWorkouts, activeDaysLast30,
+    homeOnly, pickerZones, pickerFamily, pickerGroups, togglePickerZone, pairingsOf,
     // Aktionen
     init, api, submitAuth, toggleAuthMode, setAuthMode, loadAuthOptions, fieldError, logout, clearAuth, refreshAll,
     openSecurity, changePassword, saveEmail, regenerateRecoveryCodes, logoutEverywhere, dismissRecoveryCodes,

@@ -10,7 +10,7 @@ import { ZONES } from '@/lib/exerciseZones';
 import PickerRow from '@/components/workout/PickerRow.vue';
 
 const app = useAppStore();
-const { homeOnly, picker, pickerGroups, pickerMuscles, pickerResults, replaceSuggestions } = storeToRefs(app);
+const { homeOnly, picker, pickerFamily, pickerGroups, pickerMuscles, pickerZones, pickerResults, replaceSuggestions } = storeToRefs(app);
 const { confirmPicker, exerciseFor, openCustomModal, openExerciseInfo, togglePicked, togglePickerZone } = app;
 
 /** Ersetzen-Modus: welche Übung wird getauscht? */
@@ -100,18 +100,18 @@ function createCustom() {
                       <li class="px-2 pb-3 pt-1" role="presentation">
                           <h3 v-if="replacing" class="mb-2 font-bold text-white">{{ t('picker.zoneQuestion') }}</h3>
                           <div class="flex flex-wrap gap-2">
-                              <button v-for="z in ZONES" :key="z" type="button" @click="togglePickerZone(z)" class="chip" :class="picker.zones.includes(z) ? 'chip-active' : 'chip-idle'"
-                                      :aria-pressed="picker.zones.includes(z)" :data-zone="z">{{ t(`zones.${z}`) }}</button>
+                              <button v-for="z in ZONES" :key="z" type="button" @click="togglePickerZone(z)" class="chip" :class="pickerZones.includes(z) ? 'chip-active' : 'chip-idle'"
+                                      :aria-pressed="pickerZones.includes(z)" :data-zone="z">{{ t(`zones.${z}`) }}</button>
                           </div>
                       </li>
                       <template v-for="group in pickerGroups" :key="group.zone ?? 'own'">
-                          <li v-if="group.zone && picker.zones.length !== 1" class="px-2 pb-1 pt-4 text-tiny font-bold caps text-slate-400 tracking-label" role="presentation">{{ t(`zones.${group.zone}`) }}</li>
+                          <li v-if="group.zone && pickerZones.length !== 1" class="px-2 pb-1 pt-4 text-tiny font-bold caps text-slate-400 tracking-label" role="presentation">{{ t(`zones.${group.zone}`) }}</li>
                           <template v-for="family in group.families" :key="family.id">
                               <!-- Nur eine Variante: gleich die Übung zeigen statt eines leeren Zwischenschritts -->
                               <PickerRow v-if="family.items.length === 1" v-bind="family.items[0]" />
                               <template v-else>
                                   <li role="presentation">
-                                      <button type="button" @click="picker.family = picker.family === family.id ? null : family.id" :aria-expanded="picker.family === family.id" :data-family="family.key"
+                                      <button type="button" @click="pickerFamily = pickerFamily === family.id ? null : family.id" :aria-expanded="pickerFamily === family.id" :data-family="family.key"
                                               class="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left transition-colors hover:bg-white/5">
                                           <span class="min-w-0 flex-1">
                                               <span class="block font-bold leading-snug text-white">{{ t(`families.${family.key}`) }}</span>
@@ -119,10 +119,10 @@ function createCustom() {
                                           </span>
                                           <span v-if="family.picked" class="flex h-6 min-w-[1.5rem] flex-shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-on-accent" :aria-label="tn('picker.add', family.picked)">{{ family.picked }}</span>
                                           <span class="flex-shrink-0 font-mono text-xs text-slate-400">{{ family.items.length }}</span>
-                                          <svg class="mr-3 h-4 w-4 flex-shrink-0 text-slate-400 transition-transform" :class="{ 'rotate-180': picker.family === family.id }" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                                          <svg class="mr-3 h-4 w-4 flex-shrink-0 text-slate-400 transition-transform" :class="{ 'rotate-180': pickerFamily === family.id }" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                                       </button>
                                   </li>
-                                  <li v-if="picker.family === family.id" role="presentation">
+                                  <li v-if="pickerFamily === family.id" role="presentation">
                                       <ul class="mb-2 ml-3 border-l border-white/10 pl-2" role="group" :aria-label="t(`families.${family.key}`)">
                                           <PickerRow v-for="item in family.items" :key="item.e.id" v-bind="item" />
                                       </ul>
