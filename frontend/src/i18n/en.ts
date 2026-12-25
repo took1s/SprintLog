@@ -1707,9 +1707,16 @@ export const en = {
     mode: {
       label: 'Answer mode',
       quick: 'Quick',
-      deep: 'Thorough',
+      deep: 'Plan or review',
       quickHint: 'Fast, short answers',
-      deepHint: 'Deeper analysis with exact numbers - uses more of the daily budget',
+      deepHint: 'Thorough answer with exact numbers: {cost}. Applies to one question, then back to quick.',
+    },
+    usage: {
+      title: 'Coach usage',
+      used: 'Used today: {used} of {limit} points',
+      quick: 'Quick question', deep: 'Thorough answer', plan: 'New plan', analysis: 'Training review',
+      points: { one: '{n} point', other: '{n} points' },
+      reset: 'All points are back at {time}. If no answer arrives, it costs nothing.',
     },
     left: 'Today: {quick} or {deep} left',
     leftQuick: { one: '{n} quick', other: '{n} quick' },

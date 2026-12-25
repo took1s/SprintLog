@@ -83,7 +83,6 @@ const MAX_STORED = 40;
 const HISTORY = 8;
 const CODES: readonly AiErrorCode[] = ['ai_disabled', 'ai_quota', 'ai_no_credit', 'ai_key_invalid', 'ai_model', 'ai_busy', 'ai_unavailable', 'ai_bad_plan', 'ai_empty', 'ai_refused', 'ai_timeout'];
 const DEFAULT_COSTS = { quick: 1, deep: 4, plan: 6, analysis: 6 } as const;
-const MODE_KEY = 'sprintlog:aiMode';
 
 function errorCode(e: unknown): AiErrorCode {
   if (!isApiError(e)) return 'unknown';
@@ -93,9 +92,6 @@ function errorCode(e: unknown): AiErrorCode {
   // 429 ohne Code: allgemeines Rate-Limit (zu viele Anfragen pro Minute), nicht das Tageskontingent
   return e.status === 429 ? 'ai_rate' : 'unknown';
 }
-
-// Standard: gründlich (Profi-Qualität); wer bewusst "Schnell" wählt, behält das auf diesem Gerät
-const readMode = (): AiMode => { try { return localStorage.getItem(MODE_KEY) === 'quick' ? 'quick' : 'deep'; } catch { return 'deep'; } };
 
 /** Pausen vor automatischen Wiederholungen nach einem Netzwerkfehler (z. B. eingeschlafene Verbindung nach dem Aufwachen). */
 /** Id je KI-Anfrage (Wiederholungen nach Netzabbruch kosten so nichts extra). */
@@ -132,8 +128,8 @@ export const useAiStore = defineStore('ai', () => {
   const messages = ref<AiChatMessage[]>([]);
   const busy = ref(false);
   const error = ref<AiErrorCode | null>(null);
-  const mode = ref<AiMode>(readMode());
-  watch(mode, (m) => { try { localStorage.setItem(MODE_KEY, m); } catch { /* privat */ } });
+  /** Schnell ist Standard; gründlich (kostet ein Vielfaches) gilt für genau eine Frage: einen Plan oder eine Auswertung. */
+  const mode = ref<AiMode>('quick');
   /** Aktion auf einer Karte läuft gerade ("<Nachricht>:<Karte>"). */
   const applying = ref<string | null>(null);
 
@@ -248,6 +244,7 @@ export const useAiStore = defineStore('ai', () => {
 
   function openChat() {
     open.value = true;
+    if (!busy.value) mode.value = 'quick';
     // Unbeantwortete letzte Frage (Fehler, App zwischendurch geschlossen): Hinweis + "Erneut versuchen" behalten
     const unanswered = messages.value[messages.value.length - 1]?.role === 'user';
     if (!unanswered) error.value = null;
@@ -291,6 +288,7 @@ export const useAiStore = defineStore('ai', () => {
       if (error.value === 'ai_quota' && status.value) status.value = { ...status.value, remaining: 0 };
     } finally {
       busy.value = false;
+      mode.value = 'quick';
     }
   }
 

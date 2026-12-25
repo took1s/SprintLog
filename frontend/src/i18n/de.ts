@@ -1708,9 +1708,16 @@ export const de: Messages = {
     mode: {
       label: 'Antwortmodus',
       quick: 'Schnell',
-      deep: 'Gründlich',
+      deep: 'Plan oder Bilanz',
       quickHint: 'Schnelle, kurze Antworten',
-      deepHint: 'Tiefere Analyse mit exakten Zahlen - braucht mehr vom Tagesbudget',
+      deepHint: 'Gründliche Antwort mit exakten Zahlen: {cost}. Gilt für eine Frage, danach wieder schnell.',
+    },
+    usage: {
+      title: 'Verbrauch des Coachs',
+      used: 'Heute verbraucht: {used} von {limit} Punkten',
+      quick: 'Schnelle Frage', deep: 'Gründliche Antwort', plan: 'Neuer Plan', analysis: 'Trainingsanalyse',
+      points: { one: '{n} Punkt', other: '{n} Punkte' },
+      reset: 'Um {time} sind alle Punkte wieder da. Kommt keine Antwort, kostet es nichts.',
     },
     left: 'Heute noch {quick} oder {deep}',
     leftQuick: { one: '{n} schnelle', other: '{n} schnelle' },
