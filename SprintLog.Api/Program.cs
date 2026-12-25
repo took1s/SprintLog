@@ -74,11 +74,14 @@ builder.Services.AddOptions<AiOptions>().Configure<IConfiguration>((options, con
     options.DeepModel = config["Ai:DeepModel"] ?? options.DeepModel;
     options.DailyLimit = config.GetValue("Ai:DailyLimit", options.DailyLimit);
     options.OwnerDailyLimit = config.GetValue("Ai:OwnerDailyLimit", options.OwnerDailyLimit);
+    options.DailyBudgetUsd = config.GetValue("Ai:DailyBudgetUsd", options.DailyBudgetUsd);
+    options.MonthlyBudgetUsd = config.GetValue("Ai:MonthlyBudgetUsd", options.MonthlyBudgetUsd);
     // Benutzernamen (nicht E-Mails), weil der Name im Token steht und sich nicht ändern lässt
     foreach (var name in (config["Ai:Owners"] ?? string.Empty).Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         options.Owners.Add(name);
 });
 builder.Services.AddSingleton<AiQuota>();
+builder.Services.AddSingleton<AiBudget>();
 builder.Services.AddSingleton<AiRequests>();
 builder.Services.AddScoped<AiTools>();
 builder.Services.AddScoped<CoachMemoryService>();

@@ -77,12 +77,12 @@ export interface AthleteProfile {
 export const emptyProfile = (): AthleteProfile => ({ position: null, birthYear: null, heightCm: null, weightKg: null, level: null, goals: null, injuries: null, equipment: null, sessionMinutes: null, notes: null });
 export const POSITIONS = ['goalkeeper', 'defender', 'fullback', 'midfielder', 'winger', 'striker'] as const;
 
-export type AiErrorCode = 'ai_disabled' | 'ai_quota' | 'ai_rate' | 'ai_no_credit' | 'ai_key_invalid' | 'ai_model' | 'ai_busy' | 'ai_unavailable' | 'ai_bad_plan' | 'ai_empty' | 'ai_timeout' | 'ai_consent' | 'offline' | 'unknown';
+export type AiErrorCode = 'ai_disabled' | 'ai_quota' | 'ai_budget' | 'ai_rate' | 'ai_no_credit' | 'ai_key_invalid' | 'ai_model' | 'ai_busy' | 'ai_unavailable' | 'ai_bad_plan' | 'ai_empty' | 'ai_timeout' | 'ai_consent' | 'offline' | 'unknown';
 
 const MAX_STORED = 40;
 /** Wie viele frühere Nachrichten als Gesprächsverlauf mitgehen (Kosten vs. Zusammenhang). */
 const HISTORY = 8;
-const CODES: readonly AiErrorCode[] = ['ai_disabled', 'ai_quota', 'ai_no_credit', 'ai_key_invalid', 'ai_model', 'ai_busy', 'ai_unavailable', 'ai_bad_plan', 'ai_empty', 'ai_timeout', 'ai_consent'];
+const CODES: readonly AiErrorCode[] = ['ai_disabled', 'ai_quota', 'ai_budget', 'ai_no_credit', 'ai_key_invalid', 'ai_model', 'ai_busy', 'ai_unavailable', 'ai_bad_plan', 'ai_empty', 'ai_timeout', 'ai_consent'];
 const DEFAULT_COSTS = { quick: 1, deep: 4, plan: 6, analysis: 6 } as const;
 const MODE_KEY = 'sprintlog:aiMode';
 

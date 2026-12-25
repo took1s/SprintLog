@@ -1819,6 +1819,7 @@ export const de: Messages = {
       ai_consent: 'Du hast dem KI-Coach nicht erlaubt, deine Daten zu sehen. Sende noch einmal und stimme zu, wenn du eine Antwort willst.',
       ai_disabled: 'Der KI-Coach ist auf dem Server noch nicht eingerichtet.',
       ai_quota: 'Tageslimit erreicht - morgen ist der Coach wieder da.',
+      ai_budget: 'Der KI-Coach macht Pause: Das gemeinsame Budget aller Nutzer ist aufgebraucht. Dein Tagebuch funktioniert wie immer.',
       ai_rate: 'Zu viele Anfragen hintereinander - kurz warten.',
       ai_model: 'Das KI-Modell ist nicht verfügbar - Ai:Model / Ai:DeepModel auf dem Server prüfen.',
       ai_no_credit: 'Das KI-Guthaben ist aufgebraucht. In der Claude Console aufladen.',

@@ -23,6 +23,22 @@ namespace SprintLog.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("SprintLog.Api.Models.AiUsageDay", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Calls")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("CostMicroUsd")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Day");
+
+                    b.ToTable("AiUsageDays", (string)null);
+                });
+
             modelBuilder.Entity("SprintLog.Api.Models.AthleteProfile", b =>
                 {
                     b.Property<int>("UserId")
