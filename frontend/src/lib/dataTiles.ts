@@ -3,12 +3,10 @@ import { dateKey, type ExerciseRecord, type WeekBucket } from './analytics';
 import { TEST_IDS, history, type TestId, type TestResult } from './fitnessTests';
 import type { Workout } from '../types';
 
-/** Wochen als Balken: Volumen; wer nur läuft oder spielt, hat keins - dann Einheiten statt lauter Nullen. */
-export function weekBars(weeks: readonly WeekBucket[]): { metric: 'volume' | 'sessions'; current: number; bars: number[] } {
+/** Diese Woche als eine Zahl: Volumen; wer nur läuft oder spielt, hat keins - dann Einheiten statt immer 0 kg. */
+export function weekTotal(weeks: readonly WeekBucket[]): { metric: 'volume' | 'sessions'; current: number } {
   const metric = weeks.some((w) => w.volume > 0) || !weeks.some((w) => w.sessions > 0) ? 'volume' : 'sessions';
-  const values = weeks.map((w) => w[metric]);
-  const max = Math.max(...values, 0);
-  return { metric, current: values[values.length - 1] ?? 0, bars: values.map((v) => (max ? v / max : 0)) };
+  return { metric, current: weeks[weeks.length - 1]?.[metric] ?? 0 };
 }
 
 /** Wann der angezeigte Rekord (recordHeadline) aufgestellt wurde. */

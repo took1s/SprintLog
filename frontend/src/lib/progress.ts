@@ -147,6 +147,25 @@ export function exerciseTrends(records: Iterable<ExerciseRecord>, workouts: read
   });
 }
 
+/** Verlauf für die Linie auf «Данные»: die letzten 3 Monate, mit weniger als zwei Werten dort alles. */
+export function recentSeries(series: readonly SeriesPoint[], now: Date): { points: SeriesPoint[]; all: boolean } {
+  const recent = inRange(series, '3m', now);
+  return recent.length > 1 ? { points: recent, all: recent.length === series.length } : { points: [...series], all: true };
+}
+
+/** Runde Hilfslinien um die Werte: 2 bis 4 Stück, alle Werte liegen dazwischen. */
+export function niceTicks(values: readonly number[]): number[] {
+  if (!values.length) return [];
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const span = high - low || Math.abs(high) * 0.1 || 1;
+  const power = 10 ** Math.floor(Math.log10(span / 3));
+  const step = [1, 2, 2.5, 5, 10, 20].map((f) => f * power).find((s) => Math.ceil(high / s) - Math.floor(low / s) <= 3) ?? 50 * power;
+  const from = Math.floor(low / step + 1e-9);
+  const to = Math.max(Math.ceil(high / step - 1e-9), from + 1);
+  return Array.from({ length: to - from + 1 }, (_, i) => Number(((from + i) * step).toPrecision(12)));
+}
+
 export type TrendSort = 'recent' | 'sessions' | 'growth';
 
 export function sortTrends(list: readonly ExerciseTrend[], sort: TrendSort, nameOf: (t: ExerciseTrend) => string): ExerciseTrend[] {

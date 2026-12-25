@@ -445,7 +445,7 @@ export const en = {
   data: {
     pages: { overview: 'Overview', ai: 'Coach review', history: 'History', progress: 'Progress', records: 'Records', calendar: 'Month', body: 'Weight and protein', sleep: 'Sleep', tests: 'Tests' },
     back: 'Back',
-    tiles: { week: 'this week', none: 'no entries', unknown: 'not loaded', protein: 'protein {g} g', weekRow: 'This week: {n}' },
+    tiles: { week: 'this week', none: 'no entries', unknown: 'not loaded', protein: 'protein {g} g', quarter: 'in 3 months', sinceStart: 'since the start' },
     empty: 'No data yet',
     emptyInfo: 'Log your first sets under Training and finish the session.',
     startTraining: 'Start training',

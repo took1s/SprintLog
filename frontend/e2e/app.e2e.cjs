@@ -1911,20 +1911,20 @@ test('frame on an iPhone with a notch: both bars stay put, their text stays read
     await page.evaluate(([t, s]) => localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: t, scheme: s, v: 3 })), [theme, scheme]);
     await page.reload();
     await page.waitForSelector('[data-test=start-panel]');
-    for (const [i, first] of ['.start-panel .pic-text', '.training-top .pic-text', '.plan-top .pic-text', '.frame-top > *'].entries()) {
+    for (const [i, first] of ['.start-panel .pic-text', '.training-top .pic-text', '.plan-top .pic-text', '.data-top .pic-text'].entries()) {
       await page.locator('[data-test=main-tabs] [role=tab]').nth(i).tap();
       await page.waitForSelector(first);
       const at = await page.evaluate(() => window.scrollY);
       if (at) bad.push(`${theme} ${scheme} tab ${i}: opens scrolled by ${at}px`);
       const gap = (await page.locator(first).first().boundingBox()).y - (header.y + header.height);
-      // «Главная», «Тренировка» und «План» mit Bild: die Überschrift steht unter dem Motiv
-      if (i < 3 && theme !== 'matchday' ? gap < 100 : Math.abs(gap - 24) > 1) bad.push(`${theme} ${scheme} tab ${i}: first text ${gap}px below the header`);
+      // Mit Bild: die Überschrift steht unter dem Motiv
+      if (theme !== 'matchday' ? gap < 100 : Math.abs(gap - 24) > 1) bad.push(`${theme} ${scheme} tab ${i}: first text ${gap}px below the header`);
       // Text auf dem auslaufenden Bild, bei «Тренировка» mit jedem der sechs Bilder
-      const names = i === 0 ? ['home'] : i === 1 && theme !== 'matchday' ? ['press', 'pull', 'legs', 'core', 'field', 'general'] : i === 2 ? ['plan'] : [];
+      const names = i === 0 ? ['home'] : i === 1 && theme !== 'matchday' ? ['press', 'pull', 'legs', 'core', 'field', 'general'] : i === 2 ? ['plan'] : ['data'];
       for (const name of names) {
         await page.evaluate((n) => { const el = document.querySelector('.page-pic'); if (el) el.dataset.picture = n; }, name);
         await page.waitForTimeout(100);
-        for (const text of [`${first} > .today-title`, `${first} > .today-text`]) {
+        for (const text of [`${first} > .today-title`, `${first} > .today-text`, `${first} > .dt-label`, `${first} > .dt-note`]) {
           if (!await page.locator(text).count()) continue; // «План» ohne Programm hat keine zweite Zeile
           const c = await worst(text, text);
           if (c < 4.5) bad.push(`${theme} ${scheme} ${name} ${text}: ${c.toFixed(2)}`);
@@ -3196,7 +3196,7 @@ test('look: four modes in the settings colour the whole app, the picture is only
   await page.reload();
   await page.waitForSelector('[data-test=page-picture]', { state: 'attached' });
   assert.equal(await picture(), 'home-night', 'the red moon tints the night picture');
-  // «Тренировка» und «План» haben ihr eigenes Bild, «Данные» noch keines
+  // Jede Seite hat ihr eigenes Bild
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
   await page.waitForSelector('[data-test=training-start]');
   assert.equal(await picture(), 'general-night', 'no plan yet: the general picture');
@@ -3204,13 +3204,13 @@ test('look: four modes in the settings colour the whole app, the picture is only
   await page.waitForSelector('[data-test=plan-week]');
   assert.equal(await picture(), 'plan-night');
   await page.click('[data-test=main-tabs] [role=tab] >> nth=3');
-  await page.waitForSelector('[data-test=plan-week]', { state: 'detached' });
-  assert.equal(await page.locator('[data-test=page-picture]').count(), 0);
+  await page.waitForSelector('.data-top');
+  assert.equal(await picture(), 'data-night');
   await page.click('[data-test=main-tabs] [role=tab] >> nth=0');
   // Ohne Netz: das Bild kommt aus dem Vorrat, auch das des anderen Modus
   await page.evaluate(() => navigator.serviceWorker.ready);
   const stored = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat().filter((u) => u.endsWith('.webp')));
-  assert.deepEqual(stored.map((u) => u.match(/\w+-(?:day|night)/)[0]).sort(), ['core', 'field', 'general', 'home', 'legs', 'plan', 'press', 'pull'].flatMap((n) => [`${n}-day`, `${n}-night`]));
+  assert.deepEqual(stored.map((u) => u.match(/\w+-(?:day|night)/)[0]).sort(), ['core', 'data', 'field', 'general', 'home', 'legs', 'plan', 'press', 'pull'].flatMap((n) => [`${n}-day`, `${n}-night`]));
   assert.deepEqual(errors, []);
   assert.deepEqual(await page.evaluate(() => window.__cspViolations), []);
   await context.close();
@@ -3237,7 +3237,7 @@ test('update: an unchanged picture comes from the old version\'s cache, a broken
     for (const r of await cache.keys()) if (r.url.endsWith('.webp')) { const x = await cache.match(r); out[r.url.match(/\w+-(?:day|night)/)[0]] = [x.headers.get('content-type'), (await x.blob()).size]; }
     return out;
   });
-  assert.equal(Object.keys(got).length, 16);
+  assert.equal(Object.keys(got).length, 18);
   for (const [name, [type, size]] of Object.entries(got)) {
     if (name.endsWith('night')) assert.deepEqual([type, size], ['image/webp', 4], `${name}: kept, not downloaded again`);
     else assert.ok(type === 'image/webp' && size > 10000, `${name}: the broken entry was replaced`);
