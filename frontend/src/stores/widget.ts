@@ -3,6 +3,7 @@
 import { watch } from 'vue';
 import { locale, t } from '../i18n';
 import { isNative } from '../lib/native';
+import { lazyPlugin } from '../lib/nativePlugin';
 import { clockTime } from '../lib/routines';
 import { activeScheme, appearance } from '../lib/theme';
 import { widgetSnapshot } from '../lib/widget';
@@ -11,8 +12,7 @@ import { usePlannedStore } from './planned';
 import { useRoutinesStore } from './routines';
 
 interface WidgetBridgePlugin { update(options: { json: string }): Promise<void>; clear(): Promise<void> }
-let plugin: Promise<WidgetBridgePlugin> | null = null;
-const bridge = () => (plugin ??= import('@capacitor/core').then((m) => m.registerPlugin<WidgetBridgePlugin>('WidgetBridge')));
+const bridge = lazyPlugin<WidgetBridgePlugin>('WidgetBridge');
 
 let started = false;
 let timer: number | null = null;
@@ -39,7 +39,7 @@ async function push() {
       training: t('week.training'), match: t('week.match'), rest: t('week.rest'), extra: t('planned.title'),
     },
   });
-  try { await (await bridge()).update({ json: JSON.stringify(snapshot) }); } catch { /* ältere App ohne Widget */ }
+  try { await (await bridge()).plugin.update({ json: JSON.stringify(snapshot) }); } catch { /* ältere App ohne Widget */ }
 }
 
 function schedule(delay = 800) {
@@ -66,5 +66,5 @@ export async function clearWidget() {
   if (!isNative()) return;
   if (timer != null) window.clearTimeout(timer);
   timer = null;
-  try { await (await bridge()).clear(); } catch { /* ignore */ }
+  try { await (await bridge()).plugin.clear(); } catch { /* ignore */ }
 }

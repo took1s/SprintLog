@@ -6,6 +6,7 @@
 // - Safari/PWA: Audio Session API (navigator.audioSession.type = 'transient'), sonst ohne Ducking
 // Ohne Unterstützung bleibt alles wie bisher: Signal einfach über die Musik.
 import { isNative } from './native';
+import { lazyPlugin } from './nativePlugin';
 import { audioContextRunning, countdownTick, suspendAudio } from './feedback';
 
 /** Vorlauf: so viele Sekunden vor dem Ende wird leiser gestellt bzw. gezählt. */
@@ -14,8 +15,7 @@ export const COUNTDOWN_SECONDS = 3;
 const RELEASE_AFTER_MS = 1800;
 
 interface AudioDuckPlugin { duck(): Promise<void>; release(): Promise<void> }
-let plugin: Promise<AudioDuckPlugin> | null = null;
-const nativePlugin = () => (plugin ??= import('@capacitor/core').then((m) => m.registerPlugin<AudioDuckPlugin>('AudioDuck')));
+const nativePlugin = lazyPlugin<AudioDuckPlugin>('AudioDuck');
 
 type SessionType = 'auto' | 'playback' | 'transient' | 'transient-solo' | 'ambient' | 'play-and-record';
 type AudioSessionNavigator = Navigator & { audioSession?: { type: SessionType } };
@@ -35,7 +35,7 @@ export async function duck(): Promise<void> {
   ducked = true;
   try {
     if (isNative()) {
-      await (await nativePlugin()).duck();
+      await (await nativePlugin()).plugin.duck();
       return;
     }
     const s = webSession();
@@ -57,7 +57,7 @@ export async function release(): Promise<void> {
     if (isNative()) {
       // iOS gibt die Lautstärke erst frei, wenn unsere Audio-Ausgabe ruht -> Kontext anhalten (startet beim nächsten Ton neu)
       await suspendAudio();
-      await (await nativePlugin()).release();
+      await (await nativePlugin()).plugin.release();
       return;
     }
     const s = webSession();

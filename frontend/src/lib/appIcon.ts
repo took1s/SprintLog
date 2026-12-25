@@ -9,6 +9,7 @@
 import { ref } from 'vue';
 import { inSeason } from './theme';
 import { isNative } from './native';
+import { lazyPlugin } from './nativePlugin';
 
 export type AppIconChoice = 'auto' | 'default' | 'halloween';
 export type AppIconName = 'default' | 'halloween';
@@ -45,8 +46,7 @@ interface AppIconPlugin {
   getName(): Promise<{ name: string; supported: boolean }>;
   setName(o: { name: string }): Promise<{ changed: boolean }>;
 }
-let plugin: Promise<AppIconPlugin> | null = null;
-const nativePlugin = () => (plugin ??= import('@capacitor/core').then((m) => m.registerPlugin<AppIconPlugin>('AppIcon')));
+const nativePlugin = lazyPlugin<AppIconPlugin>('AppIcon');
 
 function applyWeb(icon: AppIconName) {
   const set = (sel: string, href: string) => { const el = document.querySelector<HTMLLinkElement>(sel); if (el && el.getAttribute('href') !== href) el.setAttribute('href', href); };
@@ -60,7 +60,7 @@ export async function applyAppIcon(date = new Date()): Promise<boolean> {
   appIconCurrent.value = icon;
   if (!isNative()) { applyWeb(icon); return false; }
   try {
-    const p = await nativePlugin();
+    const { plugin: p } = await nativePlugin();
     const { supported } = await p.getName();
     appIconNative.value = supported;
     if (!supported) return false;
