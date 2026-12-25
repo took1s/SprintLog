@@ -45,6 +45,7 @@ import { useAiStore } from './ai';
 import type { PlannedWorkout } from '../lib/planned';
 import { alternativesFor, type Alternative } from '../lib/alternatives';
 import { isHomeFriendly } from '../lib/exerciseMeta';
+import { groupByZone, zonesOf, type FamilyKey, type Zone } from '../lib/exerciseZones';
 import { hasSchedule, isTeamDay, kindOf, nextDayOf, weekdayOf, type Schedule } from '../lib/schedule';
 import { estimateRecovery, recoveryStatus, type RecoveryEstimate } from '../lib/recovery';
 import { dailyLine, eventLine, isMilestone, startTrigger } from '../lib/motivation';
@@ -1822,19 +1823,21 @@ export const useAppStore = defineStore('app', () => {
   // ---------- Übungsauswahl ----------
   const picker = ref({
     open: false, query: '', filter: 'recent' as PickerFilter, category: 'Gym' as 'Gym' | 'Football', muscle: null as string | null, selected: [] as number[],
+    /** "Was trainieren wir?" unter "Alle": gewählte Zonen und die aufgeklappte Familie. */
+    zones: [] as Zone[], family: null as string | null,
     /** Ersetzen-Modus: diese Übung wird gegen die gewählte getauscht (ein Tipp genügt). */
     replaceFor: null as number | null,
   });
 
   function openPicker() {
     void loadAllLocales(); // mehrsprachige Suche
-    picker.value = { open: true, query: '', filter: records.value.size ? 'recent' : 'all', category: tab.value === 'Football' ? 'Football' : 'Gym', muscle: null, selected: [], replaceFor: null };
+    picker.value = { open: true, query: '', filter: records.value.size ? 'recent' : 'all', category: tab.value === 'Football' ? 'Football' : 'Gym', muscle: null, zones: tab.value === 'Football' ? ['field'] : [], family: null, selected: [], replaceFor: null };
   }
   /** "Ersetzen" im Block-Menü: z. B. kein Ball da -> passende Alternative wählen. */
   function openReplace(id: number) {
     void loadAllLocales();
     const ex = exerciseFor(id);
-    picker.value = { open: true, query: '', filter: 'all', category: ex?.category === 'Football' ? 'Football' : 'Gym', muscle: null, selected: [], replaceFor: id };
+    picker.value = { open: true, query: '', filter: 'all', category: ex?.category === 'Football' ? 'Football' : 'Gym', muscle: null, zones: ex ? zonesOf(ex) : [], family: null, selected: [], replaceFor: id };
   }
   /** Vorschläge im Ersetzen-Modus. */
   const replaceSuggestions = computed<Alternative[]>(() => {
@@ -1910,6 +1913,26 @@ export const useAppStore = defineStore('app', () => {
     else if (p.filter === 'favorites') list = list.filter((e) => favorites.value.includes(e.id));
     if (p.filter !== 'recent') list = [...list].sort((a, b) => trExerciseName(a).localeCompare(trExerciseName(b), intlLocale()));
     return list.map((e) => ({ e, inWorkout: inWorkout.has(e.id) }));
+  });
+
+  function togglePickerZone(zone: Zone) {
+    const { zones } = picker.value;
+    picker.value.zones = zones.includes(zone) ? zones.filter((z) => z !== zone) : [...zones, zone];
+    picker.value.family = null;
+  }
+  /** Tab "Alle" ohne Suche: Zone -> Familie -> Variante. */
+  const pickerGroups = computed(() => {
+    const inWorkout = new Set(workoutBlocks.value.map((b) => b.exercise.id));
+    const picked = new Set(picker.value.selected);
+    const pool = homeOnly.value ? exercises.value.filter(isHomeFriendly) : exercises.value;
+    return groupByZone(pool, picker.value.zones, (a, b) => trExerciseName(a).localeCompare(trExerciseName(b), intlLocale())).map(({ zone, families }) => ({
+      zone,
+      families: families.map(({ key, items }: { key: FamilyKey; items: Exercise[] }) => ({
+        key, id: `${zone ?? 'own'}:${key}`,
+        items: items.map((e) => ({ e, inWorkout: inWorkout.has(e.id) })),
+        picked: items.filter((e) => picked.has(e.id)).length,
+      })),
+    }));
   });
 
   /** "+" im Katalog: Übung als Block in die Einheit (startet sie bei Bedarf). */
@@ -3096,7 +3119,7 @@ export const useAppStore = defineStore('app', () => {
     pendingCount, failedCount, syncState,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,
     sessionActive, hasSets, isEditing, finishLoad, sessionElapsed, sessionGroups, sessionSummary,
-    workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerMuscles, searchExercises,
+    workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerGroups, togglePickerZone, pickerMuscles, searchExercises,
     exerciseInfo, openExerciseInfo, closeExerciseInfo, holdTimer, startHold, closeHoldTimer, logHold,
     lastLogged, rpePrompt, completeBlock, reopenBlock, setSetRpe, dismissRpePrompt, deleteSessionSet,
     setSchedule, todayPlan, recovery, sessionRecovery, startLine, summary, closeSummary, coach, planBuilder, planChoices, openPlanBuilder, startPlanChoice,

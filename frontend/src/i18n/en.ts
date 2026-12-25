@@ -512,7 +512,22 @@ export const en = {
   anatomy: { chest: 'Chest', lats: 'Lats', upperBack: 'Upper back', lowerBack: 'Lower back', shoulders: 'Shoulders', rearDelts: 'Rear delts', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', abs: 'Abs', obliques: 'Obliques', glutes: 'Glutes', abductors: 'Outer hips', quads: 'Quads', hamstrings: 'Hamstrings', adductors: 'Inner thighs', calves: 'Calves', hipFlexors: 'Hip flexors' },
   equipment: { none: 'No equipment', support: 'Wall, chair or step', bench: 'Bench or box', bar: 'Bar', band: 'Resistance band', dumbbell: 'Dumbbells', kettlebell: 'Kettlebell', barbell: 'Barbell', cable: 'Cable machine', machine: 'Machine', cardio: 'Cardio machine', field: 'Pitch or track', other: 'Other equipment' },
   homeFilter: { label: 'At home · no equipment', empty: 'Nothing here works without equipment.', off: 'Show all exercises' },
+  /** Auswahl nach Zone und Bewegungsfamilie (lib/exerciseZones.ts) */
+  zones: { chest: 'Chest', back: 'Back', legs: 'Legs', glutes: 'Glutes', shoulders: 'Shoulders', arms: 'Arms', core: 'Core', power: 'Power & jumps', cardio: 'Cardio', mobility: 'Stretching', field: 'Pitch & running' },
+  families: {
+    flatPress: 'Bench press', inclinePress: 'Incline press', declinePress: 'Decline press', pushup: 'Push-ups', chestFly: 'Chest flys', dip: 'Dips',
+    overheadPress: 'Overhead press', handstand: 'Handstand', pullup: 'Pull-ups & hanging', pulldown: 'Pulldowns', row: 'Rows', pullover: 'Pullovers',
+    rearDelt: 'Rear delts', shrug: 'Shrugs', lateralRaise: 'Lateral raises', frontRaise: 'Front raises', rotatorCuff: 'Rotator cuff', bicepsCurl: 'Biceps curls',
+    tricepsExtension: 'Triceps extensions', forearm: 'Forearms', squat: 'Squats', legPress: 'Leg press', lunge: 'Lunges', singleLegSquat: 'Single-leg squats',
+    kneeExtension: 'Knee extensions', squatHold: 'Static squat holds', deadlift: 'Deadlifts', hipHinge: 'Hip hinge', bridge: 'Bridges & hip thrusts', hamstringCurl: 'Hamstring curls',
+    gluteKickback: 'Leg kickbacks', hipAbduction: 'Leg out to the side', hipAdduction: 'Inner thighs', calfRaise: 'Calf raises', crunch: 'Crunches & sit-ups', legRaise: 'Leg raises',
+    plank: 'Planks', sidePlank: 'Side planks', bodyHold: 'Body holds', coreControl: 'Core control', rotation: 'Torso rotation', backExtension: 'Back extensions',
+    fullBody: 'Full body', powerLift: 'Power lifts', jump: 'Jumps', throw: 'Medicine ball', cardioMachine: 'Cardio machines', cardioFree: 'Cardio without machines',
+    run: 'Endurance runs', sprint: 'Sprints', agility: 'Agility', ballDrill: 'Ball drills', balance: 'Balance', hipMobility: 'Hip mobility',
+    legMobility: 'Leg stretches', upperMobility: 'Back & shoulder mobility', own: 'My exercises',
+  },
   picker: {
+    zoneQuestion: 'What are we training?',
     replaceKicker: 'Replace',
     suggestions: 'Suggested alternatives',
     allExercises: 'All exercises',

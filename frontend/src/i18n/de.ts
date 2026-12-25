@@ -513,7 +513,22 @@ export const de: Messages = {
   anatomy: { chest: 'Brust', lats: 'Latissimus', upperBack: 'Oberer Rücken', lowerBack: 'Unterer Rücken', shoulders: 'Schultern', rearDelts: 'Hintere Schulter', biceps: 'Bizeps', triceps: 'Trizeps', forearms: 'Unterarme', abs: 'Bauch', obliques: 'Seitlicher Bauch', glutes: 'Gesäß', abductors: 'Hüftaußenseite', quads: 'Quadrizeps', hamstrings: 'Beinbeuger', adductors: 'Innenschenkel', calves: 'Waden', hipFlexors: 'Hüftbeuger' },
   equipment: { none: 'Ohne Geräte', support: 'Wand, Stuhl oder Stufe', bench: 'Bank oder Box', bar: 'Stange', band: 'Widerstandsband', dumbbell: 'Kurzhanteln', kettlebell: 'Kettlebell', barbell: 'Langhantel', cable: 'Kabelzug', machine: 'Maschine', cardio: 'Cardio-Gerät', field: 'Platz oder Laufbahn', other: 'Anderes Gerät' },
   homeFilter: { label: 'Zu Hause · ohne Geräte', empty: 'Hier gibt es nichts, das ohne Geräte geht.', off: 'Alle Übungen zeigen' },
+  /** Auswahl nach Zone und Bewegungsfamilie (lib/exerciseZones.ts) */
+  zones: { chest: 'Brust', back: 'Rücken', legs: 'Beine', glutes: 'Gesäß', shoulders: 'Schultern', arms: 'Arme', core: 'Rumpf', power: 'Kraft & Sprünge', cardio: 'Cardio', mobility: 'Dehnen', field: 'Platz & Laufen' },
+  families: {
+    flatPress: 'Bankdrücken', inclinePress: 'Schrägbankdrücken', declinePress: 'Negativbankdrücken', pushup: 'Liegestütze', chestFly: 'Fliegende', dip: 'Dips',
+    overheadPress: 'Schulterdrücken', handstand: 'Handstand', pullup: 'Klimmzüge & Hängen', pulldown: 'Latzug', row: 'Rudern', pullover: 'Überzüge',
+    rearDelt: 'Hintere Schulter', shrug: 'Shrugs', lateralRaise: 'Seitheben', frontRaise: 'Frontheben', rotatorCuff: 'Rotatorenmanschette', bicepsCurl: 'Bizepscurls',
+    tricepsExtension: 'Trizepsstrecken', forearm: 'Unterarme', squat: 'Kniebeugen', legPress: 'Beinpresse', lunge: 'Ausfallschritte', singleLegSquat: 'Einbeinige Kniebeugen',
+    kneeExtension: 'Beinstrecken', squatHold: 'Kniebeuge halten', deadlift: 'Kreuzheben', hipHinge: 'Hüftbeuge', bridge: 'Brücke & Hip Thrust', hamstringCurl: 'Beinbeugen',
+    gluteKickback: 'Beinheben nach hinten', hipAbduction: 'Bein seitlich abspreizen', hipAdduction: 'Innenschenkel', calfRaise: 'Wadenheben', crunch: 'Crunches & Sit-ups', legRaise: 'Beinheben',
+    plank: 'Planks', sidePlank: 'Seitstütz', bodyHold: 'Körperspannung halten', coreControl: 'Rumpfkontrolle', rotation: 'Rumpfdrehung', backExtension: 'Rückenstrecken',
+    fullBody: 'Ganzkörper', powerLift: 'Explosives Heben', jump: 'Sprünge', throw: 'Medizinball', cardioMachine: 'Cardio-Geräte', cardioFree: 'Cardio ohne Geräte',
+    run: 'Ausdauerläufe', sprint: 'Sprints', agility: 'Agilität', ballDrill: 'Ballübungen', balance: 'Balance', hipMobility: 'Hüftbeweglichkeit',
+    legMobility: 'Beine dehnen', upperMobility: 'Rücken & Schultern mobilisieren', own: 'Meine Übungen',
+  },
   picker: {
+    zoneQuestion: 'Was trainieren wir?',
     replaceKicker: 'Ersetzen',
     suggestions: 'Passende Alternativen',
     allExercises: 'Alle Übungen',

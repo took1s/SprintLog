@@ -519,7 +519,22 @@ export const ru: Messages = {
   anatomy: { chest: 'Грудь', lats: 'Широчайшие', upperBack: 'Верх спины', lowerBack: 'Поясница', shoulders: 'Плечи', rearDelts: 'Задние дельты', biceps: 'Бицепс', triceps: 'Трицепс', forearms: 'Предплечья', abs: 'Пресс', obliques: 'Косые мышцы', glutes: 'Ягодицы', abductors: 'Боковая часть бедра', quads: 'Квадрицепс', hamstrings: 'Бицепс бедра', adductors: 'Внутренняя часть бедра', calves: 'Икры', hipFlexors: 'Сгибатели бедра' },
   equipment: { none: 'Без инвентаря', support: 'Стена, стул или ступенька', bench: 'Скамья или тумба', bar: 'Турник или брусья', band: 'Резинка', dumbbell: 'Гантели', kettlebell: 'Гиря', barbell: 'Штанга', cable: 'Блочный тренажёр', machine: 'Тренажёр', cardio: 'Кардиотренажёр', field: 'Поле или дорожка', other: 'Другой инвентарь' },
   homeFilter: { label: 'Дома · без инвентаря', empty: 'Без инвентаря здесь ничего нет.', off: 'Показать все упражнения' },
+  /** Auswahl nach Zone und Bewegungsfamilie (lib/exerciseZones.ts) */
+  zones: { chest: 'Грудь', back: 'Спина', legs: 'Ноги', glutes: 'Ягодицы', shoulders: 'Плечи', arms: 'Руки', core: 'Пресс и кор', power: 'Взрывная сила', cardio: 'Кардио', mobility: 'Растяжка', field: 'Поле и бег' },
+  families: {
+    flatPress: 'Жим лёжа', inclinePress: 'Жим на наклонной скамье', declinePress: 'Жим вниз головой', pushup: 'Отжимания', chestFly: 'Сведения и разводки', dip: 'Брусья',
+    overheadPress: 'Жим над головой', handstand: 'Стойка на руках', pullup: 'Подтягивания и вис', pulldown: 'Тяга верхнего блока', row: 'Тяга к поясу', pullover: 'Пуловер',
+    rearDelt: 'Задние дельты', shrug: 'Шраги', lateralRaise: 'Подъёмы рук в стороны', frontRaise: 'Подъёмы рук вперёд', rotatorCuff: 'Вращения плеча', bicepsCurl: 'Сгибания на бицепс',
+    tricepsExtension: 'Разгибания на трицепс', forearm: 'Предплечья', squat: 'Приседания', legPress: 'Жим ногами', lunge: 'Выпады', singleLegSquat: 'Приседания на одной ноге',
+    kneeExtension: 'Разгибания ног', squatHold: 'Присед с удержанием', deadlift: 'Становая тяга', hipHinge: 'Наклоны и румынская тяга', bridge: 'Мостик и подъём таза', hamstringCurl: 'Сгибания ног',
+    gluteKickback: 'Отведение ноги назад', hipAbduction: 'Отведение ноги в сторону', hipAdduction: 'Внутренняя часть бедра', calfRaise: 'Подъёмы на носки', crunch: 'Скручивания', legRaise: 'Подъёмы ног',
+    plank: 'Планка', sidePlank: 'Боковая планка', bodyHold: 'Удержания', coreControl: 'Контроль корпуса', rotation: 'Повороты корпуса', backExtension: 'Разгибания спины',
+    fullBody: 'Всё тело', powerLift: 'Взрывные подъёмы', jump: 'Прыжки', throw: 'Броски мяча', cardioMachine: 'Кардиотренажёры', cardioFree: 'Кардио без тренажёров',
+    run: 'Бег на выносливость', sprint: 'Спринты', agility: 'Ловкость', ballDrill: 'Упражнения с мячом', balance: 'Баланс', hipMobility: 'Подвижность таза',
+    legMobility: 'Растяжка ног', upperMobility: 'Подвижность спины и плеч', own: 'Мои упражнения',
+  },
   picker: {
+    zoneQuestion: 'Что тренируем?',
     replaceKicker: 'Заменить',
     suggestions: 'Подходящие замены',
     allExercises: 'Все упражнения',

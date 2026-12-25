@@ -544,6 +544,33 @@ test('exercise filter at home: only exercises without equipment, also while sear
   await context.close();
 });
 
+test('exercise choice by zone: several zones -> family -> variant, search and favorites stay one tap away', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `zones_${Date.now()}`);
+  await page.click('[data-test=start-empty]');
+  await page.click('[data-zone=chest]');
+  await page.click('[data-zone=back]');
+  assert.equal(await page.locator('[data-family=squat]').count(), 0, 'legs are not shown');
+  await page.click('[data-family=flatPress]');
+  await page.click('[data-pick="30"]');
+  // Eine andere Familie aufklappen schließt die erste, die Auswahl bleibt und wird gezählt
+  await page.click('[data-family=row]');
+  assert.equal(await page.locator('[data-pick="30"]').count(), 0);
+  await page.click('[data-pick="38"]');
+  assert.match(await page.innerText('[data-family=flatPress]'), /\b1\b/);
+  // Suche und Favoriten mit einem Tipp
+  await page.fill('[data-test=picker-search]', 'plank');
+  await page.waitForSelector('[data-pick="47"]');
+  await page.fill('[data-test=picker-search]', '');
+  await page.click('[role=tab]:has-text("Favorites")');
+  assert.equal(await page.locator('[data-zone]').count(), 0);
+  await page.click('[data-test=picker-add]:has-text("Add 2 exercises")');
+  await page.waitForSelector('[data-block="30"]');
+  await page.waitForSelector('[data-block="38"]');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('one tap per set: add exercises, ghost rows are prefilled, repeat last workout reuses every set', async () => {
   const { page, errors, context } = await newPage();
   const token = await register(page, `tap_${Date.now()}`);

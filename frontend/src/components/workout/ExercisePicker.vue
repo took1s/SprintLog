@@ -6,14 +6,18 @@ import { t, tn } from '@/i18n';
 import { exerciseName, muscleName } from '@/i18n/content';
 import { useAppStore, type PickerFilter } from '@/stores/app';
 import { vSheetDrag } from '@/lib/gestures';
+import { ZONES } from '@/lib/exerciseZones';
+import PickerRow from '@/components/workout/PickerRow.vue';
 
 const app = useAppStore();
-const { homeOnly, picker, pickerMuscles, pickerResults, replaceSuggestions } = storeToRefs(app);
-const { confirmPicker, exerciseFor, lastSetLabel, openCustomModal, openExerciseInfo, togglePicked } = app;
+const { homeOnly, picker, pickerGroups, pickerMuscles, pickerResults, replaceSuggestions } = storeToRefs(app);
+const { confirmPicker, exerciseFor, openCustomModal, openExerciseInfo, togglePicked, togglePickerZone } = app;
 
 /** Ersetzen-Modus: welche Übung wird getauscht? */
 const replacing = computed(() => (picker.value.replaceFor != null ? exerciseFor(picker.value.replaceFor) : null));
 
+/** Unter "Alle" führt der Weg über Zone und Familie, Suche und "Zuletzt" zeigen direkt Übungen. */
+const browsing = computed(() => picker.value.filter === 'all' && !picker.value.query.trim());
 const FILTERS: PickerFilter[] = ['recent', 'favorites', 'all'];
 const searchInput = ref<HTMLInputElement | null>(null);
 
@@ -59,9 +63,10 @@ function createCustom() {
                       </div>
                   </template>
                   <!-- "Zu Hause" bleibt auch beim Suchen sichtbar: ein versteckter Filter sähe aus wie fehlende Übungen -->
-                  <div class="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
+                  <div class="no-scrollbar -mx-5 mt-3 flex items-center gap-2 overflow-x-auto px-5 pb-1">
+                      <h3 v-if="browsing && !replacing" class="mr-auto whitespace-nowrap font-bold text-white">{{ t('picker.zoneQuestion') }}</h3>
                       <button type="button" @click="homeOnly = !homeOnly" class="chip flex-shrink-0" :class="homeOnly ? 'chip-active' : 'chip-idle'" :aria-pressed="homeOnly" data-test="picker-home">{{ t('homeFilter.label') }}</button>
-                      <template v-if="!picker.query.trim()">
+                      <template v-if="!picker.query.trim() && !browsing">
                           <button type="button" @click="picker.category = 'Gym'; picker.muscle = null" class="chip flex-shrink-0" :class="picker.category === 'Gym' ? 'chip-active' : 'chip-idle'">{{ t('categories.Gym') }}</button>
                           <button type="button" @click="picker.category = 'Football'; picker.muscle = null" class="chip flex-shrink-0" :class="picker.category === 'Football' ? 'chip-active' : 'chip-idle'">{{ t('categories.Football') }}</button>
                           <span class="mx-1 w-px flex-shrink-0 bg-white/10" aria-hidden="true"></span>
@@ -91,27 +96,45 @@ function createCustom() {
                       </li>
                       <li class="px-2 pb-1 pt-4 text-tiny font-bold caps text-slate-400 tracking-label" role="presentation">{{ t('picker.allExercises') }}</li>
                   </template>
-                  <li v-for="{ e, inWorkout } in pickerResults" :key="e.id" class="flex items-center gap-1">
-                      <button type="button" role="option" :aria-selected="picker.selected.includes(e.id)" :disabled="inWorkout" @click="togglePicked(e.id)"
-                              class="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-3 text-left transition-colors hover:bg-white/5 disabled:opacity-50" :data-pick="e.id">
-                          <span class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-2 transition-colors"
-                                :class="picker.selected.includes(e.id) || inWorkout ? 'border-accent bg-accent text-on-accent' : 'border-white/45'" aria-hidden="true">
-                              <svg v-if="picker.selected.includes(e.id) || inWorkout" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                          </span>
-                          <span class="min-w-0 flex-1">
-                              <span class="block truncate font-bold text-white">{{ exerciseName(e) }}</span>
-                              <span class="block truncate font-mono text-[11px] text-slate-500">
-                                  {{ muscleName(e.muscleGroup) }}<template v-if="inWorkout"> · {{ t('picker.inWorkout') }}</template><template v-else-if="lastSetLabel(e)"> · {{ lastSetLabel(e) }}</template>
-                              </span>
-                          </span>
-                      </button>
-                      <!-- Was macht die Übung? Info-Seite mit Animation und Technik -->
-                      <button type="button" @click="openExerciseInfo(e.id, 'picker')" class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-white/5 hover:text-accent"
-                              :aria-label="t('picker.info', { name: exerciseName(e) })" :data-info="e.id">
-                          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5"/><circle cx="12" cy="7.75" r="0.6" fill="currentColor"/></svg>
-                      </button>
-                  </li>
-                  <li v-if="!pickerResults.length" class="px-4 py-10 text-center text-sm text-slate-500">
+                  <template v-if="browsing">
+                      <li class="px-2 pb-3 pt-1" role="presentation">
+                          <h3 v-if="replacing" class="mb-2 font-bold text-white">{{ t('picker.zoneQuestion') }}</h3>
+                          <div class="flex flex-wrap gap-2">
+                              <button v-for="z in ZONES" :key="z" type="button" @click="togglePickerZone(z)" class="chip" :class="picker.zones.includes(z) ? 'chip-active' : 'chip-idle'"
+                                      :aria-pressed="picker.zones.includes(z)" :data-zone="z">{{ t(`zones.${z}`) }}</button>
+                          </div>
+                      </li>
+                      <template v-for="group in pickerGroups" :key="group.zone ?? 'own'">
+                          <li v-if="group.zone && picker.zones.length !== 1" class="px-2 pb-1 pt-4 text-tiny font-bold caps text-slate-400 tracking-label" role="presentation">{{ t(`zones.${group.zone}`) }}</li>
+                          <template v-for="family in group.families" :key="family.id">
+                              <!-- Nur eine Variante: gleich die Übung zeigen statt eines leeren Zwischenschritts -->
+                              <PickerRow v-if="family.items.length === 1" v-bind="family.items[0]" />
+                              <template v-else>
+                                  <li role="presentation">
+                                      <button type="button" @click="picker.family = picker.family === family.id ? null : family.id" :aria-expanded="picker.family === family.id" :data-family="family.key"
+                                              class="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left transition-colors hover:bg-white/5">
+                                          <span class="min-w-0 flex-1">
+                                              <span class="block font-bold leading-snug text-white">{{ t(`families.${family.key}`) }}</span>
+                                              <span class="block truncate font-mono text-[11px] text-slate-500">{{ family.items.map(({ e }) => exerciseName(e)).join(', ') }}</span>
+                                          </span>
+                                          <span v-if="family.picked" class="flex h-6 min-w-[1.5rem] flex-shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-on-accent" :aria-label="tn('picker.add', family.picked)">{{ family.picked }}</span>
+                                          <span class="flex-shrink-0 font-mono text-xs text-slate-400">{{ family.items.length }}</span>
+                                          <svg class="mr-3 h-4 w-4 flex-shrink-0 text-slate-400 transition-transform" :class="{ 'rotate-180': picker.family === family.id }" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                                      </button>
+                                  </li>
+                                  <li v-if="picker.family === family.id" role="presentation">
+                                      <ul class="mb-2 ml-3 border-l border-white/10 pl-2" role="group" :aria-label="t(`families.${family.key}`)">
+                                          <PickerRow v-for="item in family.items" :key="item.e.id" v-bind="item" />
+                                      </ul>
+                                  </li>
+                              </template>
+                          </template>
+                      </template>
+                  </template>
+                  <template v-else>
+                      <PickerRow v-for="item in pickerResults" :key="item.e.id" v-bind="item" />
+                  </template>
+                  <li v-if="browsing ? !pickerGroups.length : !pickerResults.length" class="px-4 py-10 text-center text-sm text-slate-500">
                       <template v-if="homeOnly">
                           {{ t('homeFilter.empty') }}
                           <button type="button" @click="homeOnly = false" class="mx-auto mt-2 block min-h-[2.75rem] px-4 font-bold text-accent" data-test="picker-home-off">{{ t('homeFilter.off') }}</button>
