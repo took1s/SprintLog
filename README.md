@@ -289,6 +289,15 @@ Secrets für TestFlight: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KE
 
 Lokal (mit Mac): `npm run ios:sync`, dann `npx cap open ios`.
 
+## Android-App
+
+Dieselbe Vue-App im Projekt `android/` (Capacitor, ab Android 7). Origin der App ist `https://localhost`, Tokens wie auf dem iPhone, kein Cloud-Backup der App-Daten.
+
+- `.github/workflows/android.yml` baut einen Debug-Build ohne Signatur und startet ihn auf einem Emulator. APK und Screenshots liegen als Artefakte am Lauf.
+- Zurück-Taste: schließt das oberste Fenster (`frontend/src/lib/androidBack.ts`), sonst geht die App in den Hintergrund.
+- Noch nicht auf Android: Health Connect, Widget, Musik leiser vor dem Signal, Wechsel des App-Symbols, Datei-Export.
+- Lokal (mit Android Studio): `npm run android:sync`, dann `npx cap open android`.
+
 ## Betrieb und Automatisierung
 
 | Was | Wie | Wo |

@@ -64,9 +64,9 @@ onBeforeUnmount(() => chart?.destroy());
       <div class="glass-panel rounded-3xl p-5">
           <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h3 class="display text-white">{{ t('data.last12') }}</h3>
-              <div class="flex flex-wrap gap-1">
+              <div class="grid w-full grid-cols-2 gap-1 sm:flex sm:w-auto" data-test="weekly-metric">
                   <button v-for="m in WEEKLY" :key="m" @click="weeklyMetric = m"
-                          class="rounded-full px-3 py-1.5 text-xs font-semibold caps tracking-label" :class="weeklyMetric === m ? 'bg-white/10 text-white' : 'text-slate-500 hover:text-white'" :aria-pressed="weeklyMetric === m">{{ t(`data.weeklyMetric.${m}`) }}</button>
+                          class="rounded-full px-2 py-1.5 text-xs font-semibold caps tracking-label sm:px-3" :class="weeklyMetric === m ? 'bg-white/10 text-white' : 'text-slate-500 hover:text-white'" :aria-pressed="weeklyMetric === m">{{ t(`data.weeklyMetric.${m}`) }}</button>
               </div>
           </div>
           <div class="relative h-48"><canvas ref="weeklyCanvas" :aria-label="t('data.weeklyChart')"></canvas></div>

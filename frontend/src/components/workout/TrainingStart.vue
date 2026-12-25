@@ -51,7 +51,7 @@ const teamOpen = computed(() => !!todayPlan.value?.team && !teamLoggedToday.valu
           <svg class="h-5 w-5 flex-shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 0113.7-5.7L20 8.6M20 4v4.6h-4.6M20 12a8 8 0 01-13.7 5.7L4 15.4M4 20v-4.6h4.6"/></svg>
           <span class="min-w-0 flex-1 text-left">
               <span class="block text-sm font-bold">{{ t('start.repeat') }}</span>
-              <span class="block truncate text-xs text-slate-400">{{ formatRelative(lastWorkout.date, clockDate) }} · {{ lastSummary }}</span>
+              <span class="line-clamp-2 break-words text-xs text-slate-400">{{ formatRelative(lastWorkout.date, clockDate) }} · {{ lastSummary }}</span>
           </span>
       </button>
 

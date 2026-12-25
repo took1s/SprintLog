@@ -51,6 +51,11 @@ const nextIsToday = computed(() => {
   const info = programInfo.value;
   return !!next.value && (info?.nextBy !== 'weekday' || !info?.nextDate || localDay(info.nextDate) <= today.value);
 });
+/**
+ * Der Coach sagt "Ruhetag", obwohl der Wochenplan heute Training vorsieht (Belastungssprung, heute schon trainiert):
+ * Die Plan-Karte erklärt das, statt mit "Heute laut Plan" zu widersprechen. Nur Text - am Plan ändert sich nichts.
+ */
+const restInstead = computed(() => coach.value.kind === 'rest' && nextIsToday.value && programInfo.value?.nextBy === 'weekday');
 const nextPrimary = computed(() => nextIsToday.value && ['train', 'light', 'rehab'].includes(coach.value.kind));
 /** Motivationszeile nur, wenn sie nicht dasselbe sagt wie der Titel (Ruhe-/Spiel-/Reha-Tag haben dort schon ihren Satz). */
 const line = computed(() => (['rest', 'match', 'rehab'].includes(coach.value.kind) ? '' : startLine.value));
@@ -106,11 +111,12 @@ const showFocus = computed(() => !!md.value && md.value.label !== 'MD' && ['trai
       </template>
       <button v-else-if="next" type="button" class="mt-4" :class="nextPrimary ? 'today-cta' : 'today-next'" data-test="start-plan" @click="startProgramDay(next)">
           <span class="min-w-0 flex-1 text-left">
-              <span class="today-cta-kicker" data-test="plan-kicker">{{ nextPlanKicker }}</span>
+              <span class="today-cta-kicker" data-test="plan-kicker">{{ restInstead ? t('start.planRest') : nextPlanKicker }}</span>
               <span class="today-cta-title">{{ dayName(activeProgram, next) }}</span>
               <span class="today-cta-meta">
                   {{ tn('units.exercises', next.exercises.length) }}<template v-if="mdAdjust && nextPrimary"> · {{ t('md.lighter', { label: md!.label, pct: mdAdjust }) }}</template>
               </span>
+              <span v-if="restInstead" class="mt-1 block text-[13px] leading-snug text-slate-300" data-test="plan-rest-hint">{{ t('start.planRestHint') }}</span>
               <span v-if="nextPrimary && coach.kind === 'light'" class="mt-0.5 block text-xs font-bold">{{ t('coach.kinds.light.title') }}</span>
           </span>
           <svg v-if="nextPrimary" class="h-6 w-6 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 001.5.86l10.5-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/></svg>

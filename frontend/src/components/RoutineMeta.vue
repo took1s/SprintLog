@@ -27,7 +27,7 @@ const period = computed(() => {
 </script>
 
 <template>
-  <span class="routine-meta block font-mono text-[11px] leading-snug text-slate-400" :class="compact ? 'truncate' : 'break-words'">
+  <span class="routine-meta block font-mono text-[11px] leading-snug break-words text-slate-400">
       <span class="routine-kind" :data-kind="routine.kind">{{ t(`routines.kinds.${routine.kind}`) }}</span>
       <template v-if="!compact"> · {{ days }}</template>
       <template v-if="!compact && routine.timesPerDay > 1"> · {{ tn('routines.timesPerDay', routine.timesPerDay) }}</template>
