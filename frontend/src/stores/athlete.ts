@@ -4,7 +4,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { Api } from '../lib/api';
 import { t } from '../i18n';
-import { createClientSync, isNetworkError, newClientId } from '../lib/clientSync';
+import { createClientSync, isNetworkError, isTemporaryError, newClientId } from '../lib/clientSync';
 import { RETEST_DUE, testDue, type TestId, type TestResult } from '../lib/fitnessTests';
 import { attemptNote, bestOf, BLOCKS, type Attempt, type BlockId, type Endurance, type Timing } from '../lib/testDay';
 import { addDays } from '../lib/routines';
@@ -188,7 +188,8 @@ export const useAthleteStore = defineStore('athlete', () => {
 
   let pushing: Promise<void> | null = null;
   async function pushDaily(): Promise<void> {
-    if (pushing) { await pushing; if (!daily.value.some((d) => d.pending)) return; }
+    while (pushing) await pushing;
+    if (!daily.value.some((d) => d.pending)) return;
     pushing = (async () => {
       for (const d of daily.value.filter((x) => x.pending)) {
         const sent = d.updatedAt;
@@ -198,6 +199,7 @@ export const useAthleteStore = defineStore('athlete', () => {
           daily.value = daily.value.map((x) => (x.day === d.day && x.updatedAt === sent ? { ...x, pending: false } : x));
         } catch (e) {
           if (isNetworkError(e)) break;
+          if (isTemporaryError(e)) continue;
           console.warn('[daily] rejected', e);
           daily.value = daily.value.map((x) => (x.day === d.day ? { ...x, pending: false } : x));
         }

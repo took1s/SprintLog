@@ -9,7 +9,8 @@ namespace SprintLog.Api.Endpoints;
 
 /// <summary>
 /// Routinen (Dehnen, Reha, Prävention): GET alle, PUT pro Client-Id (anlegen oder überschreiben, idempotent für die
-/// Offline-Queue), DELETE. Erledigte Durchgänge kommen mit der Routine - das letzte Schreiben gewinnt (ein Nutzer, wenige Geräte).
+/// Offline-Queue), DELETE. Erledigte Durchgänge werden zusammengeführt (RoutineInput.MergeDone), bei den übrigen Feldern
+/// gewinnt das letzte Schreiben (ein Nutzer, wenige Geräte).
 /// </summary>
 public static class RoutineEndpoints
 {
@@ -46,6 +47,9 @@ public static class RoutineEndpoints
         var known = ids.Count == 0 ? new HashSet<int>()
             : (await db.Exercises.AsNoTracking().VisibleTo(userId.Value).Where(e => ids.Contains(e.Id)).Select(e => e.Id).ToListAsync(ct)).ToHashSet();
 
+        // Zeile sperren: Zwei Geräte gleichzeitig sollen nacheinander zusammenführen, nicht beide vom selben alten Stand
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Routines\" WHERE \"UserId\" = {userId.Value} AND \"ClientId\" = {clientId} FOR UPDATE", ct);
         var routine = await db.Routines.FirstOrDefaultAsync(r => r.UserId == userId && r.ClientId == clientId, ct);
         var created = routine is null;
         if (created && await db.Routines.CountAsync(r => r.UserId == userId, ct) >= MaxRoutines)
@@ -65,10 +69,8 @@ public static class RoutineEndpoints
             ExerciseId = s.ExerciseId is { } id && known.Contains(id) ? id : null,
         }).ToList();
         routine.TimesPerDay = input.TimesPerDay;
-        // Pro Tag höchstens so viele Durchgänge wie vorgesehen (ältere Einträge fallen bei Überlänge weg)
-        routine.DoneDates = (input.DoneDates ?? routine.DoneDates)
-            .GroupBy(d => d).SelectMany(g => g.Take(routine.TimesPerDay))
-            .OrderByDescending(d => d).Take(Routine.MaxDoneEntries).OrderBy(d => d).ToList();
+        // Neu angelegt (oder auf einem anderen Gerät gelöscht): den ganzen mitgeschickten Verlauf übernehmen
+        routine.DoneDates = (created ? input with { DoneChanges = null } : input).MergeDone(routine.DoneDates);
         // Uhrzeiten: fehlen sie im Request (ältere App), bleiben die gespeicherten
         routine.Times = RoutineInput.NormalizeTimes(input.Times ?? routine.Times, routine.TimesPerDay);
         // Schmerz: ein Wert je Tag (der letzte gilt), neueste behalten
@@ -81,9 +83,11 @@ public static class RoutineEndpoints
         try
         {
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
         catch (DbUpdateException) when (created)
         {
+            await tx.RollbackAsync(ct);
             // Zwei Geräte legen dieselbe Routine gleichzeitig an: Unique-Index (UserId, ClientId) -> als Update wiederholen
             db.ChangeTracker.Clear();
             return await Upsert(clientId, input, http, db, time, ct);

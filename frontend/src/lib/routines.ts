@@ -40,7 +40,14 @@ export interface Routine {
   updatedAt: string;
   /** Nur lokal: noch nicht synchronisiert. */
   pending?: 'put' | 'delete';
+  /** Nur lokal: hier geänderte Tage -> Anzahl Durchgänge, die der Server zuletzt bestätigt hat (siehe doneChanges). */
+  doneBase?: Record<string, number>;
+  /** Nur lokal: schon gesendete, aber unbestätigte Anzahl je Tag (-1 = verschiedene Werte gesendet). */
+  doneTried?: Record<string, number>;
 }
+
+/** Geänderter Tag: von der zuletzt bestätigten Anzahl auf die neue. */
+export interface DoneChange { day: string; from: number; to: number }
 
 export type RoutineState = 'upcoming' | 'active' | 'ended';
 
@@ -75,6 +82,47 @@ export const isDone = (r: Pick<Routine, 'doneDates' | 'timesPerDay'>, day: strin
 export function setDoneCount(r: Pick<Routine, 'doneDates' | 'timesPerDay'>, day: string, n: number): string[] {
   const count = Math.max(0, Math.min(times(r), Math.round(n)));
   return [...r.doneDates.filter((d) => d !== day), ...Array.from({ length: count }, () => day)].sort();
+}
+
+/** Neue Haken übernehmen und für jeden dadurch geänderten Tag den bisherigen Stand merken (nur beim ersten Mal). */
+export function withDone<T extends Pick<Routine, 'doneDates' | 'doneBase'>>(r: T, doneDates: string[]): T {
+  const doneBase = { ...r.doneBase };
+  for (const day of new Set([...r.doneDates, ...doneDates])) {
+    const before = doneCount(r, day);
+    if (before !== doneCount({ doneDates }, day)) doneBase[day] ??= before;
+  }
+  return { ...r, doneDates, doneBase };
+}
+
+/**
+ * Was an Haken gesendet wird: nur hier geänderte Tage. So überschreibt ein Gerät mit altem Stand keine Haken eines anderen,
+ * und ein dort gelöster Haken kommt nicht zurück. from === to heißt "genau dieser Wert": Eine Anfrage mit anderem Wert blieb
+ * ohne Antwort, der Server kann sie trotzdem gespeichert haben. Offline gesetzt und wieder gelöst = keine Änderung.
+ */
+export function doneChanges(r: Pick<Routine, 'doneDates' | 'doneBase' | 'doneTried'>): DoneChange[] {
+  return Object.entries(r.doneBase ?? {}).flatMap(([day, base]) => {
+    const to = doneCount(r, day);
+    const tried = r.doneTried?.[day];
+    if (tried == null && base === to) return [];
+    return [{ day, from: tried != null && tried !== to ? to : base, to }];
+  }).sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/** Vor dem Senden vermerken, welche Anzahl je Tag unterwegs ist. */
+export function markSent<T extends Pick<Routine, 'doneDates' | 'doneBase' | 'doneTried'>>(r: T): T {
+  const doneTried = { ...r.doneTried };
+  for (const { day, to } of doneChanges(r)) doneTried[day] = doneTried[day] == null || doneTried[day] === to ? to : -1;
+  return { ...r, doneTried };
+}
+
+/** Server hat `sent` gespeichert: offen bleiben nur Tage, die sich seitdem noch einmal geändert haben. */
+export function ackDone<T extends Pick<Routine, 'doneDates' | 'doneBase'>>(current: T, sent: Pick<Routine, 'doneDates' | 'doneBase'>): T {
+  const doneBase: Record<string, number> = {};
+  for (const day of Object.keys(current.doneBase ?? {})) {
+    const saved = doneCount(sent, day);
+    if (saved !== doneCount(current, day)) doneBase[day] = saved;
+  }
+  return { ...current, doneBase, doneTried: undefined };
 }
 
 /**

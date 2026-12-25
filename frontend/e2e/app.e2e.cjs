@@ -1482,6 +1482,10 @@ test('Calendar: month grid with load and kinds, browse months and years, open a 
   await page.mouse.up();
   await page.waitForFunction((t) => document.querySelector('[data-test=calendar-title]').innerText !== t, current);
 
+  // Zurück zu heute: Im Dezember liegt der nächste Monat schon im neuen Jahr
+  await cal.locator('[data-test=calendar-today]').click();
+  await page.waitForFunction((t) => document.querySelector('[data-test=calendar-title]').innerText === t, current);
+
   // Jahr: Vorjahr hat eine Einheit im März; Mini-Monat öffnet den Monat
   await cal.locator('[data-test=calendar-view-year]').click();
   await cal.locator('[data-test=calendar-prev]').click();
@@ -1894,6 +1898,34 @@ test('routines several times a day: tick rounds, catch up a missed day and fix h
   await page.click(`[data-test=routine-detail] [data-cell="${day(-2)}"]`);
   await page.waitForSelector(`[data-test=routine-detail] [data-cell="${day(-2)}"][data-state="partial"]`);
   r = await waitFor(async () => { const [x] = await api('GET', '/api/routines', token); return x.doneDates.length === 10 ? x : null; });
+  assert.deepEqual(errors, []);
+});
+
+test('routine ticks from a stale second device neither erase nor bring back ticks; returning to the app sends what is pending', async () => {
+  const { page, context, errors } = await newPage();
+  const token = await register(page, `twodev_${Date.now()}`);
+  const day = (n) => { const d = new Date(Date.now() + n * 86400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const put = (body) => api('PUT', '/api/routines/rt-e2etwodev', token, {
+    title: 'Two devices', kind: 'mobility', days: 127, timesPerDay: 1, times: [], startDate: day(-3), endDate: day(10), reason: null,
+    steps: [{ name: 'Hip flexor', dose: '2 x 45 s' }], source: 'user', ...body,
+  });
+  const done = async () => (await api('GET', '/api/routines', token))[0].doneDates;
+  await put({ doneDates: [day(-2)] });
+  await page.reload();
+  await page.waitForSelector('[data-test=routines-today] >> text=0 of 1 done');
+
+  // Anderes Gerät: vorgestern gelöst, gestern abgehakt - diese Seite weiß davon nichts
+  await put({ doneDates: [day(-1)], doneChanges: [{ day: day(-2), from: 1, to: 0 }, { day: day(-1), from: 0, to: 1 }] });
+  await context.setOffline(true);
+  await page.click('[data-routine=rt-e2etwodev] [data-test=routine-check]');
+  await page.waitForSelector('[data-test=routines-today] >> text=All done for today');
+  assert.deepEqual(await done(), [day(-1)]);
+
+  // Zurück in der App: ohne neues Antippen gesendet, nichts gelöscht, nichts zurückgeholt
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await waitFor(async () => ((await done()).length === 2 ? true : null));
+  assert.deepEqual(await done(), [day(-1), day(0)]);
   assert.deepEqual(errors, []);
 });
 
