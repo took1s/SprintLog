@@ -16,13 +16,13 @@ test('readiness maps the 1-5 scale to 0-100 % and rejects incomplete entries', (
 });
 
 test('advice combines readiness and training load', () => {
-  assert.equal(readinessAdvice(20, 'optimal'), 'easy', 'low readiness -> easy day');
-  assert.equal(readinessAdvice(55, 'danger'), 'easy', 'load spike -> easy day');
-  assert.equal(readinessAdvice(55, 'high'), 'easy');
-  assert.equal(readinessAdvice(55, 'optimal'), 'normal');
-  assert.equal(readinessAdvice(90, 'optimal'), 'push');
-  assert.equal(readinessAdvice(90, 'high'), 'normal', 'feeling good but load rising -> as planned');
-  assert.equal(readinessAdvice(null, 'optimal'), 'unknown');
+  assert.equal(readinessAdvice(readinessLevel(20), 'optimal'), 'easy', 'low readiness -> easy day');
+  assert.equal(readinessAdvice(readinessLevel(55), 'danger'), 'easy', 'load spike -> easy day');
+  assert.equal(readinessAdvice(readinessLevel(55), 'high'), 'easy');
+  assert.equal(readinessAdvice(readinessLevel(55), 'optimal'), 'normal');
+  assert.equal(readinessAdvice(readinessLevel(90), 'optimal'), 'push');
+  assert.equal(readinessAdvice(readinessLevel(90), 'high'), 'normal', 'feeling good but load rising -> as planned');
+  assert.equal(readinessAdvice(readinessLevel(null), 'optimal'), 'unknown');
 });
 
 test('trend has one slot per local day, oldest first; weekly average ignores missing days', () => {

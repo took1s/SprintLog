@@ -390,6 +390,7 @@ test('match without sets is saved, edited and counted; daily check-in is stored'
   for (const [field, value] of [['sleep', 4], ['energy', 5], ['soreness', 3], ['mood', 4]]) await page.click(`[data-wellness="${field}-${value}"]`);
   await page.click('button:has-text("Save check-in")');
   await page.waitForSelector('[data-test=readiness]:text-is("75%")');
+  assert.match(await page.textContent('[data-test=readiness-why]'), /0 of 7/);
   await page.waitForTimeout(300);
   const wellness = await api('GET', '/api/wellness', token);
   assert.deepEqual([wellness.length, wellness[0].sleep, wellness[0].energy], [1, 4, 5]);
@@ -2397,7 +2398,11 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   await page.click('nav >> text=PLAN');
   await page.click('[data-test=check-in-missed]');
   assert.equal(await page.getAttribute(`[data-test=check-in-days] [data-day="${day(-1)}"]`, 'aria-checked'), 'true');
+  // Nicht angefasst lässt sich nicht speichern
+  assert.equal(await page.isDisabled('[data-test=check-in-save]'), true);
   await page.click('[data-wellness="sleep-2"]');
+  assert.equal(await page.isDisabled('[data-test=check-in-save]'), true);
+  for (const f of ['energy-3', 'soreness-3', 'mood-4']) await page.click(`[data-wellness="${f}"]`);
   await page.fill('[data-test=check-in-hours]', '6.5');
   await page.click('button:has-text("Save check-in")');
   const wellness = await waitFor(async () => (await api('GET', '/api/wellness', token)).find((w) => w.date === day(-1)));

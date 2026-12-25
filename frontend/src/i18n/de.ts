@@ -1582,6 +1582,14 @@ export const de: Messages = {
     note: 'Notiz',
     notePlaceholder: 'z. B. spätes Spiel gestern, leicht erkältet',
     save: 'Check-in speichern',
+    reasons: {
+      norm: { below: 'Unter deinem Normalwert von {norm} %.', same: 'Etwa dein Normalwert ({norm} %).', above: 'Über deinem Normalwert von {norm} %.' },
+      normSoon: 'Ab {n} Check-ins vergleicht die App mit deinem eigenen Normalwert ({done} von {n}).',
+      hours: '{hours} geschlafen, du brauchst etwa {need}.',
+      fields: { norm: 'Niedriger als sonst: {list}.', scale: 'Heute niedrig: {list}.' },
+      names: { sleep: 'Schlafqualität', energy: 'Energie', soreness: 'Muskeln', mood: 'Stimmung' },
+    },
+    answerAll: 'Beantworte alle vier Fragen, dann kannst du speichern.',
     advice: {
       easy: 'Niedrige Bereitschaft - heute lieber eine leichte Einheit oder Regeneration.',
       normal: 'Normale Bereitschaft - trainiere wie geplant.',

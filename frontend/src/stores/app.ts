@@ -24,7 +24,8 @@ import { BODYWEIGHT_EXERCISES } from '../lib/bodyweight';
 import { blockOrder, ghostFor, matchScore, normalize, previousSets, type GhostValues } from '../lib/workout';
 import { exerciseAliases } from '../i18n/aliases';
 import { roundedWatchHours, sleepNights } from '../lib/sleep';
-import { localDay, readiness, readinessAdvice, readinessTrend, weeklyAverage, type WellnessEntry, type WellnessField } from '../lib/wellness';
+import { assessReadiness, readinessScorer } from '../lib/readiness';
+import { localDay, readinessAdvice, readinessTrend, weeklyAverage, WELLNESS_FIELDS, type WellnessEntry, type WellnessField } from '../lib/wellness';
 import {
   programStatus, suggestTarget, setsDone, loadStatus, ZONE_INFO, effectivePrescription, programProgress,
   emptyProgramDraft, emptyDraftRow, toDraft, draftToPayload,
@@ -646,6 +647,7 @@ export const useAppStore = defineStore('app', () => {
       tomorrowKind: p && hasSchedule(p) ? kindOf(p, weekdayOf(tomorrow)) : null,
       loadZone: loadInfo.value.zone,
       readiness: readinessToday.value,
+      readinessLevel: readinessInfo.value?.level ?? null,
       recovery: recovery.value,
       daysSinceLast: last ? calendarDaysBetween(last, now) : null,
       // Doppeltag: erfasstes Mannschaftstraining "verbraucht" den eigenen Trainingstag nicht
@@ -2378,12 +2380,15 @@ export const useAppStore = defineStore('app', () => {
   // Tägliches Befinden (Wellness) - lokal zuerst, dann PUT pro Tag
   // =====================================================================
   const wellness = ref<WellnessEntry[]>([]);
-  const checkIn = ref({ open: false, date: localDay(), sleep: 3, energy: 3, soreness: 3, mood: 3, sleepHours: null as number | null, note: '', busy: false });
+  const checkIn = ref({ open: false, date: localDay(), sleep: null as number | null, energy: null as number | null, soreness: null as number | null, mood: null as number | null, sleepHours: null as number | null, note: '', busy: false });
   const todayWellness = computed(() => wellness.value.find((w) => w.date === localDay(clockDate.value)) ?? null);
-  const readinessToday = computed(() => readiness(todayWellness.value));
-  const readinessWeek = computed(() => weeklyAverage(wellness.value, clockDate.value));
-  const readinessDays = computed(() => readinessTrend(wellness.value, 14, clockDate.value));
-  const readinessHint = computed(() => readinessAdvice(readinessToday.value, loadInfo.value.zone));
+  /** Wert, Einstufung gegen die eigene Norm und Gründe (lib/readiness.ts). */
+  const readinessInfo = computed(() => assessReadiness(wellness.value, nights.value, localDay(clockDate.value)));
+  const readinessToday = computed(() => readinessInfo.value?.value ?? null);
+  const rateReadiness = computed(() => readinessScorer(nights.value));
+  const readinessWeek = computed(() => weeklyAverage(wellness.value, clockDate.value, rateReadiness.value));
+  const readinessDays = computed(() => readinessTrend(wellness.value, 14, clockDate.value, rateReadiness.value));
+  const readinessHint = computed(() => readinessAdvice(readinessInfo.value?.level ?? null, loadInfo.value.zone));
 
   /** Alle Nächte mit Schlafdauer (Uhr + Check-in), älteste zuerst. */
   const nights = computed(() => sleepNights(athleteStore.daily, wellness.value));
@@ -2429,7 +2434,8 @@ export const useAppStore = defineStore('app', () => {
     const watchSleep = athleteStore.daily.find((d) => d.day === day)?.sleepMinutes;
     checkIn.value = {
       open: true, date: day, busy: false,
-      sleep: entry?.sleep ?? 3, energy: entry?.energy ?? 3, soreness: entry?.soreness ?? 3, mood: entry?.mood ?? 3,
+      // Neuer Tag: nichts vorbelegt - eine nicht angefasste Anfrage soll nicht als "mittel" zählen
+      sleep: entry?.sleep ?? null, energy: entry?.energy ?? null, soreness: entry?.soreness ?? null, mood: entry?.mood ?? null,
       sleepHours: entry?.sleepHours ?? (watchSleep ? roundedWatchHours(watchSleep) : null), note: entry?.note ?? '',
     };
   }
@@ -2449,11 +2455,16 @@ export const useAppStore = defineStore('app', () => {
 
   function setWellnessValue(field: WellnessField, value: number) { checkIn.value[field] = value; }
 
+  /** Erst speichern, wenn alle vier Fragen beantwortet sind. */
+  const checkInReady = computed(() => WELLNESS_FIELDS.every((f) => checkIn.value[f] != null));
+
   async function saveCheckIn() {
     const c = checkIn.value;
+    const { sleep, energy, soreness, mood } = c;
+    if (sleep == null || energy == null || soreness == null || mood == null) return;
     const hours = c.sleepHours == null || (c.sleepHours as unknown) === '' ? null : Math.max(0, Math.min(24, Number(c.sleepHours)));
     const entry: WellnessEntry = {
-      date: c.date, sleep: c.sleep, energy: c.energy, soreness: c.soreness, mood: c.mood,
+      date: c.date, sleep, energy, soreness, mood,
       sleepHours: Number.isFinite(hours) ? hours : null, note: c.note.trim().slice(0, 200) || null, pending: true,
     };
     wellness.value = [entry, ...wellness.value.filter((w) => w.date !== entry.date)];
@@ -3123,7 +3134,7 @@ export const useAppStore = defineStore('app', () => {
     isAuthenticated, keys, exercisesById, allWorkouts, records, prInfo, usage, clockDate,
     calendarFocus, openCalendarDay, activeProgram, otherPrograms, programInfo, nextPlanKicker, loadInfo, loadZone, planTargets, planProgress, exerciseGroups,
     planWeek, isDeloadNow, currentPrescription, templateFilter, filteredTemplates,
-    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, setWorkoutHealth, logWatchSession, wellness, nights, checkIn, todayWellness, readinessToday, readinessWeek, readinessDays, readinessHint,
+    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, setWorkoutHealth, logWatchSession, wellness, nights, checkIn, todayWellness, readinessInfo, readinessToday, readinessWeek, readinessDays, readinessHint, checkInReady,
     loadWellness, openCheckIn, setWellnessValue, saveCheckIn, checkInDays, missedYesterday, progressInPlan,
     pendingCount, failedCount, syncState,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,

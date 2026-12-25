@@ -1581,6 +1581,14 @@ export const en = {
     note: 'Note',
     notePlaceholder: 'e.g. late game yesterday, slight cold',
     save: 'Save check-in',
+    reasons: {
+      norm: { below: 'Below your usual {norm}%.', same: 'About your usual {norm}%.', above: 'Above your usual {norm}%.' },
+      normSoon: 'After {n} check-ins the app compares with your own normal ({done} of {n}).',
+      hours: 'Slept {hours}, you need about {need}.',
+      fields: { norm: 'Lower than usual: {list}.', scale: 'Low today: {list}.' },
+      names: { sleep: 'sleep quality', energy: 'energy', soreness: 'muscles', mood: 'mood' },
+    },
+    answerAll: 'Answer all four questions to save.',
     advice: {
       easy: 'Low readiness - choose an easier session or recovery today.',
       normal: 'Normal readiness - train as planned.',
