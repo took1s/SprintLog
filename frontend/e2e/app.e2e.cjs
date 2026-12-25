@@ -1882,7 +1882,12 @@ test('frame on an iPhone with a notch: both bars stay put, their text stays read
 
   // Schlechtester Bildpunkt hinter den Beschriftungen gegen die Schriftfarbe (Leiste ohne ihren Inhalt fotografiert)
   const worst = async (bar, text) => {
-    const color = await page.evaluate((sel) => getComputedStyle(document.querySelector(sel)).color, text);
+    // Die Schrift blendet beim Tab-Wechsel 0,2 s um (Start ist dunkel, die anderen Tabs hell): erst danach messen
+    const color = await page.evaluate(async (sel) => {
+      const el = document.querySelector(sel);
+      await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})));
+      return getComputedStyle(el).color;
+    }, text);
     const row = await box(bar);
     await page.evaluate((sel) => { document.querySelector(sel).style.visibility = 'hidden'; }, bar);
     const png = (await page.screenshot({ clip: { x: 0, y: row.y + 2, width: 393, height: row.height - 4 } })).toString('base64');
