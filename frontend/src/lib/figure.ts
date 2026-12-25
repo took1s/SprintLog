@@ -239,7 +239,8 @@ const BASE_MOTIONS: Record<string, Motion> = {
     label: 'Hip hinge', duration: 2800, anchor: 'ground', at: GROUND_AT, props: ['barbell'],
     frames: [
       pose({ torso: 180, aN: 2, fN: 2, aF: -2, fF: -2 }),
-      pose({ torso: 100, aN: 2, fN: 2, aF: -2, fF: -2, tN: 22, sN: -8, tF: 18, sF: -8 }),
+      // Hüfte weit nach hinten, die Stange bleibt an den Schienbeinen
+      pose({ torso: 108, aN: -16, fN: -16, aF: -19, fF: -19, tN: 34, sN: -4, tF: 31, sF: -4 }),
     ],
   },
   bench: {
@@ -278,10 +279,10 @@ const BASE_MOTIONS: Record<string, Motion> = {
     ],
   },
   dbPress: {
-    label: 'Dumbbell press', duration: 2400, anchor: 'ground', at: GROUND_AT, props: ['dumbbells'],
+    label: 'Dumbbell press', duration: 2400, anchor: 'hip', at: [CX - 14, G - 37], props: ['machineSeat', 'dumbbells'],
     frames: [
-      pose({ aN: 38, fN: 178, aF: 34, fF: 176 }),
-      pose({ aN: 178, fN: 178, aF: 174, fF: 174 }),
+      { torso: 182, aN: 40, fN: 178, aF: 36, fF: 176, tN: 88, sN: -2, tF: 86, sF: -4 },
+      { torso: 182, aN: 176, fN: 178, aF: 172, fF: 174, tN: 88, sN: -2, tF: 86, sF: -4 },
     ],
   },
   row: {
@@ -329,7 +330,7 @@ const BASE_MOTIONS: Record<string, Motion> = {
   pushdown: {
     label: 'Triceps pushdown', duration: 2000, anchor: 'ground', at: [CX - 10, GROUND], props: ['cableHigh'],
     frames: [
-      pose({ torso: 172, aN: 8, fN: 150, aF: 4, fF: 146 }),
+      pose({ torso: 172, aN: 8, fN: 112, aF: 4, fF: 108 }),
       pose({ torso: 172, aN: 8, fN: 4, aF: 4, fF: 0 }),
     ],
   },
@@ -357,8 +358,9 @@ const BASE_MOTIONS: Record<string, Motion> = {
   facePull: {
     label: 'Face pull', duration: 2200, anchor: 'ground', at: [CX - 14, GROUND], props: ['cableFront'],
     frames: [
-      pose({ torso: 186, aN: 88, fN: 88, aF: 84, fF: 84 }),
-      pose({ torso: 186, aN: -82, fN: 118, aF: -86, fF: 114 }),
+      // Der Ellbogen geht zur Seite (Oberarm verkürzt) und bleibt auf Schulterhöhe, die Hand kommt neben das Gesicht
+      pose({ torso: 184, aN: 92, fN: 94, aF: 88, fF: 90, uaN: 1, uaF: 1 }),
+      pose({ torso: 184, aN: 92, fN: 148, aF: 88, fF: 144, uaN: -0.2, uaF: -0.2 }),
     ],
   },
   straightArm: {
@@ -371,8 +373,8 @@ const BASE_MOTIONS: Record<string, Motion> = {
   cableRow: {
     label: 'Seated row', duration: 2400, anchor: 'hip', at: [CX - 20, G - 22], props: ['floorSeat', 'cableFrontLow'],
     frames: [
-      { torso: 160, aN: 86, fN: 86, aF: 82, fF: 82, tN: 82, sN: 70, tF: 78, sF: 68, ftN: 170, ftF: 170 },
-      { torso: 188, aN: -50, fN: 84, aF: -54, fF: 80, tN: 88, sN: 84, tF: 84, sF: 82, ftN: 170, ftF: 170 },
+      { torso: 174, aN: 80, fN: 82, aF: 76, fF: 78, tN: 82, sN: 70, tF: 78, sF: 68, ftN: 170, ftF: 170 },
+      { torso: 182, aN: -40, fN: 80, aF: -44, fF: 76, tN: 82, sN: 70, tF: 78, sF: 68, ftN: 170, ftF: 170 },
     ],
   },
   lunge: {
@@ -383,9 +385,9 @@ const BASE_MOTIONS: Record<string, Motion> = {
     ],
   },
   calfRaise: {
-    label: 'Calf raise', duration: 1600, anchor: 'ground', at: GROUND_AT, props: ['dumbbells'],
+    label: 'Calf raise', duration: 1600, anchor: 'toeN', at: [CX + 10, G - 15], props: ['calfStep'],
     frames: [
-      pose({ aN: 2, fN: 2, aF: -2, fF: -2 }),
+      pose({ aN: 2, fN: 2, aF: -2, fF: -2, ftN: 122, ftF: 122 }),
       pose({ aN: 2, fN: 2, aF: -2, fF: -2, ftN: 40, ftF: 40 }),
     ],
   },
@@ -582,8 +584,9 @@ const BASE_MOTIONS: Record<string, Motion> = {
   fly: {
     label: 'Chest fly', view: 'front', duration: 2400, anchor: 'hip', at: [CX, G - 46], props: ['frontSeat'],
     frames: [
-      { aR: 88, fR: 96, tR: 30, sR: -20, thighScale: 0.45 },
-      { aR: 78, fR: -84, uaN: 0.5, faN: 0.95, tR: 30, sR: -20, thighScale: 0.45 },
+      // Arme bleiben auf Brusthöhe und kommen nach vorn: Glieder verkürzen sich, der Unterarm klappt nicht nach unten
+      { aR: 88, fR: 94, uaN: 1, faN: 1, tR: 30, sR: -20, thighScale: 0.45 },
+      { aR: 86, fR: 94, uaN: 0.5, faN: -0.85, tR: 30, sR: -20, thighScale: 0.45 },
     ],
   },
   abduction: {
@@ -1408,6 +1411,7 @@ function renderProp(name: string, s: Skeleton, phase: number): string {
     case 'cableFrontHigh': return line([W - 12, 22], hm, 'fx-cable') + rect(W - 16, 10, 8, GROUND - 10, 'fx-gear', 1);
     case 'cableFrontLow': return line([W - 12, s.hip[1] - 14], hm, 'fx-cable') + rect(W - 16, 60, 8, GROUND - 60, 'fx-gear', 1);
     case 'cableChop': return line([CX - 70, 14], s.handN, 'fx-cable') + circle([CX - 70, 14], 4, 'fx-hub');
+    case 'calfStep': return rect(CX - 2, GROUND - 12, 46, 12, 'fx-gear', 2);
     case 'box': return rect(128, GROUND - 36, 56, 36, 'fx-gear', 2);
     case 'wall': return rect(W - 14, 0, 8, GROUND, 'fx-gear', 0);
     case 'anchorPad': return rect(s.ankleN[0] - 12, s.ankleN[1] - 12, 18, 9, 'fx-gear');
@@ -1468,7 +1472,7 @@ function renderProp(name: string, s: Skeleton, phase: number): string {
 }
 
 const BACK_PROPS = new Set(['bench', 'benchIncline', 'benchLow', 'seat', 'machineSeat', 'floorSeat', 'pressSeat', 'frontSeat',
-  'pullBar', 'dipBars', 'box', 'wall', 'anchorPad', 'rower', 'bike', 'cones', 'ladder', 'cableTop', 'cableTopN', 'cableHigh', 'cableFront',
+  'pullBar', 'dipBars', 'box', 'calfStep', 'wall', 'anchorPad', 'rower', 'bike', 'cones', 'ladder', 'cableTop', 'cableTopN', 'cableHigh', 'cableFront',
   'cableFrontHigh', 'cableFrontLow', 'rackBar', 'benchHeels', ...EXTRA_BACK_PROPS, 'cableChop', 'platform', 'wallLeft', 'landmine', 'bandKnee', 'sled', 'roller', 'swissBall', 'water', 'ropes']);
 
 /** Komplettes SVG der Bewegung zum Zeitpunkt `phase` (0..1). */

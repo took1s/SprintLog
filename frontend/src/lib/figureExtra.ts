@@ -338,11 +338,11 @@ export function extraMotions(M: Record<string, Motion>): Record<string, Motion> 
         { torso: 178, aN: 40, fN: 74, tN: 104, sN: 0, ftN: 32 },
       ],
     },
-    calfRaiseMachine: variant(M.calfRaise, { props: ['shoulderPads'], frames: withPose(M.calfRaise, { aN: 60, fN: 160, aF: 56, fF: 158 }) }, 'calfRaise'),
+    calfRaiseMachine: variant(M.calfRaise, { props: ['shoulderPads', 'calfStep'], frames: withPose(M.calfRaise, { aN: 60, fN: 160, aF: 56, fF: 158 }) }, 'calfRaise'),
     legPressCalf: variant(M.legPress, { frames: [
       { ...M.legPress.frames[1], ftN: 168, ftF: 168 }, { ...M.legPress.frames[1], ftN: 118, ftF: 118 },
     ] }, 'calfRaise'),
-    singleLegCalfRaise: variant(M.calfRaise, { props: [], frames: withPose(M.calfRaise, { tF: 14, sF: -84 }) }, 'calfRaise'),
+    singleLegCalfRaise: variant(M.calfRaise, { props: ['calfStep'], frames: withPose(M.calfRaise, { tF: 14, sF: -84 }) }, 'calfRaise'),
     hipThrustMachine: variant(M.hipThrust, { props: ['benchLow', 'padHip'] }, 'hipThrust'),
     singleLegHipThrust: variant(M.hipThrust, { props: ['benchLow'], frames: [
       { ...M.hipThrust.frames[0], tF: 112, sF: 104 }, { ...M.hipThrust.frames[1], tF: 92, sF: 92 },
