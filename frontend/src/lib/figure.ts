@@ -7,44 +7,16 @@
 
 import type { Exercise, TrackingType } from '../types';
 
-/** Punkt [x, y] im SVG-Koordinatensystem. */
-export type Pt = [number, number];
-/** Felder einer Pose: Gelenkwinkel (N = nah, F = fern, R/L = rechts/links in der Frontansicht) und Skalierungen. */
-export const POSE_FIELDS = ['torso', 'head', 'aN', 'fN', 'aF', 'fF', 'tN', 'sN', 'tF', 'sF', 'ftN', 'ftF', 'shrug',
-  'lean', 'aR', 'fR', 'aL', 'fL', 'tR', 'sR', 'tL', 'sL', 'thighScale'] as const;
-export type PoseField = (typeof POSE_FIELDS)[number];
-/** Gelenkwinkel einer Pose (siehe Kopfkommentar) + optional Zielposition des Ankers. Fehlende Winkel = NaN wie in JS. */
-export type Pose = Partial<Record<PoseField, number>> & { at?: Pt };
-/** Benannte Punkte des Skeletts (hip, shoulder, handN, ...). */
-export type Skeleton = Record<string, Pt>;
-export type Anchor = 'ground' | 'lowest' | string;
+import { aboveFloor, add, CX, ease, GROUND, GROUND_AT, L, lerp, mid, pose, POSE_FIELDS, swapSides, vec, VIEW, W } from './figurePose';
+import type { Anchor, Motion, Pin, PinName, Pose, Pt, Skeleton, Technique } from './figurePose';
+import { extraMotions } from './figureExtra';
+import { EXTRA_TECHNIQUE } from './figureTechnique';
+import { circle, EXTRA_BACK_PROPS, f1, line, rect, renderExtraProp } from './figureProps';
 
-export interface Motion {
-  label: string;
-  view?: 'side' | 'front';
-  duration: number;
-  anchor?: Anchor;
-  at: Pt;
-  props?: string[];
-  frames: Pose[];
-  snap?: boolean;
-}
+export { POSE_FIELDS, VIEW } from './figurePose';
+export type { Anchor, Motion, Pose, PoseField, Pt, Skeleton, Technique } from './figurePose';
 
-export interface Technique { muscles: string[]; cues: string[] }
-
-export const VIEW = Object.freeze({ W: 220, H: 200, GROUND: 188 });
-const { W, GROUND } = VIEW;
-const CX = W / 2;
 const G = GROUND;
-
-const L = { torso: 46, neck: 6, head: 8, ua: 26, fa: 23, th: 34, sh: 32, ft: 10 };
-
-const rad = (d: number) => (d * Math.PI) / 180;
-const vec = (deg: number | undefined, len: number): Pt => [Math.sin(rad(deg ?? NaN)) * len, Math.cos(rad(deg ?? NaN)) * len];
-const add = (p: Pt, v: Pt): Pt => [p[0] + v[0], p[1] + v[1]];
-const mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-const lerp = (a: number | undefined, b: number | undefined, t: number) => (a ?? NaN) + ((b ?? NaN) - (a ?? NaN)) * t;
-const ease = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 
 // ---------------------------------------------------------------------------
 // Skelett
@@ -53,23 +25,23 @@ const ease = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 /** Seitenansicht. Fehlende Werte der "fernen" Seite (F) übernehmen die nahe Seite (N). */
 function sideSkeleton(p: Pose): Skeleton {
   const hip: Pt = [0, 0];
-  const shoulder = add(hip, vec(p.torso, L.torso + (p.shrug ?? 0)));
+  const shoulder = add(hip, vec(p.torso, L.torso * (p.torsoScale ?? 1) + (p.shrug ?? 0)));
   const headDir = p.head ?? p.torso;
   const neck = add(shoulder, vec(headDir, L.neck));
   const head = add(neck, vec(headDir, L.head));
-  const limb = (a: number | undefined, f: number | undefined) => {
-    const elbow = add(shoulder, vec(a, L.ua));
-    return { elbow, hand: add(elbow, vec(f, L.fa)) };
+  const limb = (a: number | undefined, f: number | undefined, ua = 1, fa = 1) => {
+    const elbow = add(shoulder, vec(a, L.ua * ua));
+    return { elbow, hand: add(elbow, vec(f, L.fa * fa)) };
   };
-  const leg = (t: number | undefined, s: number | undefined, ft: number | undefined) => {
-    const knee = add(hip, vec(t, L.th));
-    const ankle = add(knee, vec(s, L.sh));
+  const leg = (t: number | undefined, s: number | undefined, ft: number | undefined, th = 1, sh = 1) => {
+    const knee = add(hip, vec(t, L.th * th));
+    const ankle = add(knee, vec(s, L.sh * sh));
     return { knee, ankle, toe: add(ankle, vec(ft, L.ft)) };
   };
-  const armN = limb(p.aN, p.fN);
-  const armF = limb(p.aF ?? p.aN, p.fF ?? p.fN);
-  const legN = leg(p.tN, p.sN, p.ftN ?? 90);
-  const legF = leg(p.tF ?? p.tN, p.sF ?? p.sN, p.ftF ?? p.ftN ?? 90);
+  const armN = limb(p.aN, p.fN, p.uaN, p.faN);
+  const armF = limb(p.aF ?? p.aN, p.fF ?? p.fN, p.uaF ?? p.uaN, p.faF ?? p.faN);
+  const legN = leg(p.tN, p.sN, p.ftN ?? 90, p.thN, p.shN);
+  const legF = leg(p.tF ?? p.tN, p.sF ?? p.sN, p.ftF ?? p.ftN ?? 90, p.thF ?? p.thN, p.shF ?? p.shN);
   return {
     hip, shoulder, neck, head,
     elbowN: armN.elbow, handN: armN.hand, elbowF: armF.elbow, handF: armF.hand,
@@ -81,9 +53,10 @@ function sideSkeleton(p: Pose): Skeleton {
 /** Frontansicht: rechte Seite (R) = Bildschirm rechts, linke Seite (L) gespiegelt. Winkel = "nach außen". */
 function frontSkeleton(p: Pose): Skeleton {
   const hip: Pt = [0, 0];
-  const shoulder = add(hip, vec(180 + (p.lean ?? 0), L.torso + (p.shrug ?? 0)));
-  const neck = add(shoulder, vec(180 + (p.lean ?? 0), L.neck));
-  const head = add(neck, vec(180 + (p.lean ?? 0), L.head));
+  const shoulder = add(hip, vec(180 + (p.lean ?? 0), L.torso * (p.torsoScale ?? 1) + (p.shrug ?? 0)));
+  const up = 180 + (p.head ?? p.lean ?? 0);
+  const neck = add(shoulder, vec(up, L.neck));
+  const head = add(neck, vec(up, L.head));
   const mirror = (deg: number | undefined, len: number, side: number): Pt => {
     const [x, y] = vec(deg, len);
     return [side * x, y];
@@ -95,19 +68,19 @@ function frontSkeleton(p: Pose): Skeleton {
   const hipR = add(hip, [hw, 0]);
   const hipL = add(hip, [-hw, 0]);
   const thigh = L.th * (p.thighScale ?? 1);
-  const arm = (s: Pt, a: number | undefined, f: number | undefined, side: number) => {
-    const elbow = add(s, mirror(a, L.ua, side));
-    return { elbow, hand: add(elbow, mirror(f, L.fa, side)) };
+  const arm = (s: Pt, a: number | undefined, f: number | undefined, side: number, ua = 1, fa = 1) => {
+    const elbow = add(s, mirror(a, L.ua * ua, side));
+    return { elbow, hand: add(elbow, mirror(f, L.fa * fa, side)) };
   };
-  const leg = (h: Pt, t: number | undefined, sh: number | undefined, side: number) => {
-    const knee = add(h, mirror(t, thigh, side));
-    const ankle = add(knee, mirror(sh, L.sh, side));
+  const leg = (h: Pt, t: number | undefined, sh: number | undefined, side: number, th = 1, shs = 1) => {
+    const knee = add(h, mirror(t, thigh * th, side));
+    const ankle = add(knee, mirror(sh, L.sh * shs, side));
     return { knee, ankle, toe: add(ankle, [side * 4, 0]) };
   };
-  const aR = arm(shR, p.aR, p.fR ?? p.aR, 1);
-  const aL = arm(shL, p.aL ?? p.aR, p.fL ?? p.fR ?? p.aL ?? p.aR, -1);
-  const lR = leg(hipR, p.tR ?? 4, p.sR ?? 0, 1);
-  const lL = leg(hipL, p.tL ?? p.tR ?? 4, p.sL ?? p.sR ?? 0, -1);
+  const aR = arm(shR, p.aR, p.fR ?? p.aR, 1, p.uaN, p.faN);
+  const aL = arm(shL, p.aL ?? p.aR, p.fL ?? p.fR ?? p.aL ?? p.aR, -1, p.uaF ?? p.uaN, p.faF ?? p.faN);
+  const lR = leg(hipR, p.tR ?? 4, p.sR ?? 0, 1, p.thN, p.shN);
+  const lL = leg(hipL, p.tL ?? p.tR ?? 4, p.sL ?? p.sR ?? 0, -1, p.thF ?? p.thN, p.shF ?? p.shN);
   return {
     hip, shoulder, neck, head, shR, shL, hipR, hipL,
     elbowN: aR.elbow, handN: aR.hand, elbowF: aL.elbow, handF: aL.hand,
@@ -135,7 +108,8 @@ function translate(s: Skeleton, dx: number, dy: number): Skeleton {
 /** Verschiebt das Skelett so, dass der Ankerpunkt auf `at` liegt. "lowest" = tiefster Punkt auf Bodenhöhe. */
 function anchorSkeleton(s: Skeleton, anchor: Anchor, at: Pt): Skeleton {
   if (anchor === 'lowest') {
-    const maxY = Math.max(...Object.values(s).map((p) => p[1])) + 4;
+    // Der Kopf ist ein Kreis (Radius 8), alles andere eine Linie
+    const maxY = Math.max(...Object.entries(s).map(([k, p]) => p[1] + (k === 'head' ? L.head : 4)));
     return translate(s, at[0] - s.hip[0], at[1] - maxY);
   }
   if (anchor === 'ground') {
@@ -149,24 +123,88 @@ function anchorSkeleton(s: Skeleton, anchor: Anchor, at: Pt): Skeleton {
   return translate(s, at[0] - p[0], at[1] - p[1]);
 }
 
+/** Fehlende Werte einer Pose auflösen - nur so sind zwei Keyframes vergleichbar (sonst springt oder steht die Figur). */
+function resolvePose(p: Pose, front: boolean): Pose {
+  const scales = { uaN: p.uaN ?? 1, faN: p.faN ?? 1, thN: p.thN ?? 1, shN: p.shN ?? 1, torsoScale: p.torsoScale ?? 1 };
+  const common: Pose = {
+    ...scales, uaF: p.uaF ?? scales.uaN, faF: p.faF ?? scales.faN, thF: p.thF ?? scales.thN, shF: p.shF ?? scales.shN,
+    shrug: p.shrug ?? 0, bend: p.bend ?? 0,
+  };
+  if (front) {
+    const fR = p.fR ?? p.aR;
+    const [tR, sR, lean] = [p.tR ?? 4, p.sR ?? 0, p.lean ?? 0];
+    return {
+      ...common, lean, head: p.head ?? lean, thighScale: p.thighScale ?? 1,
+      aR: p.aR, fR, aL: p.aL ?? p.aR, fL: p.fL ?? p.fR ?? p.aL ?? p.aR, tR, sR, tL: p.tL ?? tR, sL: p.sL ?? sR,
+    };
+  }
+  const ftN = p.ftN ?? 90;
+  return {
+    ...common, torso: p.torso, head: p.head ?? p.torso, aN: p.aN, fN: p.fN, aF: p.aF ?? p.aN, fF: p.fF ?? p.fN,
+    tN: p.tN, sN: p.sN, tF: p.tF ?? p.tN, sF: p.sF ?? p.sN, ftN, ftF: p.ftF ?? ftN,
+  };
+}
+
+const PIN_CHAINS: Record<PinName, { root: [string, string]; joint: string; end: string; tip?: string }> = {
+  handN: { root: ['shoulder', 'shR'], joint: 'elbowN', end: 'handN' },
+  handF: { root: ['shoulder', 'shL'], joint: 'elbowF', end: 'handF' },
+  ankleN: { root: ['hip', 'hipR'], joint: 'kneeN', end: 'ankleN', tip: 'toeN' },
+  ankleF: { root: ['hip', 'hipL'], joint: 'kneeF', end: 'ankleF', tip: 'toeF' },
+};
+
+/** Hand/Fuß auf einen festen Punkt setzen; Ellbogen/Knie knickt auf die Seite, die die Pose vorgibt. */
+function applyPins(s: Skeleton, motion: Motion, phase: number): Skeleton {
+  const out = { ...s };
+  for (const [name, pin] of Object.entries(motion.pins ?? {}) as [PinName, NonNullable<Motion['pins']>[PinName]][]) {
+    const target = typeof pin === 'function' ? pin(out, phase) : pin;
+    if (!target) continue;
+    const { root, joint, end, tip } = PIN_CHAINS[name];
+    const [r, j, e] = [out[motion.view === 'front' ? root[1] : root[0]], out[joint], out[end]];
+    const [l1, l2] = [Math.hypot(j[0] - r[0], j[1] - r[1]), Math.hypot(e[0] - j[0], e[1] - j[1])];
+    const [dx, dy] = [target[0] - r[0], target[1] - r[1]];
+    const dist = Math.hypot(dx, dy) || 1;
+    const d = Math.min(Math.max(dist, Math.abs(l1 - l2) + 0.1), l1 + l2);
+    const [ux, uy] = [dx / dist, dy / dist];
+    const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+    const off = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+    const side = motion.pinSide?.[name] ?? (ux * (j[1] - r[1]) - uy * (j[0] - r[0]) >= 0 ? 1 : -1);
+    const hand: Pt = [r[0] + ux * d, r[1] + uy * d];
+    out[joint] = [r[0] + ux * along - uy * off * side, r[1] + uy * along + ux * off * side];
+    if (tip) out[tip] = [out[tip][0] + hand[0] - e[0], out[tip][1] + hand[1] - e[1]];
+    out[end] = hand;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Bewegungen
 // ---------------------------------------------------------------------------
 
-const STAND: Pose = { torso: 180, aN: 4, fN: 4, aF: -4, fF: -4, tN: 3, sN: 0, tF: -3, sF: 0 };
-const pose = (overrides: Partial<Pose>): Pose => ({ ...STAND, ...overrides } as Pose);
-
-/** Tauscht nahe/ferne Gliedmaßen (für Lauf-Zyklen). */
-function swapSides(p: Pose): Pose {
-  return {
-    ...p,
-    aN: p.aF ?? p.aN, fN: p.fF ?? p.fN, aF: p.aN, fF: p.fN,
-    tN: p.tF ?? p.tN, sN: p.sF ?? p.sN, tF: p.tN, sF: p.sN,
-    ftN: p.ftF ?? p.ftN, ftF: p.ftN,
-  };
-}
-
-const GROUND_AT: Pt = [CX, GROUND];
+// ---- Haltepunkte für pins ----
+/** Hand am Kopf (Crunch, Seilzug). */
+const headHand: Pin = (s) => add(s.head, [2, -7]);
+/** Hand auf fester Höhe über dem Boden, waagerecht frei. */
+const floorHand = (h: number): Pin => (s) => [s.handN[0], GROUND - h];
+/** 0 -> 1 -> 0 über einen Zyklus, im Takt der Keyframes. */
+const wave = (phase: number) => 0.5 - 0.5 * Math.cos(2 * Math.PI * phase);
+const twistHands: Pin = (_s, phase) => [CX + 34 * Math.cos(2 * Math.PI * phase), G - 22];
+const chopHands: Pin = (_s, phase) => {
+  // Bogen unter der Schulter durch (nicht an ihr vorbei): von oben links zur rechten Hüfte
+  const p = wave(phase);
+  const [a, c, b] = [(1 - p) ** 2, 2 * p * (1 - p), p * p];
+  return [CX - 36 * a - 34 * c + 36 * b, G - 126 * a - 88 * c - 62 * b];
+};
+const bikeBar: Pin = (s) => add(s.hip, [60, -22]);
+const pedal = (offset: number): Pin => (s, phase) => {
+  const a = 2 * Math.PI * (phase + offset);
+  return add(s.hip, [22 + 12 * Math.sin(a), 42 - 12 * Math.cos(a)]);
+};
+/** Hand nur in einem Teil des Zyklus festhalten, weich ein- und ausgeblendet. */
+const holdDuring = (target: Pt, from: number, to: number, fade = 0.08): Pin => (s, phase) => {
+  const w = Math.max(0, Math.min(1, (phase - from + fade) / fade, (to + fade - phase) / fade));
+  const e = ease(w);
+  return [lerp(s.handN[0], target[0], e), lerp(s.handN[1], target[1], e)];
+};
 
 /**
  * Bewegungsmuster. Felder:
@@ -174,7 +212,7 @@ const GROUND_AT: Pt = [CX, GROUND];
  *   duration: ms für einen Zyklus      frames: Posen (Frame-Feld `at` überschreibt die Ankerposition)
  *   props: Geräte (barbell, dumbbell, bench, bar, cable, box, ...)      snap: letzter -> erster Frame ohne Übergang
  */
-export const MOTIONS: Record<string, Motion> = {
+const BASE_MOTIONS: Record<string, Motion> = {
   squat: {
     label: 'Squat', duration: 2600, anchor: 'ground', at: GROUND_AT, props: ['barbellBack'],
     frames: [
@@ -206,29 +244,29 @@ export const MOTIONS: Record<string, Motion> = {
   bench: {
     label: 'Bench press', duration: 2400, anchor: 'hip', at: [132, G - 40], props: ['bench', 'barbell'],
     frames: [
-      { torso: -90, head: -95, aN: 180, fN: 180, aF: 176, fF: 176, tN: 72, sN: 2, tF: 68, sF: 2 },
-      { torso: -90, head: -95, aN: 68, fN: 180, aF: 64, fF: 178, tN: 72, sN: 2, tF: 68, sF: 2 },
+      { torso: -90, head: -95, aN: 180, fN: 180, aF: 176, fF: 176, tN: 80, sN: 2, tF: 78, sF: 2 },
+      { torso: -90, head: -95, aN: 68, fN: 180, aF: 64, fF: 178, tN: 80, sN: 2, tF: 78, sF: 2 },
     ],
   },
   inclineBench: {
     label: 'Incline press', duration: 2400, anchor: 'hip', at: [128, G - 42], props: ['benchIncline', 'barbell'],
     frames: [
-      { torso: -125, head: -130, aN: 168, fN: 168, aF: 164, fF: 164, tN: 72, sN: 2, tF: 68, sF: 2 },
-      { torso: -125, head: -130, aN: 75, fN: 172, aF: 71, fF: 170, tN: 72, sN: 2, tF: 68, sF: 2 },
+      { torso: -125, head: -130, aN: 168, fN: 168, aF: 164, fF: 164, tN: 80, sN: 2, tF: 78, sF: 2 },
+      { torso: -125, head: -130, aN: 75, fN: 172, aF: 71, fF: 170, tN: 80, sN: 2, tF: 78, sF: 2 },
     ],
   },
   dbBench: {
     label: 'Dumbbell press', duration: 2400, anchor: 'hip', at: [132, G - 40], props: ['bench', 'dumbbells'],
     frames: [
-      { torso: -90, head: -95, aN: 180, fN: 180, aF: 176, fF: 176, tN: 72, sN: 2, tF: 68, sF: 2 },
-      { torso: -90, head: -95, aN: 72, fN: 178, aF: 14, fF: 176, tN: 72, sN: 2, tF: 68, sF: 2 },
+      { torso: -90, head: -95, aN: 180, fN: 180, aF: 176, fF: 176, tN: 80, sN: 2, tF: 78, sF: 2 },
+      { torso: -90, head: -95, aN: 72, fN: 178, aF: 68, fF: 176, tN: 80, sN: 2, tF: 78, sF: 2 },
     ],
   },
   skullCrusher: {
     label: 'Skull crusher', duration: 2400, anchor: 'hip', at: [132, G - 40], props: ['bench', 'dumbbells'],
     frames: [
-      { torso: -90, head: -95, aN: 190, fN: 190, aF: 186, fF: 186, tN: 72, sN: 2, tF: 68, sF: 2 },
-      { torso: -90, head: -95, aN: 192, fN: 280, aF: 188, fF: 276, tN: 72, sN: 2, tF: 68, sF: 2 },
+      { torso: -90, head: -95, aN: 190, fN: 190, aF: 186, fF: 186, tN: 80, sN: 2, tF: 78, sF: 2 },
+      { torso: -90, head: -95, aN: 192, fN: 280, aF: 188, fF: 276, tN: 80, sN: 2, tF: 78, sF: 2 },
     ],
   },
   ohp: {
@@ -260,10 +298,10 @@ export const MOTIONS: Record<string, Motion> = {
     ],
   },
   pullup: {
-    label: 'Pull-up', duration: 2600, anchor: 'handN', at: [CX + 6, 20], props: ['pullBar'],
+    label: 'Pull-up', duration: 2600, anchor: 'handN', at: [CX + 6, 24], props: ['pullBar'],
     frames: [
       pose({ aN: 176, fN: 176, aF: 172, fF: 172, tN: 8, sN: -22, tF: 4, sF: -26 }),
-      pose({ aN: 28, fN: 172, aF: 24, fF: 168, tN: 14, sN: -24, tF: 10, sF: -28 }),
+      pose({ aN: 48, fN: 172, aF: 44, fF: 168, tN: 14, sN: -24, tF: 10, sF: -28 }),
     ],
   },
   pulldown: {
@@ -372,31 +410,35 @@ export const MOTIONS: Record<string, Motion> = {
     ],
   },
   pushup: {
-    label: 'Push-up', duration: 2200, anchor: 'handN', at: [CX + 40, GROUND - 3], props: [],
+    label: 'Push-up', duration: 2200, anchor: 'toeN', at: [38, GROUND - 3], props: [],
+    pins: { handN: [150, GROUND - 3], handF: [148, GROUND - 3] },
     frames: [
-      { torso: 112, head: 115, aN: 2, fN: 2, aF: -2, fF: -2, tN: -68, sN: -68, tF: -69, sF: -69, ftN: -5, ftF: -5 },
-      { torso: 97, head: 100, aN: -55, fN: 12, aF: -58, fF: 8, tN: -83, sN: -83, tF: -84, sF: -84, ftN: -5, ftF: -5 },
+      { torso: 110, head: 113, aN: -5, fN: 5, tN: -70, sN: -70, tF: -70, sF: -70, ftN: -5 },
+      { torso: 97, head: 100, aN: -55, fN: 12, tN: -83, sN: -83, tF: -83, sF: -83, ftN: -5 },
     ],
   },
   crunch: {
-    label: 'Crunch', duration: 2000, anchor: 'hip', at: [CX + 10, G - 12], props: [],
+    label: 'Crunch', duration: 2200, anchor: 'hip', at: [CX + 10, G - 8], props: [],
+    pins: { handN: headHand, handF: headHand },
     frames: [
-      { torso: -88, head: -95, aN: 92, fN: 92, tN: 130, sN: 4, tF: 126, sF: 4 },
-      { torso: -122, head: -128, aN: 118, fN: 112, tN: 130, sN: 4, tF: 126, sF: 4 },
+      { torso: -89, head: -92, aN: 170, fN: 250, tN: 135, sN: 22, tF: 131, sF: 22 },
+      { torso: -112, head: -136, aN: 160, fN: 250, tN: 135, sN: 22, tF: 131, sF: 22, bend: 6 },
     ],
   },
   cableCrunch: {
-    label: 'Cable crunch', duration: 2200, anchor: 'kneeN', at: [CX + 16, GROUND - 3], props: ['cableHigh'],
+    label: 'Cable crunch', duration: 2400, anchor: 'kneeN', at: [CX + 4, GROUND - 4], props: ['cableHigh'],
+    pins: { handN: headHand, handF: headHand },
     frames: [
-      { torso: 165, head: 160, aN: 150, fN: -40, tN: 10, sN: -88, tF: 8, sF: -88, ftN: -90, ftF: -90 },
-      { torso: 105, head: 100, aN: 70, fN: 210, tN: 30, sN: -88, tF: 28, sF: -88, ftN: -90, ftF: -90 },
+      { torso: 172, head: 165, aN: 60, fN: 170, tN: 8, sN: -90, tF: 6, sF: -90, ftN: -90 },
+      { torso: 118, head: 80, aN: 40, fN: 120, tN: 14, sN: -90, tF: 12, sF: -90, ftN: -90, bend: 9 },
     ],
   },
   abWheel: {
-    label: 'Ab wheel', duration: 2800, anchor: 'kneeN', at: [CX - 30, GROUND - 3], props: ['wheel'],
+    label: 'Ab wheel', duration: 3000, anchor: 'kneeN', at: [58, GROUND - 4], props: ['wheel'],
+    pins: { handN: floorHand(11), handF: floorHand(11) },
     frames: [
-      { torso: 150, head: 150, aN: 4, fN: 4, aF: 0, fF: 0, tN: 6, sN: -88, tF: 4, sF: -88, ftN: -90, ftF: -90 },
-      { torso: 100, head: 104, aN: 80, fN: 84, aF: 76, fF: 80, tN: 70, sN: -88, tF: 68, sF: -88, ftN: -90, ftF: -90 },
+      { torso: 120, head: 118, aN: 6, fN: 6, tN: 8, sN: -90, tF: 6, sF: -90, ftN: -90, bend: 4 },
+      { torso: 108, head: 106, aN: 66, fN: 66, tN: -58, sN: -90, tF: -60, sF: -90, ftN: -90 },
     ],
   },
   legRaise: {
@@ -416,8 +458,8 @@ export const MOTIONS: Record<string, Motion> = {
   nordic: {
     label: 'Nordic curl', duration: 3200, anchor: 'kneeN', at: [CX - 34, GROUND - 3], props: ['anchorPad'],
     frames: [
-      { torso: 180, head: 180, aN: 40, fN: 120, aF: 36, fF: 116, tN: 0, sN: -90, tF: -2, sF: -90, ftN: 0, ftF: 0 },
-      { torso: 118, head: 122, aN: 70, fN: 80, aF: 66, fF: 76, tN: -62, sN: -90, tF: -64, sF: -90, ftN: 0, ftF: 0 },
+      { torso: 180, head: 180, aN: 40, fN: 120, aF: 36, fF: 116, tN: 0, sN: -90, tF: -2, sF: -90, ftN: -90, ftF: -90 },
+      { torso: 118, head: 122, aN: 70, fN: 80, aF: 66, fF: 76, tN: -62, sN: -90, tF: -64, sF: -90, ftN: -90, ftF: -90 },
     ],
   },
   sprint: {
@@ -458,19 +500,16 @@ export const MOTIONS: Record<string, Motion> = {
     ],
   },
   cycling: {
-    label: 'Cycling', duration: 900, anchor: 'hip', at: [CX - 12, G - 54], props: ['bike'],
-    frames: (() => {
-      const a = { torso: 150, head: 140, aN: 105, fN: 120, tN: 115, sN: 10, tF: 45, sF: -20, ftN: 100, ftF: 80 };
-      const b = { torso: 150, head: 140, aN: 105, fN: 120, tN: 80, sN: -15, tF: 80, sF: 15, ftN: 90, ftF: 90 };
-      return [a, b, swapSides(a), swapSides(b)];
-    })(),
+    label: 'Cycling', duration: 900, anchor: 'hip', at: [CX - 22, G - 74], props: ['bike'],
+    pins: { handN: bikeBar, handF: bikeBar, ankleN: pedal(0), ankleF: pedal(0.5) },
+    frames: [{ torso: 148, head: 142, aN: 60, fN: 80, tN: 80, sN: 0, tF: 80, sF: 0, ftN: 90 }],
   },
   jump: {
     label: 'Vertical jump', duration: 1800, anchor: 'ground', at: GROUND_AT,
     frames: [
       pose({ at: [CX, GROUND] }),
       pose({ torso: 140, aN: -60, fN: -50, aF: -64, fF: -54, tN: 75, sN: -25, tF: 71, sF: -25, at: [CX, GROUND] }),
-      pose({ aN: 150, fN: 160, aF: 146, fF: 156, tN: 2, sN: -2, tF: -2, sF: -2, ftN: 30, ftF: 30, at: [CX, GROUND - 24] }),
+      pose({ aN: 150, fN: 160, aF: 146, fF: 156, tN: 2, sN: -2, tF: -2, sF: -2, ftN: 30, ftF: 30, at: [CX, GROUND - 15] }),
       pose({ torso: 150, aN: 40, fN: 80, aF: 36, fF: 76, tN: 60, sN: -20, tF: 56, sF: -20, at: [CX, GROUND] }),
     ],
   },
@@ -532,17 +571,18 @@ export const MOTIONS: Record<string, Motion> = {
     ],
   },
   rearDelt: {
+    // Vorgebeugt, Blick von vorn: Rumpf verkürzt, Kopf vor der Brust
     label: 'Rear delt fly', view: 'front', duration: 2200, anchor: 'ground', at: GROUND_AT, props: ['dumbbells'],
     frames: [
-      { lean: 0, aR: 6, fR: 8, tR: 8, sR: -4 },
-      { lean: 0, aR: 78, fR: 84, tR: 8, sR: -4 },
+      { torsoScale: 0.42, aR: -4, fR: -8, tR: 9, sR: -5 },
+      { torsoScale: 0.42, aR: 84, fR: 88, tR: 9, sR: -5 },
     ],
   },
   fly: {
     label: 'Chest fly', view: 'front', duration: 2400, anchor: 'hip', at: [CX, G - 46], props: ['frontSeat'],
     frames: [
-      { aR: 88, fR: 100, tR: 30, sR: -20, thighScale: 0.45 },
-      { aR: 24, fR: -10, tR: 30, sR: -20, thighScale: 0.45 },
+      { aR: 88, fR: 96, tR: 30, sR: -20, thighScale: 0.45 },
+      { aR: 78, fR: -84, uaN: 0.5, faN: 0.95, tR: 30, sR: -20, thighScale: 0.45 },
     ],
   },
   abduction: {
@@ -560,30 +600,37 @@ export const MOTIONS: Record<string, Motion> = {
     ],
   },
   twist: {
-    label: 'Rotation', view: 'front', duration: 2000, anchor: 'hip', at: [CX, G - 30], props: [],
+    // Sitz am Boden, Füße vorn; beide Hände führen den Ball von einer Hüfte zur anderen
+    label: 'Rotation', view: 'front', duration: 2200, anchor: 'hip', at: [CX, G - 8], props: ['ballFront'],
+    pins: { handN: twistHands, handF: twistHands },
     frames: [
-      { lean: -12, aR: 55, fR: 85, aL: -20, fL: -50, tR: 60, sR: -10, thighScale: 0.5 },
-      { lean: 12, aR: -20, fR: -50, aL: 55, fL: 85, tR: 60, sR: -10, thighScale: 0.5 },
+      { lean: -7, aR: 40, fR: 60, aL: 40, fL: -60, tR: 138, sR: 8, thighScale: 0.6, shN: 0.52 },
+      { lean: 7, aR: 40, fR: -60, aL: 40, fL: 60, tR: 138, sR: 8, thighScale: 0.6, shN: 0.52 },
     ],
   },
   woodchop: {
-    label: 'Woodchopper', view: 'front', duration: 2200, anchor: 'ground', at: GROUND_AT, props: ['cableChop'],
-    frames: [
-      { lean: -12, aR: 150, fR: 160, aL: -100, fL: -110, tR: 12, sR: -4 },
-      { lean: 10, aR: 30, fR: 20, aL: -10, fL: 10, tR: 12, sR: -4 },
-    ],
+    label: 'Woodchopper', view: 'front', duration: 2400, anchor: 'ground', at: GROUND_AT, props: ['cableChop'],
+    pins: { handN: chopHands, handF: chopHands }, pinSide: { handN: -1, handF: 1 },
+    frames: (() => {
+      // Vor der Brust zeigen die Arme zum Betrachter: verkürzt zeichnen, sonst klappen die Ellbogen um
+      const middle = { lean: 0, aR: 80, fR: 90, aL: 80, fL: 50, tR: 14, sR: -4, uaN: 0.6, faN: 0.6, uaF: 0.6, faF: 0.6 };
+      return [
+        { lean: 8, aR: 120, fR: 150, aL: 130, fL: 160, tR: 14, sR: -4 }, middle,
+        { lean: -8, aR: 40, fR: 30, aL: 30, fL: -60, tR: 14, sR: -4 }, middle,
+      ];
+    })(),
   },
 
   // ---------- v6: Geräte ----------
   seatedPress: {
-    label: 'Shoulder press machine', duration: 2400, anchor: 'hip', at: [CX - 14, G - 46], props: ['machineSeat'],
+    label: 'Shoulder press machine', duration: 2400, anchor: 'hip', at: [CX - 14, G - 37], props: ['machineSeat'],
     frames: [
       { torso: 182, aN: 40, fN: 178, aF: 36, fF: 176, tN: 88, sN: -2, tF: 86, sF: -4 },
       { torso: 182, aN: 176, fN: 178, aF: 172, fF: 174, tN: 88, sN: -2, tF: 86, sF: -4 },
     ],
   },
   seatedChestPress: {
-    label: 'Chest press machine', duration: 2400, anchor: 'hip', at: [CX - 20, G - 46], props: ['machineSeat'],
+    label: 'Chest press machine', duration: 2400, anchor: 'hip', at: [CX - 20, G - 37], props: ['machineSeat'],
     frames: [
       { torso: 182, aN: -32, fN: 88, aF: -36, fF: 84, tN: 88, sN: -2, tF: 86, sF: -4 },
       { torso: 182, aN: 92, fN: 92, aF: 88, fF: 88, tN: 88, sN: -2, tF: 86, sF: -4 },
@@ -602,7 +649,7 @@ export const MOTIONS: Record<string, Motion> = {
     // Seitstütz auf dem Unterarm, oberes Bein auf der Bank, unteres Bein kommt von unten an die Bank.
     label: 'Copenhagen adduction', duration: 2800, anchor: 'handN', at: [178, GROUND - 3], props: ['benchLow'],
     frames: [
-      { torso: 66, head: 70, aN: 2, fN: 90, aF: 0, fF: 88, tN: -106, sN: -106, tF: -40, sF: -30, ftN: 180, ftF: 180 },
+      { torso: 66, head: 70, aN: 2, fN: 90, aF: 0, fF: 88, tN: -106, sN: -106, tF: -62, sF: -58, ftN: 180, ftF: 180 },
       { torso: 80, head: 84, aN: 2, fN: 90, aF: 0, fF: 88, tN: -100, sN: -100, tF: -96, sF: -96, ftN: 180, ftF: 180 },
     ],
   },
@@ -647,11 +694,12 @@ export const MOTIONS: Record<string, Motion> = {
     ],
   },
   invertedRow: {
-    // Fersen bleiben am Boden (Anker), der gerade Körper dreht sich um die Fersen zur Stange.
-    label: 'Inverted row', duration: 2400, anchor: 'ankleN', at: [44, GROUND - 3], props: ['pullBar'],
+    // Fersen bleiben am Boden, die Hände an der festen Stange: der gerade Körper dreht sich um die Fersen.
+    label: 'Inverted row', duration: 2400, anchor: 'ankleN', at: [40, GROUND - 4], props: ['rackBar'],
+    pins: { handN: [146, G - 88], handF: [146, G - 88] },
     frames: [
-      { torso: 110, head: 112, aN: 172, fN: 172, aF: 168, fF: 168, tN: -70, sN: -70, tF: -71, sF: -71, ftN: 170, ftF: 170 },
-      { torso: 134, head: 136, aN: -44, fN: 150, aF: -48, fF: 146, tN: -46, sN: -46, tF: -47, sF: -47, ftN: 170, ftF: 170 },
+      { torso: 109, head: 110, aN: 170, fN: 170, tN: -71, sN: -71, tF: -72, sF: -72, ftN: 160 },
+      { torso: 125, head: 128, aN: 20, fN: 160, tN: -55, sN: -55, tF: -56, sF: -56, ftN: 160 },
     ],
   },
   hollow: {
@@ -678,7 +726,7 @@ export const MOTIONS: Record<string, Motion> = {
   stepUp: {
     label: 'Step-up', duration: 2800, anchor: 'ankleN', at: [146, GROUND - 39], props: ['box', 'dumbbells'],
     frames: [
-      pose({ torso: 168, aN: 2, fN: 2, aF: -2, fF: -2, tN: 78, sN: -8, tF: -10, sF: -10 }),
+      pose({ torso: 166, aN: 2, fN: 2, aF: -2, fF: -2, tN: 95, sN: -8, tF: -9, sF: -9, ftF: 80 }),
       pose({ torso: 180, aN: 2, fN: 2, aF: -2, fF: -2, tN: 2, sN: 0, tF: 20, sF: -40 }),
     ],
   },
@@ -716,13 +764,11 @@ export const MOTIONS: Record<string, Motion> = {
     ],
   },
   deadBug: {
-    label: 'Dead bug', duration: 2600, anchor: 'lowest', at: [CX, GROUND], props: [],
-    frames: [
-      { torso: -90, head: -88, aN: 180, fN: 180, aF: 178, fF: 178, tN: 180, sN: 90, tF: 178, sF: 88, ftN: 180, ftF: 180 },
-      { torso: -90, head: -88, aN: -96, fN: -96, aF: 178, fF: 178, tN: 180, sN: 90, tF: 98, sF: 98, ftN: 180, ftF: 120 },
-      { torso: -90, head: -88, aN: 180, fN: 180, aF: 178, fF: 178, tN: 180, sN: 90, tF: 178, sF: 88, ftN: 180, ftF: 180 },
-      { torso: -90, head: -88, aN: 180, fN: 180, aF: -96, fF: -96, tN: 98, sN: 98, tF: 178, sF: 88, ftN: 120, ftF: 180 },
-    ],
+    label: 'Dead bug', duration: 3000, anchor: 'hip', at: [CX + 4, GROUND - 8], props: [],
+    frames: (() => {
+      const base = { torso: -90, head: -91, aN: 180, fN: 180, aF: 178, fF: 178, tN: 180, sN: 90, tF: 178, sF: 88, ftN: 180, ftF: 180 };
+      return [base, { ...base, aN: 268, fN: 268, tF: 94, sF: 94, ftF: 150 }, base, { ...base, aF: 268, fF: 268, tN: 94, sN: 94, ftN: 150 }];
+    })(),
   },
 
   // ---------- v9: bisher ohne Animation (Mobilität, Reha, Prävention, Fußball, Ausdauer) ----------
@@ -751,14 +797,15 @@ export const MOTIONS: Record<string, Motion> = {
     label: 'Upright row', view: 'front', duration: 2200, anchor: 'ground', at: GROUND_AT, props: ['dumbbells'],
     frames: [
       { aR: 6, fR: -8, tR: 3, sR: 0 },
-      { aR: 100, fR: -125, tR: 3, sR: 0, shrug: 1 },
+      { aR: 96, fR: -52, tR: 3, sR: 0, shrug: 1 },
     ],
   },
   handstandPushup: {
-    label: 'Handstand push-up', duration: 2600, anchor: 'handN', at: [W - 40, GROUND - 3], props: ['wall'],
+    // Bauch zur Wand, Zehen berühren die Wand; Ellbogen gehen nach hinten
+    label: 'Handstand push-up', duration: 2800, anchor: 'handN', at: [168, GROUND - 3], props: ['wall'],
     frames: [
-      { torso: 0, head: 0, aN: 0, fN: 0, aF: 2, fF: 2, tN: 172, sN: 172, tF: 170, sF: 170, ftN: 90, ftF: 90 },
-      { torso: 4, head: 4, aN: 50, fN: -50, aF: 52, fF: -48, tN: 176, sN: 176, tF: 174, sF: 174, ftN: 90, ftF: 90 },
+      { torso: -13, head: -8, aN: 0, fN: 0, aF: 2, fF: 2, tN: 166, sN: 166, tF: 165, sF: 165, ftN: 150 },
+      { torso: -13, head: -4, aN: -64, fN: 58, aF: -62, fF: 56, tN: 166, sN: 166, tF: 165, sF: 165, ftN: 150 },
     ],
   },
   tibialis: {
@@ -791,14 +838,15 @@ export const MOTIONS: Record<string, Motion> = {
   },
   mountainClimber: {
     label: 'Mountain climbers', duration: 900, anchor: 'handN', at: [CX + 40, GROUND - 3],
+    pins: { ankleN: aboveFloor('N'), ankleF: aboveFloor('F') },
     frames: (() => {
-      // Knie zur Brust (80/-50), Zwischenstellung knapp über dem Boden (10/-100), Bein hinten gestreckt (-68/-68)
-      const base = { torso: 112, head: 115, aN: 2, fN: 2, aF: -2, fF: -2, ftN: -5, ftF: -5 };
+      // Knie zur Brust, Zwischenstellung knapp über dem Boden, Bein hinten gestreckt
+      const base = { torso: 112, head: 115, aN: 2, fN: 2, aF: -2, fF: -2 };
       return [
-        { ...base, tN: 80, sN: -50, tF: -68, sF: -68 },
-        { ...base, tN: 10, sN: -100, tF: 10, sF: -100 },
-        { ...base, tN: -68, sN: -68, tF: 80, sF: -50 },
-        { ...base, tN: 10, sN: -100, tF: 10, sF: -100 },
+        { ...base, tN: 82, sN: -55, ftN: -40, tF: -68, sF: -68, ftF: -5 },
+        { ...base, tN: 40, sN: -82, ftN: -80, tF: 40, sF: -82, ftF: -80 },
+        { ...base, tN: -68, sN: -68, ftN: -5, tF: 82, sF: -55, ftF: -40 },
+        { ...base, tN: 40, sN: -82, ftN: -80, tF: 40, sF: -82, ftF: -80 },
       ];
     })(),
   },
@@ -814,29 +862,34 @@ export const MOTIONS: Record<string, Motion> = {
     frames: (() => {
       const lie = { torso: -90, head: -90, aN: 180, fN: 180, aF: -110, fF: -110, tN: 145, sN: 35, tF: 90, sF: 90, ftN: 90, ftF: 180 };
       const sit = { torso: -150, head: -160, aN: 180, fN: 180, aF: -35, fF: -35, tN: 140, sN: 30, tF: 90, sF: 90, ftN: 90, ftF: 180 };
-      const kneel = pose({ torso: 180, aN: 180, fN: 180, aF: -4, fF: -4, tN: 90, sN: 0, tF: -20, sF: -90, ftF: -90 });
-      const stand = pose({ aN: 180, fN: 180, aF: -4, fF: -4 });
+      // -180 statt 180: sonst dreht der Rumpf beim Aufrichten fast einmal ganz herum
+      const kneel = pose({ torso: -180, head: -180, aN: 180, fN: 180, aF: -4, fF: -4, tN: 90, sN: 0, tF: -20, sF: -90, ftF: -90 });
+      const stand = pose({ torso: -180, head: -180, aN: 180, fN: 180, aF: -4, fF: -4 });
       return [lie, sit, kneel, stand, kneel, sit];
     })(),
   },
   burpee: {
-    label: 'Burpee', duration: 3000, anchor: 'lowest', at: [CX - 10, GROUND],
+    label: 'Burpee', duration: 3200, anchor: 'hip', at: [110, G - 69],
+    pins: { handN: holdDuring([150, G - 3], 0.2, 0.6, 0.1), handF: holdDuring([148, G - 3], 0.2, 0.6, 0.1), ankleN: aboveFloor('N'), ankleF: aboveFloor('F') },
     frames: (() => {
-      const squat = pose({ torso: 130, aN: 20, fN: 20, aF: 16, fF: 16, tN: 120, sN: -10, tF: 116, sF: -10 });
+      const squat = pose({ torso: 122, aN: 20, fN: 20, aF: 16, fF: 16, tN: 112, sN: -20, tF: 110, sF: -20, ftN: 70, at: [96, G - 25] });
       return [
-        pose({}),
+        pose({ at: [110, G - 69] }),
         squat,
-        { torso: 112, head: 115, aN: 2, fN: 2, aF: -2, fF: -2, tN: -68, sN: -68, tF: -69, sF: -69, ftN: -5, ftF: -5 },
+        { torso: 110, head: 113, aN: -5, fN: 5, tN: -70, sN: -70, ftN: -5, at: [101, G - 35] },
         squat,
-        pose({ aN: 175, fN: 178, aF: 171, fF: 174, ftN: 50, ftF: 50, at: [CX - 10, GROUND - 14] }),
+        pose({ aN: 168, fN: 172, aF: 164, fF: 168, ftN: 40, at: [110, G - 84] }),
       ];
     })(),
   },
   externalRotation: {
-    label: 'External rotation', view: 'front', duration: 2400, anchor: 'ground', at: GROUND_AT, props: ['bandHands'],
+    // Oberarme bleiben am Körper, die Unterarme drehen von vorn-innen nach außen (Mitte = zeigt zum Betrachter)
+    label: 'External rotation', view: 'front', duration: 2800, anchor: 'ground', at: GROUND_AT, props: ['bandHands'],
     frames: [
-      { aR: 4, fR: -75, tR: 3, sR: 0 },
-      { aR: 6, fR: 70, tR: 3, sR: 0 },
+      { aR: 5, fR: -82, faN: 0.4, tR: 3, sR: 0 },
+      { aR: 5, fR: 0, faN: 0.12, tR: 3, sR: 0 },
+      { aR: 5, fR: 82, faN: 0.95, tR: 3, sR: 0 },
+      { aR: 5, fR: 0, faN: 0.12, tR: 3, sR: 0 },
     ],
   },
   bandWalk: {
@@ -858,23 +911,24 @@ export const MOTIONS: Record<string, Motion> = {
   footballDrill: {
     label: 'Pass', duration: 1600, anchor: 'ankleF', at: [CX - 14, GROUND - 3], props: ['ballKick'],
     frames: [
-      pose({ torso: 172, aN: 50, fN: 70, aF: -30, fF: -10, tF: 6, sF: -2, tN: -30, sN: -80, ftN: 20 }),
-      pose({ torso: 176, aN: 30, fN: 50, aF: -10, fF: 0, tF: 6, sF: -2, tN: 12, sN: 8, ftN: 90 }),
-      pose({ torso: 170, aN: -10, fN: 20, aF: 40, fF: 70, tF: 6, sF: -2, tN: 55, sN: 50, ftN: 115 }),
+      pose({ torso: 172, aN: 50, fN: 70, aF: -30, fF: -10, tF: 6, sF: -2, ftF: 90, tN: -30, sN: -80, ftN: 20 }),
+      pose({ torso: 176, aN: 30, fN: 50, aF: -10, fF: 0, tF: 6, sF: -2, ftF: 90, tN: 12, sN: 8, ftN: 90 }),
+      pose({ torso: 170, aN: -10, fN: 20, aF: 40, fF: 70, tF: 6, sF: -2, ftF: 90, tN: 55, sN: 50, ftN: 115 }),
     ],
   },
   juggle: {
     label: 'Ball juggling', duration: 1000, anchor: 'ankleF', at: [CX - 6, GROUND - 3], props: ['ballJuggle'],
     frames: [
-      pose({ torso: 176, aN: 30, fN: 50, aF: -20, fF: 0, tF: 4, sF: -2, tN: 22, sN: -8, ftN: 92 }),
-      pose({ torso: 174, aN: 36, fN: 56, aF: -16, fF: 4, tF: 4, sF: -2, tN: 62, sN: -2, ftN: 104 }),
+      pose({ torso: 176, aN: 30, fN: 50, aF: -20, fF: 0, tF: 4, sF: -2, ftF: 90, tN: 22, sN: -8, ftN: 92 }),
+      pose({ torso: 174, aN: 36, fN: 56, aF: -16, fF: 4, tF: 4, sF: -2, ftF: 90, tN: 62, sN: -2, ftN: 104 }),
     ],
   },
   hip9090: {
-    label: '90/90 hip stretch', duration: 4000, anchor: 'lowest', at: [CX - 10, GROUND],
+    // Vorderes Schienbein und hinterer Oberschenkel zeigen zur Seite (im Bild verkürzt)
+    label: '90/90 hip stretch', duration: 4000, anchor: 'hip', at: [CX - 6, GROUND - 8],
     frames: [
-      { torso: 180, head: 180, aN: 30, fN: 60, aF: 26, fF: 56, tN: 90, sN: 90, tF: -95, sF: -95, ftN: 180, ftF: -95 },
-      { torso: 132, head: 128, aN: 88, fN: 94, aF: 84, fF: 90, tN: 90, sN: 90, tF: -95, sF: -95, ftN: 180, ftF: -95 },
+      { torso: 180, head: 180, aN: 40, fN: 60, tN: 92, sN: 40, shN: 0.35, tF: -70, thF: 0.4, sF: -92, ftN: 90, ftF: -90 },
+      { torso: 130, head: 126, aN: 60, fN: 66, tN: 92, sN: 40, shN: 0.35, tF: -70, thF: 0.4, sF: -92, ftN: 90, ftF: -90, bend: 2 },
     ],
   },
   couchStretch: {
@@ -906,17 +960,19 @@ export const MOTIONS: Record<string, Motion> = {
     ],
   },
   ankleMobility: {
-    label: 'Ankle mobility', duration: 3000, anchor: 'ankleN', at: [W - 36, GROUND - 3], props: ['wall'],
+    // Knie schiebt über die Zehen zur Wand, die Ferse bleibt am Boden
+    label: 'Ankle mobility', duration: 3000, anchor: 'ankleN', at: [W - 46, GROUND - 3], props: ['wall'],
+    pins: { handN: [W - 16, G - 74], handF: [W - 16, G - 72] },
     frames: [
-      { torso: 180, head: 180, aN: 62, fN: 90, aF: 58, fF: 86, tN: 90, sN: 0, tF: -20, sF: -90, ftN: 90, ftF: -90 },
-      { torso: 180, head: 180, aN: 70, fN: 92, aF: 66, fF: 88, tN: 83, sN: 30, tF: -20, sF: -90, ftN: 90, ftF: -90 },
+      { torso: 178, aN: 70, fN: 100, tN: 86, sN: 4, tF: -16, sF: -90, ftN: 90, ftF: -90 },
+      { torso: 174, aN: 60, fN: 100, tN: 91, sN: -30, tF: -34, sF: -90, ftN: 90, ftF: -90 },
     ],
   },
   worldsGreatest: {
     label: "World's greatest stretch", duration: 4400, anchor: 'ankleN', at: [CX + 30, GROUND - 3],
     frames: [
-      { torso: 115, head: 120, aN: 2, fN: 2, aF: -2, fF: -2, tN: 85, sN: 10, tF: -60, sF: -60, ftN: 90, ftF: 20 },
-      { torso: 115, head: 160, aN: 180, fN: 180, aF: -2, fF: -2, tN: 85, sN: 10, tF: -60, sF: -60, ftN: 90, ftF: 20 },
+      { torso: 110, head: 114, aN: 2, fN: 2, aF: -2, fF: -2, tN: 85, sN: 10, tF: -67, sF: -67, ftN: 90, ftF: -5 },
+      { torso: 110, head: 156, aN: 180, fN: 180, aF: -2, fF: -2, tN: 85, sN: 10, tF: -67, sF: -67, ftN: 90, ftF: -5 },
     ],
   },
   thoracicRotation: {
@@ -929,15 +985,16 @@ export const MOTIONS: Record<string, Motion> = {
   catCow: {
     label: 'Cat-cow', duration: 3600, anchor: 'lowest', at: [CX - 10, GROUND],
     frames: [
-      { torso: 104, head: 140, shrug: -2, aN: 0, fN: 0, aF: 2, fF: 2, tN: 0, sN: -90, tF: 2, sF: -90, ftN: -90, ftF: -90 },
-      { torso: 114, head: 60, shrug: 2, aN: 0, fN: 0, aF: 2, fF: 2, tN: 0, sN: -90, tF: 2, sF: -90, ftN: -90, ftF: -90 },
+      { torso: 109, head: 136, aN: 0, fN: 0, aF: 2, fF: 2, tN: 0, sN: -90, tF: 2, sF: -90, ftN: -90, bend: -8 },
+      { torso: 109, head: 48, aN: 0, fN: 0, aF: 2, fF: 2, tN: 0, sN: -90, tF: 2, sF: -90, ftN: -90, bend: 11 },
     ],
   },
   legSwing: {
-    label: 'Leg swings', duration: 1400, anchor: 'ankleF', at: [W - 70, GROUND - 3], props: ['wall'],
+    label: 'Leg swings', duration: 1600, anchor: 'ankleF', at: [W - 63, GROUND - 3], props: ['wall'],
+    pins: { handN: [W - 16, G - 108], handF: [W - 16, G - 106] },
     frames: [
-      pose({ aN: 90, fN: 90, aF: 86, fF: 86, tF: 0, sF: 0, tN: -38, sN: -52, ftN: 60 }),
-      pose({ aN: 90, fN: 90, aF: 86, fF: 86, tF: 0, sF: 0, tN: 72, sN: 62, ftN: 130 }),
+      pose({ aN: 80, fN: 90, tF: 0, sF: 0, ftF: 90, tN: -38, sN: -56, ftN: 40 }),
+      pose({ aN: 80, fN: 90, tF: 0, sF: 0, ftF: 90, tN: 38, sN: 32, ftN: 110 }),
     ],
   },
   foamRoll: {
@@ -987,16 +1044,19 @@ export const MOTIONS: Record<string, Motion> = {
   },
   asklingGlider: {
     label: 'Askling glider', duration: 3600, anchor: 'ankleN', at: [CX + 20, GROUND - 3],
+    pins: { ankleF: aboveFloor('F') },
     frames: [
       pose({ torso: 178, aN: 70, fN: 90, aF: 66, fF: 86, tN: 6, sN: -4, tF: -6, sF: -6 }),
-      pose({ torso: 166, aN: 74, fN: 92, aF: 70, fF: 88, tN: 45, sN: -15, tF: -35, sF: -35, ftF: 20 }),
+      pose({ torso: 166, aN: 74, fN: 92, aF: 70, fF: 88, tN: 45, sN: -15, tF: -35, sF: -35, ftF: 40 }),
     ],
   },
   isoBridge: {
-    label: 'Isometric bridge', duration: 3200, anchor: 'shoulder', at: [86, GROUND - 10],
+    // Fersen auf der Bank, Hüfte gehalten - kleines Atmen statt Wiederholung
+    label: 'Isometric bridge', duration: 3200, anchor: 'shoulder', at: [64, GROUND - 8], props: ['benchHeels'],
+    pins: { ankleN: [166, G - 45], ankleF: [166, G - 45] },
     frames: [
-      { torso: -62, head: -72, aN: 104, fN: 92, tN: 94, sN: -4, tF: 90, sF: -4 },
-      { torso: -58, head: -68, aN: 104, fN: 92, tN: 90, sN: -8, tF: 86, sF: -8 },
+      { torso: -60, head: -84, aN: 96, fN: 90, tN: 118, sN: 80, ftN: 170 },
+      { torso: -57, head: -84, aN: 96, fN: 90, tN: 118, sN: 80, ftN: 170 },
     ],
   },
   ballCurl: {
@@ -1008,6 +1068,8 @@ export const MOTIONS: Record<string, Motion> = {
   },
 };
 
+export const MOTIONS: Record<string, Motion> = { ...BASE_MOTIONS, ...extraMotions(BASE_MOTIONS) };
+
 // ---------------------------------------------------------------------------
 // Zuordnung Übung -> Bewegung, Technik-Hinweise
 // ---------------------------------------------------------------------------
@@ -1016,29 +1078,45 @@ export const MOTIONS: Record<string, Motion> = {
 export const EXERCISE_MOTION: Record<number, string | null> = {
   1: 'bench', 2: 'legExtension', 3: 'legCurl', 4: 'calfRaise', 5: 'abduction', 6: 'adduction', 7: 'legPress',
   8: 'pushdown', 9: 'barbellCurl', 10: 'wristCurl', 11: 'wristCurl', 12: 'sprint', 13: 'curl', 14: 'cableRow', 15: 'curl',
-  16: 'skullCrusher', 17: 'pullup', 18: 'seatedChestPress', 19: 'lateralRaise', 20: 'dip', 21: 'calfRaise', 22: 'barbellCurl',
-  23: 'pulldown', 24: 'pushdown', 25: 'overheadExt', 26: 'row', 27: 'rearDelt', 28: 'pulldown', 29: 'deadlift',
-  30: 'dbBench', 31: 'row', 32: 'wallBall', 33: 'lunge', 34: 'broadJump', 35: 'squat', 36: 'dbRow', 37: 'gobletSquat',
-  38: 'dbRow', 39: 'bridge', 40: 'dbPress', 41: 'lunge', 42: 'deadlift', 43: 'curl', 44: 'pulldown', 45: 'dbRow',
-  46: 'pushup', 47: 'plank', 48: 'plank', 49: 'rdl', 50: 'nordic', 51: 'boxJump', 52: 'jump', 53: 'twist',
-  54: 'woodchop', 55: 'legRaise', 56: 'ladder', 57: 'shuttle', 58: 'shuttle', 59: 'inclineBench', 60: 'inclineBench',
-  61: 'fly', 62: 'fly', 63: 'deadlift', 64: 'row', 65: 'pullup', 66: 'straightArm', 67: 'rdl', 68: 'ohp',
-  69: 'lateralRaise', 70: 'frontRaise', 71: 'facePull', 72: 'shrug', 73: 'squat', 74: 'squat', 75: 'hipThrust',
-  76: 'lunge', 77: 'barbellCurl', 78: 'bench', 79: 'cableCrunch', 80: 'abWheel', 81: 'crunch', 82: 'jumpRope',
+  16: 'skullCrusher', 17: 'pullup', 18: 'seatedChestPress', 19: 'machineLateralRaise', 20: 'dip', 21: 'seatedCalfRaise', 22: 'barbellCurl',
+  23: 'pulldown', 24: 'seatedDip', 25: 'overheadExt', 26: 'row', 27: 'rearDelt', 28: 'pulldown', 29: 'trapBarDeadlift',
+  30: 'dbBench', 31: 'row', 32: 'wallThrow', 33: 'bulgarianSplitSquat', 34: 'broadJump', 35: 'squat', 36: 'singleArmRow', 37: 'dbSquat',
+  38: 'dbRow', 39: 'bridge', 40: 'dbPress', 41: 'lunge', 42: 'dbDeadlift', 43: 'curl', 44: 'pulldown', 45: 'chestSupportedRow',
+  46: 'pushup', 47: 'plank', 48: 'sidePlank', 49: 'rdl', 50: 'nordic', 51: 'boxJump', 52: 'depthJump', 53: 'twist',
+  54: 'woodchop', 55: 'legRaise', 56: 'ladder', 57: 'shuttle', 58: 'shuttle', 59: 'inclineBench', 60: 'inclineDbBench',
+  61: 'cableCrossover', 62: 'fly', 63: 'deadlift', 64: 'tbarRow', 65: 'pullup', 66: 'straightArm', 67: 'backExtension', 68: 'ohp',
+  69: 'lateralRaise', 70: 'frontRaise', 71: 'facePull', 72: 'shrug', 73: 'frontSquat', 74: 'hackSquat', 75: 'hipThrust',
+  76: 'walkingLunge', 77: 'preacherCurl', 78: 'bench', 79: 'cableCrunch', 80: 'abWheel', 81: 'crunch', 82: 'jumpRope',
   83: 'rowing', 84: 'cycling',
   85: 'copenhagen', 86: 'balance', 87: 'jog', 88: 'shuttle', 89: 'sprint', 90: 'jump', 91: 'lateralBound', 92: 'skip',
   93: 'jog', 94: 'invertedRow', 95: 'hollow', 96: 'pallof', 97: 'slRdl', 98: 'stepUp', 99: 'kbSwing', 100: 'clean',
-  101: 'pushPress', 102: 'lunge', 103: 'lateralLunge', 104: 'deadBug', 105: 'airSquat', 106: 'jog',
-  107: 'squat', 108: 'bench', 109: 'seatedPress', 110: 'cableRow', 111: 'pullup', 112: 'dip', 113: 'legCurl', 114: 'kickback', 115: 'hipThrust', 116: 'squat', 117: 'barbellCurl', 118: 'cableCrunch',
-  119: 'twist', 120: 'seatedChestPress', 121: 'lateralRaise', 122: 'curl', 123: 'fly', 124: 'calfRaise', 125: 'airSquat', 126: 'kickback', 127: 'jog', 128: 'stepUp', 129: 'jog', 130: 'cycling',
+  101: 'pushPress', 102: 'reverseLunge', 103: 'lateralLunge', 104: 'deadBug', 105: 'airSquat', 106: 'jog',
+  107: 'smithSquat', 108: 'smithBench', 109: 'seatedPress', 110: 'machineRow', 111: 'assistedPullup', 112: 'assistedDip', 113: 'lyingLegCurl', 114: 'kickback', 115: 'hipThrustMachine', 116: 'hackSquat', 117: 'preacherCurl', 118: 'abCrunchMachine',
+  119: 'rotaryTorso', 120: 'inclineChestPress', 121: 'cableLateralRaise', 122: 'cableCurl', 123: 'lowToHighFly', 124: 'calfRaiseMachine', 125: 'beltSquat', 126: 'kickback', 127: 'treadmillRun', 128: 'stairClimber', 129: 'elliptical', 130: 'airBike',
   // v7
-  131: 'bench', 132: 'dbBench', 133: 'fly', 134: 'fly', 135: 'fly', 136: 'straightArm', 137: 'straightArm', 138: 'bench', 139: 'pushup', 140: 'pushup', 141: 'seatedChestPress', 142: 'seatedChestPress', 143: 'landminePress', 144: 'dip', 145: 'cableRow', 146: 'pulldown', 147: 'pulldown', 148: 'pulldown', 149: 'pullup', 150: 'pullup', 151: 'row', 152: 'dbRow', 153: 'dbRow', 154: 'deadlift', 155: 'deadlift', 156: 'rdl', 157: 'kickback', 158: 'shrug', 159: 'superman', 160: 'dbPress', 161: 'uprightRow', 162: 'rearDelt', 163: 'rearDelt', 164: 'frontRaise', 165: 'frontRaise', 166: 'lateralRaise', 167: 'ohp', 168: 'handstandPushup', 169: 'curl', 170: 'curl', 171: 'curl', 172: 'curl', 173: 'barbellCurl', 174: 'curl', 175: 'barbellCurl', 176: 'pushdown', 177: 'overheadExt', 178: 'pushdown', 179: 'skullCrusher', 180: 'pushdown', 181: 'dip', 182: 'dip', 183: 'wristCurl', 184: 'gobletSquat', 185: 'squat', 186: 'squat', 187: 'squat', 188: 'airSquat', 189: 'legPress', 190: 'legCurl', 191: 'legExtension', 192: 'hipThrust', 193: 'rdl', 194: 'rdl', 195: 'rdl', 196: 'calfRaise', 197: 'tibialis', 198: 'reverseNordic', 199: 'spanishSquat', 200: 'wallSit', 201: 'calfRaise', 202: 'abduction', 203: 'lunge', 204: 'nordic', 205: 'crunch', 206: 'crunch', 207: 'crunch', 208: 'legRaise', 209: 'legRaise', 210: 'legRaise', 211: 'mountainClimber', 212: 'birdDog', 213: 'twist', 214: 'getUp', 215: 'clean', 216: 'jump', 217: 'jump', 218: 'wallBall', 219: 'wallBall', 220: 'jump', 221: 'jumpRope', 222: 'pushPress', 223: 'kbSwing', 224: 'burpee', 225: 'rearDelt', 226: 'externalRotation', 227: 'bandWalk', 228: 'sprint', 229: 'sledPush', 230: 'sprint', 231: 'sprint', 232: 'shuttle', 233: 'sprint', 234: 'jog', 235: 'jog', 236: 'footballDrill', 237: 'footballDrill', 238: 'footballDrill', 239: 'shuttle', 240: 'footballDrill', 241: 'juggle', 242: 'hip9090', 243: 'couchStretch', 244: 'worldsGreatest', 245: 'hamstringStretch', 246: 'hipFlexorStretch', 247: 'adductorStretch', 248: 'ankleMobility', 249: 'thoracicRotation', 250: 'catCow', 251: 'legSwing', 252: 'foamRoll', 253: 'jog', 254: 'skiErg', 255: 'battleRope', 256: 'swim', 257: 'jump',
+  131: 'declineBench', 132: 'declineDbBench', 133: 'dumbbellFly', 134: 'inclineDbFly', 135: 'highToLowFly', 136: 'pullover', 137: 'pulloverMachine', 138: 'floorPress', 139: 'declinePushup', 140: 'diamondPushup', 141: 'seatedChestPress', 142: 'inclineChestPress', 143: 'landminePress', 144: 'weightedDip', 145: 'machineRow', 146: 'machinePulldown', 147: 'machinePulldown', 148: 'singleArmPulldown', 149: 'pullup', 150: 'weightedPullup', 151: 'pendlayRow', 152: 'sealRow', 153: 'meadowsRow', 154: 'rackPull', 155: 'sumoDeadlift', 156: 'goodMorning', 157: 'reverseHyper', 158: 'barbellShrug', 159: 'superman', 160: 'dbPress', 161: 'uprightRow', 162: 'reverseFly', 163: 'cableReverseFly', 164: 'cableFrontRaise', 165: 'plateRaise', 166: 'yRaise', 167: 'smithSeatedPress', 168: 'handstandPushup', 169: 'concentrationCurl', 170: 'inclineCurl', 171: 'spiderCurl', 172: 'cableCurl', 173: 'barbellCurl', 174: 'bayesianCurl', 175: 'preacherCurl', 176: 'pushdown', 177: 'overheadCable', 178: 'singleArmPushdown', 179: 'ezSkull', 180: 'tricepsKickback', 181: 'benchDip', 182: 'seatedDip', 183: 'wristRoller', 184: 'gobletSquat', 185: 'boxSquat', 186: 'pauseSquat', 187: 'safetyBarSquat', 188: 'sissySquat', 189: 'singleLegPress', 190: 'legCurl', 191: 'singleLegExtension', 192: 'singleLegHipThrust', 193: 'pullThrough', 194: 'rdl', 195: 'dbRdl', 196: 'legPressCalf', 197: 'tibialis', 198: 'reverseNordic', 199: 'spanishSquat', 200: 'wallSit', 201: 'singleLegCalfRaise', 202: 'cableAbduction', 203: 'smithSplitSquat', 204: 'gluteHamRaise', 205: 'declineSitup', 206: 'bicycleCrunch', 207: 'vUp', 208: 'toesToBar', 209: 'captainChair', 210: 'lyingLegRaise', 211: 'mountainClimber', 212: 'birdDog', 213: 'landmineRotation', 214: 'getUp', 215: 'hangClean', 216: 'jumpSquat', 217: 'trapBarJump', 218: 'ballSlam', 219: 'rotationalThrow', 220: 'hurdleHop', 221: 'pogo', 222: 'kbCleanPress', 223: 'kbSnatch', 224: 'burpee', 225: 'bandPullApart', 226: 'externalRotation', 227: 'bandWalk', 228: 'hillSprint', 229: 'sledPush', 230: 'resistedSprint', 231: 'sprint', 232: 'shuttle', 233: 'sprint', 234: 'jog', 235: 'jog', 236: 'pass', 237: 'pass', 238: 'pass', 239: 'dribble', 240: 'shot', 241: 'juggle', 242: 'hip9090', 243: 'couchStretch', 244: 'worldsGreatest', 245: 'hamstringStretch', 246: 'hipFlexorStretch', 247: 'adductorStretch', 248: 'ankleMobility', 249: 'thoracicRotation', 250: 'catCow', 251: 'legSwing', 252: 'foamRoll', 253: 'inclineWalk', 254: 'skiErg', 255: 'battleRope', 256: 'swim', 257: 'jumpingJack',
   // v8
-  258: 'asklingExtender', 259: 'asklingDiver', 260: 'asklingGlider', 261: 'isoBridge', 262: 'ballCurl', 263: 'bridge', 264: 'nordic',
+  258: 'asklingExtender', 259: 'asklingDiver', 260: 'asklingGlider', 261: 'isoBridge', 262: 'ballCurl', 263: 'singleLegBridge', 264: 'assistedNordic',
 };
 
 /** Erkennung für eigene Übungen über den Namen (Reihenfolge = Priorität). */
 const KEYWORDS: [RegExp, string][] = [
+  // Genaue Varianten zuerst, sonst gewinnt weiter unten die allgemeine Bewegung
+  [/side plank|seitstütz|боковая планка/i, 'sidePlank'], [/bicycle.*crunch|fahrrad.?crunch|велосипед.*скруч|скруч.*велосипед/i, 'bicycleCrunch'],
+  [/v[- ]?ups?\b|klappmesser|складка/i, 'vUp'], [/toes[- ]to[- ]bar/i, 'toesToBar'], [/captain'?s chair/i, 'captainChair'],
+  [/lying leg raise|beinheben.*lieg|подъ[её]м.*ног.*л[её]жа/i, 'lyingLegRaise'], [/jumping jack|hampelmann/i, 'jumpingJack'],
+  [/bulgarian|bulgarisch|болгарск/i, 'bulgarianSplitSquat'], [/reverse lunge|ausfallschritt.*rückwärts|обратн.*выпад|выпад.*назад/i, 'reverseLunge'],
+  [/front squat|frontkniebeuge|фронтальн.*присед/i, 'frontSquat'], [/hack squat|hackenschmidt|гакк/i, 'hackSquat'], [/box squat/i, 'boxSquat'],
+  [/sissy/i, 'sissySquat'], [/jump(ing)? squat|squat jump/i, 'jumpSquat'], [/sumo/i, 'sumoDeadlift'], [/rack pull/i, 'rackPull'],
+  [/good morning/i, 'goodMorning'], [/reverse hyper/i, 'reverseHyper'], [/back extension|hyperext|rückenstrecker|гиперэкстенз/i, 'backExtension'],
+  [/pull[- ]?through/i, 'pullThrough'], [/pull[- ]?over|überzug|пуловер/i, 'pullover'], [/pendlay/i, 'pendlayRow'],
+  [/floor press/i, 'floorPress'], [/decline.*(push[- ]?up|liegestütz)/i, 'declinePushup'], [/diamond|diamant|алмазн/i, 'diamondPushup'],
+  [/decline.*(bench|press)|negativbank/i, 'declineBench'], [/concentration|konzentrations|концентрир/i, 'concentrationCurl'], [/spider curl/i, 'spiderCurl'],
+  [/preacher|scott.?curl|скамь.*скотта/i, 'preacherCurl'], [/incline.*curl/i, 'inclineCurl'], [/wrist roller/i, 'wristRoller'],
+  [/tricep.*kickback|kickback.*tri/i, 'tricepsKickback'], [/bench dip|bank.?dip/i, 'benchDip'], [/glute[- ]ham/i, 'gluteHamRaise'],
+  [/seated calf|wadenheben.*sitz/i, 'seatedCalfRaise'], [/slam/i, 'ballSlam'], [/hang clean/i, 'hangClean'], [/depth jump|drop jump/i, 'depthJump'],
+  [/pogo/i, 'pogo'], [/hurdle/i, 'hurdleHop'], [/elliptical|crosstrainer/i, 'elliptical'], [/air ?bike|assault bike/i, 'airBike'],
+  [/stair|stepper/i, 'stairClimber'], [/dribbl/i, 'dribble'],
   [/hip flexor|hüftbeuger|сгибател/i, 'hipFlexorStretch'], [/couch stretch|sofa/i, 'couchStretch'], [/90 ?\/ ?90/i, 'hip9090'],
   [/world'?s greatest/i, 'worldsGreatest'], [/hamstring stretch|beinbeuger.*dehn|растяжк.*бицепс бедра/i, 'hamstringStretch'],
   [/adductor stretch|adduktoren.*dehn/i, 'adductorStretch'], [/ankle mob|sprunggelenk.*mobil|голеностоп/i, 'ankleMobility'],
@@ -1053,34 +1131,33 @@ const KEYWORDS: [RegExp, string][] = [
   [/wrist|handgelenk/i, 'wristCurl'], [/askling.*extend/i, 'asklingExtender'], [/askling.*diver/i, 'asklingDiver'], [/askling.*glid/i, 'asklingGlider'],
   [/ball.*(ham|leg) curl|swiss ball curl/i, 'ballCurl'], [/iso.*bridge|bridge hold/i, 'isoBridge'],
   [/chest press|brustpresse/i, 'seatedChestPress'], [/shoulder press machine|machine shoulder press/i, 'seatedPress'],
-  [/kickback/i, 'kickback'], [/treadmill|laufband|elliptical|crosstrainer/i, 'jog'], [/stair|stepper/i, 'stepUp'],
-  [/air ?bike|assault bike/i, 'cycling'],
+  [/kickback/i, 'kickback'], [/treadmill|laufband/i, 'jog'],
   [/copenhagen|kopenhagen/i, 'copenhagen'], [/single[- ]leg (balance|stance)|einbeinstand|balance/i, 'balance'],
   [/single[- ]leg (rdl|romanian|deadlift)/i, 'slRdl'], [/inverted row|australian/i, 'invertedRow'], [/hollow/i, 'hollow'],
   [/pallof/i, 'pallof'], [/dead ?bug/i, 'deadBug'], [/step[- ]?up/i, 'stepUp'], [/kettlebell swing|kb swing|swing/i, 'kbSwing'],
-  [/power clean|hang clean|clean/i, 'clean'], [/push press/i, 'pushPress'], [/lateral lunge|side lunge|cossack/i, 'lateralLunge'],
+  [/clean/i, 'clean'], [/push press/i, 'pushPress'], [/lateral lunge|side lunge|cossack/i, 'lateralLunge'],
   [/lateral bound|skater|seitsprung/i, 'lateralBound'], [/a[- ]skip/i, 'skip'], [/bodyweight squat|air squat/i, 'airSquat'],
   [/tempo run|interval run|jog|warm[- ]?up run|einlaufen/i, 'jog'],
   [/nordic/i, 'nordic'], [/hip thrust/i, 'hipThrust'], [/bridge/i, 'bridge'],
   [/skull/i, 'skullCrusher'], [/pushdown|push-down/i, 'pushdown'], [/overhead.*(ext|tricep)|french press/i, 'overheadExt'],
-  [/incline/i, 'inclineBench'], [/bench|chest press|floor press/i, 'bench'], [/fly|crossover|pec deck/i, 'fly'],
+  [/incline/i, 'inclineBench'], [/bench/i, 'bench'], [/fly|crossover|pec deck/i, 'fly'],
   [/push[- ]?up|liegestütz/i, 'pushup'], [/pull[- ]?up|chin[- ]?up|klimmzug/i, 'pullup'], [/pulldown|lat pull/i, 'pulldown'],
   [/face pull/i, 'facePull'], [/straight[- ]arm/i, 'straightArm'], [/seated.*row|cable row/i, 'cableRow'],
   [/dumbbell.*row|one[- ]arm.*row|single[- ]arm.*row/i, 'dbRow'], [/row(?!ing)|rudern/i, 'row'],
-  [/rowing|ergometer|ruderger/i, 'rowing'], [/romanian|rdl|good morning|back extension|hyperext/i, 'rdl'],
+  [/rowing|ergometer|ruderger/i, 'rowing'], [/romanian|rdl/i, 'rdl'],
   [/dead ?lift|kreuzheben/i, 'deadlift'], [/goblet/i, 'gobletSquat'], [/leg press|beinpresse/i, 'legPress'],
   [/lunge|split squat|ausfallschritt|step[- ]?up/i, 'lunge'], [/squat|kniebeuge/i, 'squat'],
   [/leg ext|beinstrecker/i, 'legExtension'], [/leg curl|beinbeuger/i, 'legCurl'], [/calf|wade/i, 'calfRaise'],
   [/abduct/i, 'abduction'], [/adduct/i, 'adduction'],
   [/military|overhead press|shoulder press|ohp|schulterdrücken/i, 'ohp'], [/lateral raise|seitheben/i, 'lateralRaise'],
   [/front raise|frontheben/i, 'frontRaise'], [/rear delt|reverse fly/i, 'rearDelt'], [/shrug/i, 'shrug'],
-  [/barbell curl|ez.?bar|preacher/i, 'barbellCurl'], [/curl/i, 'curl'], [/dip/i, 'dip'],
+  [/barbell curl|ez.?bar/i, 'barbellCurl'], [/curl/i, 'curl'], [/dip/i, 'dip'],
   [/plank|stütz/i, 'plank'], [/cable crunch/i, 'cableCrunch'], [/crunch|sit[- ]?up/i, 'crunch'],
   [/ab wheel|rollout/i, 'abWheel'], [/leg raise|knee raise|beinheben/i, 'legRaise'],
-  [/twist/i, 'twist'], [/woodchop|chop/i, 'woodchop'], [/wall ?ball|med.?ball|slam/i, 'wallBall'],
+  [/twist/i, 'twist'], [/woodchop|chop/i, 'woodchop'], [/wall ?ball|med.?ball/i, 'wallBall'],
   [/box jump/i, 'boxJump'], [/broad jump|long jump|weitsprung/i, 'broadJump'], [/jump rope|skipping|seilspring/i, 'jumpRope'],
   [/jump|sprung|plyo/i, 'jump'], [/ladder|leiter/i, 'ladder'], [/shuttle|cone|cod|change of direction|richtungswechsel/i, 'shuttle'],
-  [/sprint|run|lauf|jog/i, 'sprint'], [/cycl|bike|fahrrad|rad/i, 'cycling'],
+  [/sprint|run|lauf|jog/i, 'sprint'], [/cycl|bicycle|bike|fahrrad|rad/i, 'cycling'],
 ];
 
 export { BODYWEIGHT_EXERCISES } from './bodyweight';
@@ -1106,12 +1183,13 @@ export function motionFor(exercise: ExerciseLike | null | undefined): string | n
 /** Bewegung + Technik-Hinweise für eine Übung (beides kann null sein). */
 export function techniqueFor(exercise: ExerciseLike | null | undefined): { motion: string | null; key: string | null; technique: Technique | null } {
   const motion = motionFor(exercise);
-  const key = motion ?? (exercise?.id && !exercise.isCustom ? EXERCISE_TECHNIQUE_ONLY[exercise.id] : null) ?? null;
+  const key = (motion && (MOTIONS[motion]?.technique ?? motion)) ?? (exercise?.id && !exercise.isCustom ? EXERCISE_TECHNIQUE_ONLY[exercise.id] : null) ?? null;
   return { motion, key, technique: key ? TECHNIQUE[key] ?? null : null };
 }
 
 /** Technik-Hinweise und Zielmuskulatur pro Bewegungsmuster. */
 export const TECHNIQUE: Record<string, Technique> = {
+  ...Object.fromEntries(Object.entries(EXTRA_TECHNIQUE).map(([key, x]) => [key, { muscles: x.muscles, cues: x.en }])),
   // v9: eigene Animationen für Dehnung, Mobilität und Ball
   juggle: { muscles: ["Ball skills", "Coordination"], cues: ["Ball dropped from the hands, touch it with the laces", "Ankle locked, small touches to hip height", "Alternate feet, count touches in a row"] },
   hip9090: { muscles: ["Hip mobility", "Glutes", "Hip flexors"], cues: ["Sit tall: front and back knee both bent at 90\u00b0", "Lean the chest over the front shin with a long back", "Hold 30-60 s, then switch sides"] },
@@ -1239,10 +1317,8 @@ const FIELDS = POSE_FIELDS;
 function interpolatePose(a: Pose, b: Pose, t: number): Pose {
   const out = {} as Pose;
   for (const f of FIELDS) {
-    if (a[f] === undefined && b[f] === undefined) continue;
-    const va = a[f] ?? b[f];
-    const vb = b[f] ?? a[f];
-    out[f] = lerp(va, vb, t);
+    if (a[f] === undefined || b[f] === undefined) continue;
+    out[f] = lerp(a[f], b[f], t);
   }
   return out;
 }
@@ -1260,24 +1336,29 @@ export function sampleMotion(motion: Motion, phase: number): { pose: Pose; at: P
     i = n - 1;
     t = 0;
   }
-  const a = frames[i % n];
-  const b = frames[(i + 1) % n];
+  const front = motion.view === 'front';
+  const a = resolvePose(frames[i % n], front);
+  const b = resolvePose(frames[(i + 1) % n], front);
   const e = ease(t);
-  const at0 = a.at ?? motion.at;
-  const at1 = b.at ?? motion.at;
+  const at0 = frames[i % n].at ?? motion.at;
+  const at1 = frames[(i + 1) % n].at ?? motion.at;
   return { pose: interpolatePose(a, b, e), at: [lerp(at0[0], at1[0], e), lerp(at0[1], at1[1], e)] };
 }
 
 export function buildSkeleton(motion: Motion, phase: number): Skeleton {
   const { pose: p, at } = sampleMotion(motion, phase);
   const raw = motion.view === 'front' ? frontSkeleton(p) : sideSkeleton(p);
-  return anchorSkeleton(raw, motion.anchor ?? 'ground', at);
+  return applyPins(anchorSkeleton(raw, motion.anchor ?? 'ground', at), motion, phase);
 }
 
-const f1 = (n: number) => Math.round(n * 10) / 10;
-const line = (a: Pt, b: Pt, cls: string) => `<line class="${cls}" x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}"/>`;
-const circle = (c: Pt, r: number, cls: string) => `<circle class="${cls}" cx="${f1(c[0])}" cy="${f1(c[1])}" r="${r}"/>`;
-const rect = (x: number, y: number, w: number, h: number, cls: string, rx = 3) => `<rect class="${cls}" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${rx}"/>`;
+/** Rumpf: gerade Linie oder gekrümmt (Katze-Kuh, Crunch). Rücken = links von der Richtung Hüfte -> Schulter. */
+function torsoPath(hip: Pt, shoulder: Pt, bend: number): string {
+  if (Math.abs(bend) < 0.3) return line(hip, shoulder, 'fx-torso');
+  const m = mid(hip, shoulder);
+  const len = Math.hypot(shoulder[0] - hip[0], shoulder[1] - hip[1]) || 1;
+  const c: Pt = [m[0] + ((shoulder[1] - hip[1]) / len) * bend * 2, m[1] - ((shoulder[0] - hip[0]) / len) * bend * 2];
+  return `<path class="fx-torso" fill="none" d="M ${f1(hip[0])} ${f1(hip[1])} Q ${f1(c[0])} ${f1(c[1])} ${f1(shoulder[0])} ${f1(shoulder[1])}"/>`;
+}
 
 function renderProp(name: string, s: Skeleton, phase: number): string {
   const hm = mid(s.handN, s.handF);
@@ -1304,6 +1385,7 @@ function renderProp(name: string, s: Skeleton, phase: number): string {
       + rect(s.hip[0] - 20, s.hip[1] - 52, 40, 54, 'fx-gear-soft');
     case 'pullBar': { const y = Math.min(s.handN[1], s.handF[1]) - 1; return line([CX - 50, y], [CX + 50, y], 'fx-bar'); }
     case 'dipBars': return line([s.handN[0] - 26, s.handN[1] + 1], [s.handN[0] + 26, s.handN[1] + 1], 'fx-bar') + line([s.handN[0] + 20, s.handN[1] + 1], [s.handN[0] + 20, GROUND], 'fx-gear-line');
+    case 'cableTopN': return line([s.hip[0] + 6, 6], s.handN, 'fx-cable') + circle([s.hip[0] + 6, 6], 4, 'fx-hub');
     case 'cableTop': return line([s.hip[0] + 6, 6], hm, 'fx-cable') + circle([s.hip[0] + 6, 6], 4, 'fx-hub');
     case 'cableHigh': { const px = s.shoulder[0] + 16; return line([px, 10], s.handN, 'fx-cable') + circle([px, 10], 4, 'fx-hub'); }
     case 'cableFront': return line([W - 12, s.shoulder[1] - 4], hm, 'fx-cable') + rect(W - 16, 10, 8, GROUND - 10, 'fx-gear', 1);
@@ -1315,12 +1397,12 @@ function renderProp(name: string, s: Skeleton, phase: number): string {
     case 'anchorPad': return rect(s.ankleN[0] - 12, s.ankleN[1] - 12, 18, 9, 'fx-gear');
     case 'rower': return rect(30, GROUND - 6, 160, 6, 'fx-gear', 2) + rect(s.hip[0] - 12, s.hip[1] + 4, 26, 6, 'fx-gear') + rect(W - 44, GROUND - 40, 10, 34, 'fx-gear') + line([W - 40, GROUND - 34], hm, 'fx-cable');
     case 'bike': {
-      const crank: Pt = [s.hip[0] + 30, s.hip[1] + 50];
-      const bar: Pt = [s.hip[0] + 58, s.hip[1] - 14];
+      const crank: Pt = [s.hip[0] + 22, s.hip[1] + 45];
+      const bar: Pt = [s.hip[0] + 56, s.hip[1] - 20];
       return rect(s.hip[0] - 12, s.hip[1] + 3, 26, 6, 'fx-gear')
         + line([s.hip[0], s.hip[1] + 9], [crank[0], crank[1]], 'fx-gear-line')
         + line([crank[0], crank[1]], bar, 'fx-gear-line') + line(bar, [bar[0] + 8, bar[1] - 2], 'fx-gear-line')
-        + circle(crank, 16, 'fx-wheel') + line([crank[0] - 30, GROUND], [crank[0] + 50, GROUND], 'fx-gear-line');
+        + circle(crank, 12, 'fx-wheel') + line(crank, [crank[0], GROUND], 'fx-gear-line') + line([crank[0] - 30, GROUND], [crank[0] + 40, GROUND], 'fx-gear-line');
     }
     case 'cones': return [40, 180].map((x) => `<polygon class="fx-cone" points="${x - 6},${GROUND} ${x + 6},${GROUND} ${x},${GROUND - 14}"/>`).join('');
     case 'ladder': return line([20, GROUND - 1], [200, GROUND - 1], 'fx-gear-line') + [30, 60, 90, 120, 150, 180].map((x) => line([x, GROUND - 4], [x + 10, GROUND + 2], 'fx-gear-line')).join('');
@@ -1363,13 +1445,15 @@ function renderProp(name: string, s: Skeleton, phase: number): string {
       };
       return `<path class="fx-cable-thick" fill="none" d="${wave(s.handN, 0)} ${wave(s.handF, 0.5)}"/>` + rect(end[0] - 4, end[1] - 6, 8, 12, 'fx-gear', 1);
     }
-    default: return '';
+    case 'rackBar': return line([s.handN[0], s.handN[1]], [s.handN[0], GROUND], 'fx-gear-line') + circle(s.handN, 4, 'fx-hub');
+    case 'benchHeels': return rect(146, G - 42, 52, 8, 'fx-gear') + rect(156, G - 34, 6, 34, 'fx-gear', 1) + rect(182, G - 34, 6, 34, 'fx-gear', 1);
+    default: return renderExtraProp(name, s, phase);
   }
 }
 
 const BACK_PROPS = new Set(['bench', 'benchIncline', 'benchLow', 'seat', 'machineSeat', 'floorSeat', 'pressSeat', 'frontSeat',
-  'pullBar', 'dipBars', 'box', 'wall', 'anchorPad', 'rower', 'bike', 'cones', 'ladder', 'cableTop', 'cableHigh', 'cableFront',
-  'cableFrontHigh', 'cableFrontLow', 'cableChop', 'platform', 'wallLeft', 'landmine', 'bandKnee', 'sled', 'roller', 'swissBall', 'water', 'ropes']);
+  'pullBar', 'dipBars', 'box', 'wall', 'anchorPad', 'rower', 'bike', 'cones', 'ladder', 'cableTop', 'cableTopN', 'cableHigh', 'cableFront',
+  'cableFrontHigh', 'cableFrontLow', 'rackBar', 'benchHeels', ...EXTRA_BACK_PROPS, 'cableChop', 'platform', 'wallLeft', 'landmine', 'bandKnee', 'sled', 'roller', 'swissBall', 'water', 'ropes']);
 
 /** Komplettes SVG der Bewegung zum Zeitpunkt `phase` (0..1). */
 export function renderFigureSvg(key: string | null | undefined, phase = 0, { title = '' } = {}): string {
@@ -1399,7 +1483,7 @@ export function renderFigureSvg(key: string | null | undefined, phase = 0, { tit
       line(s.hip, s.kneeF, 'fx-limb fx-far'), line(s.kneeF, s.ankleF, 'fx-limb fx-far'), line(s.ankleF, s.toeF, 'fx-limb fx-far'),
       line(s.shoulder, s.elbowF, 'fx-limb fx-far'), line(s.elbowF, s.handF, 'fx-limb fx-far'),
       // Rumpf + Kopf
-      line(s.hip, s.shoulder, 'fx-torso'), line(s.shoulder, s.neck, 'fx-limb'), circle(s.head, L.head, 'fx-head'),
+      torsoPath(s.hip, s.shoulder, sampleMotion(motion, phase).pose.bend ?? 0), line(s.shoulder, s.neck, 'fx-limb'), circle(s.head, L.head, 'fx-head'),
       // nahe Seite
       line(s.hip, s.kneeN, 'fx-limb'), line(s.kneeN, s.ankleN, 'fx-limb'), line(s.ankleN, s.toeN, 'fx-limb'),
       line(s.shoulder, s.elbowN, 'fx-limb'), line(s.elbowN, s.handN, 'fx-limb'),
