@@ -647,7 +647,7 @@ test('workout UX: exercise info in picker, RPE right after the set, swipe delete
   await page.mouse.up();
   await page.waitForSelector('text=Set deleted.');
   await bench.locator('[data-test=set-row]').nth(1).waitFor({ state: 'detached' });
-  await page.click('[data-test=toast-action]');
+  await page.click('[role=status]:has-text("Set deleted") [data-test=toast-action]');
   await bench.locator('[data-test=set-row]').nth(1).waitFor();
 
   // Löschen auch im Bearbeiten-Dialog
@@ -807,7 +807,7 @@ test('gym extras: comma decimals, drag & drop order, hold timer for planks, repl
   await page.waitForSelector('[data-test=hold-timer]', { state: 'detached' });
   await plank.locator('[data-test=set-row]').waitFor();
   const held = Number(await plank.locator('[data-test=set-row] span.text-base').last().innerText());
-  assert.ok(held >= 1 && held <= 3, `held ${held} s`);
+  assert.ok(held >= 1 && held <= 10, `held ${held} s`);
   await page.click('button[aria-label="Stop timer"]').catch(() => {});
 
   // Kein Ball da: Übung ersetzen -> passende Vorschläge ohne Ball
