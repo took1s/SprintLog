@@ -8,7 +8,7 @@ import { useAppStore, type PickerFilter } from '@/stores/app';
 import { vSheetDrag } from '@/lib/gestures';
 
 const app = useAppStore();
-const { picker, pickerMuscles, pickerResults, replaceSuggestions } = storeToRefs(app);
+const { homeOnly, picker, pickerMuscles, pickerResults, replaceSuggestions } = storeToRefs(app);
 const { confirmPicker, exerciseFor, lastSetLabel, openCustomModal, openExerciseInfo, togglePicked } = app;
 
 /** Ersetzen-Modus: welche Übung wird getauscht? */
@@ -57,14 +57,18 @@ function createCustom() {
                           <button v-for="f in FILTERS" :key="f" type="button" role="tab" :aria-selected="picker.filter === f" @click="picker.filter = f"
                                   class="flex-1 rounded-lg py-2 text-xs font-bold transition-colors" :class="picker.filter === f ? 'bg-surface text-white shadow-sm' : 'text-slate-400'">{{ t(`picker.filters.${f}`) }}</button>
                       </div>
-                      <div class="mt-3 flex gap-2 overflow-x-auto pb-1">
+                  </template>
+                  <!-- "Zu Hause" bleibt auch beim Suchen sichtbar: ein versteckter Filter sähe aus wie fehlende Übungen -->
+                  <div class="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
+                      <button type="button" @click="homeOnly = !homeOnly" class="chip flex-shrink-0" :class="homeOnly ? 'chip-active' : 'chip-idle'" :aria-pressed="homeOnly" data-test="picker-home">{{ t('homeFilter.label') }}</button>
+                      <template v-if="!picker.query.trim()">
                           <button type="button" @click="picker.category = 'Gym'; picker.muscle = null" class="chip flex-shrink-0" :class="picker.category === 'Gym' ? 'chip-active' : 'chip-idle'">{{ t('categories.Gym') }}</button>
                           <button type="button" @click="picker.category = 'Football'; picker.muscle = null" class="chip flex-shrink-0" :class="picker.category === 'Football' ? 'chip-active' : 'chip-idle'">{{ t('categories.Football') }}</button>
                           <span class="mx-1 w-px flex-shrink-0 bg-white/10" aria-hidden="true"></span>
                           <button v-for="m in pickerMuscles" :key="m" type="button" @click="picker.muscle = picker.muscle === m ? null : m"
                                   class="chip flex-shrink-0" :class="picker.muscle === m ? 'chip-active' : 'chip-idle'">{{ muscleName(m) }}</button>
-                      </div>
-                  </template>
+                      </template>
+                  </div>
               </div>
 
               <ul class="mt-2 flex-1 overflow-y-auto px-3 pb-4" role="listbox" :aria-multiselectable="!replacing" :aria-label="t('picker.title')">
@@ -108,7 +112,11 @@ function createCustom() {
                       </button>
                   </li>
                   <li v-if="!pickerResults.length" class="px-4 py-10 text-center text-sm text-slate-500">
-                      {{ picker.query.trim() ? t('picker.noResults', { query: picker.query.trim() }) : picker.filter === 'recent' ? t('picker.noRecent') : t('picker.noFavorites') }}
+                      <template v-if="homeOnly">
+                          {{ t('homeFilter.empty') }}
+                          <button type="button" @click="homeOnly = false" class="mx-auto mt-2 block min-h-[2.75rem] px-4 font-bold text-accent" data-test="picker-home-off">{{ t('homeFilter.off') }}</button>
+                      </template>
+                      <template v-else>{{ picker.query.trim() ? t('picker.noResults', { query: picker.query.trim() }) : picker.filter === 'recent' ? t('picker.noRecent') : t('picker.noFavorites') }}</template>
                   </li>
                   <li class="px-2 pt-2">
                       <button type="button" @click="createCustom" class="w-full rounded-xl border border-dashed border-white/15 px-4 py-3 text-sm text-slate-400 hover:border-accent/50 hover:text-accent">

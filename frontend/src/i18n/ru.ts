@@ -515,6 +515,10 @@ export const ru: Messages = {
     confirm: { removeTitle: 'Убрать упражнение?', removeMessage: 'Все подходы «{name}» в этой тренировке будут удалены.' },
     toast: { added: '«{name}» добавлено в тренировку.', setDeleted: 'Подход удалён.', replaced: '{from} заменено на {to}.' },
   },
+  /** Muskeln und Geräte aus lib/exerciseMeta.ts */
+  anatomy: { chest: 'Грудь', lats: 'Широчайшие', upperBack: 'Верх спины', lowerBack: 'Поясница', shoulders: 'Плечи', rearDelts: 'Задние дельты', biceps: 'Бицепс', triceps: 'Трицепс', forearms: 'Предплечья', abs: 'Пресс', obliques: 'Косые мышцы', glutes: 'Ягодицы', abductors: 'Боковая часть бедра', quads: 'Квадрицепс', hamstrings: 'Бицепс бедра', adductors: 'Внутренняя часть бедра', calves: 'Икры', hipFlexors: 'Сгибатели бедра' },
+  equipment: { none: 'Без инвентаря', support: 'Стена, стул или ступенька', bench: 'Скамья или тумба', bar: 'Турник или брусья', band: 'Резинка', dumbbell: 'Гантели', kettlebell: 'Гиря', barbell: 'Штанга', cable: 'Блочный тренажёр', machine: 'Тренажёр', cardio: 'Кардиотренажёр', field: 'Поле или дорожка', other: 'Другой инвентарь' },
+  homeFilter: { label: 'Дома · без инвентаря', empty: 'Без инвентаря здесь ничего нет.', off: 'Показать все упражнения' },
   picker: {
     replaceKicker: 'Заменить',
     suggestions: 'Подходящие замены',
@@ -548,6 +552,9 @@ export const ru: Messages = {
     perSide: 'на сторону',
   },
   info: {
+    equipment: 'Понадобится',
+    primary: 'Основные мышцы',
+    secondary: 'Помогают',
     byCoach: 'Добавил тренер · как выполнять',
     noTechnique: 'Для этого упражнения пока нет анимации.',
     yourNumbers: 'Твои показатели',

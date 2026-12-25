@@ -508,6 +508,10 @@ export const en = {
     confirm: { removeTitle: 'Remove exercise?', removeMessage: 'All sets of "{name}" in this workout will be removed.' },
     toast: { added: '"{name}" added to your workout.', setDeleted: 'Set deleted.', replaced: '{from} replaced with {to}.' },
   },
+  /** Muskeln und Geräte aus lib/exerciseMeta.ts */
+  anatomy: { chest: 'Chest', lats: 'Lats', upperBack: 'Upper back', lowerBack: 'Lower back', shoulders: 'Shoulders', rearDelts: 'Rear delts', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', abs: 'Abs', obliques: 'Obliques', glutes: 'Glutes', abductors: 'Outer hips', quads: 'Quads', hamstrings: 'Hamstrings', adductors: 'Inner thighs', calves: 'Calves', hipFlexors: 'Hip flexors' },
+  equipment: { none: 'No equipment', support: 'Wall, chair or step', bench: 'Bench or box', bar: 'Bar', band: 'Resistance band', dumbbell: 'Dumbbells', kettlebell: 'Kettlebell', barbell: 'Barbell', cable: 'Cable machine', machine: 'Machine', cardio: 'Cardio machine', field: 'Pitch or track', other: 'Other equipment' },
+  homeFilter: { label: 'At home · no equipment', empty: 'Nothing here works without equipment.', off: 'Show all exercises' },
   picker: {
     replaceKicker: 'Replace',
     suggestions: 'Suggested alternatives',
@@ -541,6 +545,9 @@ export const en = {
     perSide: 'per side',
   },
   info: {
+    equipment: 'You need',
+    primary: 'Main muscles',
+    secondary: 'Also working',
     byCoach: 'Added by the coach · how to do it',
     noTechnique: 'No animation for this exercise yet.',
     yourNumbers: 'Your numbers',

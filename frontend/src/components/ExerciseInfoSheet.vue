@@ -7,6 +7,7 @@ import { exerciseName, muscleName } from '@/i18n/content';
 import { useAppStore } from '@/stores/app';
 import { useGoalsStore } from '@/stores/goals';
 import { techniqueFor } from '@/lib/figure';
+import { metaFor } from '@/lib/exerciseMeta';
 import { localizedTechnique } from '@/i18n/techniqueText';
 import { formatNumber } from '@/lib/format';
 import { etaLabel, goalTargetLabel, prescriptionLabel } from '@/lib/goalText';
@@ -24,6 +25,17 @@ const technique = computed(() => {
   return { ...info, technique: localizedTechnique(info.key, info.technique) };
 });
 const record = computed(() => (ex.value ? records.value.get(`id:${ex.value.id}`) ?? null : null));
+/** Gerät und Muskeln. Bei eigenen Übungen nur, was sicher erkennbar ist. */
+const meta = computed(() => {
+  if (!ex.value) return [];
+  const { equipment, primary, secondary } = metaFor(ex.value);
+  const names = (list: typeof primary) => list.map((m) => t(`anatomy.${m}`)).join(', ');
+  return [
+    { key: 'equipment', label: t('info.equipment'), value: equipment ? t(`equipment.${equipment}`) : '' },
+    { key: 'primary', label: t('info.primary'), value: names(primary) },
+    { key: 'secondary', label: t('info.secondary'), value: names(secondary) },
+  ].filter((row) => row.value);
+});
 const isWeight = computed(() => (ex.value?.trackingType ?? 'WeightReps') === 'WeightReps');
 const goalView = computed(() => (ex.value ? goals.viewFor(ex.value.id) : null));
 const inWorkout = computed(() => !!ex.value && workoutBlocks.value.some((b) => b.exercise.id === ex.value!.id));
@@ -79,7 +91,7 @@ function goal() {
                   <div v-if="technique.motion || technique.technique" class="overflow-hidden rounded-2xl border border-white/5 bg-black/30">
                       <ExerciseFigure v-if="technique.motion" :motion="technique.motion" class="fx-stage block h-48 w-full" />
                       <div v-if="technique.technique" class="p-4">
-                          <div class="mb-3 flex flex-wrap gap-1">
+                          <div v-if="!meta.some((row) => row.key === 'primary')" class="mb-3 flex flex-wrap gap-1">
                               <span v-for="m in technique.technique.muscles" :key="m" class="rounded-md border border-accent/20 bg-accent/10 px-2 py-0.5 text-tiny font-bold caps text-accent tracking-label">{{ m }}</span>
                           </div>
                           <ol class="space-y-2">
@@ -91,6 +103,14 @@ function goal() {
                       </div>
                   </div>
                   <p v-else-if="!ex.description" class="rounded-2xl border border-dashed border-white/10 px-4 py-5 text-center text-sm text-slate-500">{{ t('info.noTechnique') }}</p>
+
+                  <!-- Gerät und Muskeln -->
+                  <dl v-if="meta.length" class="mt-4 space-y-2 text-sm" data-test="info-meta">
+                      <div v-for="row in meta" :key="row.key" class="flex gap-3" :data-meta="row.key">
+                          <dt class="w-32 flex-shrink-0 text-slate-400">{{ row.label }}</dt>
+                          <dd class="min-w-0 flex-1 font-semibold text-white">{{ row.value }}</dd>
+                      </div>
+                  </dl>
 
                   <!-- Eigene Werte -->
                   <h3 class="mb-2 mt-5 text-tiny font-bold caps text-slate-400 tracking-label">{{ t('info.yourNumbers') }}</h3>

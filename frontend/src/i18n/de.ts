@@ -509,6 +509,10 @@ export const de: Messages = {
     confirm: { removeTitle: 'Übung entfernen?', removeMessage: 'Alle Sätze von "{name}" in diesem Training werden entfernt.' },
     toast: { added: '„{name}“ zur Einheit hinzugefügt.', setDeleted: 'Satz gelöscht.', replaced: '{from} ersetzt durch {to}.' },
   },
+  /** Muskeln und Geräte aus lib/exerciseMeta.ts */
+  anatomy: { chest: 'Brust', lats: 'Latissimus', upperBack: 'Oberer Rücken', lowerBack: 'Unterer Rücken', shoulders: 'Schultern', rearDelts: 'Hintere Schulter', biceps: 'Bizeps', triceps: 'Trizeps', forearms: 'Unterarme', abs: 'Bauch', obliques: 'Seitlicher Bauch', glutes: 'Gesäß', abductors: 'Hüftaußenseite', quads: 'Quadrizeps', hamstrings: 'Beinbeuger', adductors: 'Innenschenkel', calves: 'Waden', hipFlexors: 'Hüftbeuger' },
+  equipment: { none: 'Ohne Geräte', support: 'Wand, Stuhl oder Stufe', bench: 'Bank oder Box', bar: 'Stange', band: 'Widerstandsband', dumbbell: 'Kurzhanteln', kettlebell: 'Kettlebell', barbell: 'Langhantel', cable: 'Kabelzug', machine: 'Maschine', cardio: 'Cardio-Gerät', field: 'Platz oder Laufbahn', other: 'Anderes Gerät' },
+  homeFilter: { label: 'Zu Hause · ohne Geräte', empty: 'Hier gibt es nichts, das ohne Geräte geht.', off: 'Alle Übungen zeigen' },
   picker: {
     replaceKicker: 'Ersetzen',
     suggestions: 'Passende Alternativen',
@@ -542,6 +546,9 @@ export const de: Messages = {
     perSide: 'pro Seite',
   },
   info: {
+    equipment: 'Du brauchst',
+    primary: 'Hauptmuskeln',
+    secondary: 'Arbeiten mit',
     byCoach: 'Vom Coach angelegt · Ausführung',
     noTechnique: 'Für diese Übung gibt es noch keine Animation.',
     yourNumbers: 'Deine Werte',

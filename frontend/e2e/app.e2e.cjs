@@ -521,6 +521,29 @@ test('flaky gym network: a failed send without any offline event is shown and ca
   await context.close();
 });
 
+test('exercise filter at home: only exercises without equipment, also while searching, can be switched off', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `home_${Date.now()}`);
+  await page.click('[data-test=start-empty]');
+  await page.click('[data-test=picker-home]');
+  // Suche: Liegestütze bleiben, Langhantel fällt weg, der Filter bleibt sichtbar
+  await page.fill('[data-test=picker-search]', 'push-ups');
+  await page.waitForSelector('[data-pick="46"]');
+  await page.fill('[data-test=picker-search]', 'barbell bench');
+  await page.waitForSelector('[data-test=picker-home-off]');
+  assert.equal(await page.locator('[data-pick]').count(), 0);
+  assert.equal(await page.getAttribute('[data-test=picker-home]', 'aria-pressed'), 'true');
+  await page.click('[data-test=picker-home-off]');
+  await page.waitForSelector('[data-pick]');
+  // Info-Seite nennt Gerät und Muskeln
+  await page.fill('[data-test=picker-search]', 'close-grip bench');
+  await page.click('[data-info="78"]');
+  assert.match(await page.innerText('[data-meta=equipment]'), /Barbell/);
+  assert.match(await page.innerText('[data-meta=primary]'), /Triceps/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('one tap per set: add exercises, ghost rows are prefilled, repeat last workout reuses every set', async () => {
   const { page, errors, context } = await newPage();
   const token = await register(page, `tap_${Date.now()}`);
