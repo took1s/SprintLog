@@ -11,8 +11,8 @@ import { createClientSync } from '../lib/clientSync';
 import { readJson, userKeys, writeJson } from '../lib/storage';
 import { localDay } from '../lib/wellness';
 import {
-  EVERY_DAY, MAX_TIMES_PER_DAY, doneCount, fillTimes, newRoutineId, painOn, routineProgress, setDoneCount, setPainLevel, sortRoutines, tapCount,
-  todaysRoutines, tracksPain, type Routine, type RoutineKind, type RoutineStep,
+  EVERY_DAY, MAX_TIMES_PER_DAY, ackDone, doneChanges, doneCount, fillTimes, markSent, newRoutineId, painOn, routineProgress, setDoneCount, setPainLevel, sortRoutines, tapCount,
+  todaysRoutines, tracksPain, withDone, type Routine, type RoutineKind, type RoutineStep,
 } from '../lib/routines';
 import { useUiStore } from './ui';
 
@@ -112,8 +112,10 @@ export const useRoutinesStore = defineStore('routines', () => {
     setItems: (list) => { routines.value = list.map(normalize); },
     persist,
     api: () => app().api(),
-    body: ({ title, kind, days, startDate, endDate, reason, steps, doneDates, source: by, timesPerDay, times, pain }) =>
-      ({ title, kind, days, startDate, endDate, reason, steps, doneDates, source: by, timesPerDay, times, pain }),
+    body: ({ title, kind, days, startDate, endDate, reason, steps, doneDates, doneBase, doneTried, source: by, timesPerDay, times, pain }) =>
+      ({ title, kind, days, startDate, endDate, reason, steps, doneDates, doneChanges: doneChanges({ doneDates, doneBase, doneTried }), source: by, timesPerDay, times, pain }),
+    onSend: markSent,
+    onAcked: ackDone,
     onRejected: (r, e) => {
       console.warn('[routines] rejected', e);
       useUiStore().toast(t('routines.toast.rejected', { title: r.title }), 'error');
@@ -127,7 +129,9 @@ export const useRoutinesStore = defineStore('routines', () => {
     const pk = playerKey();
     saved.value = pk ? readJson<PlayerProgress | null>(pk, null) : null;
     // Ältere lokale Stände ohne timesPerDay/times/pain: einmal täglich, ohne Zeiten
-    routines.value = readJson<Routine[]>(k, []).map(normalize);
+    // Ausstehendes aus einer Version ohne doneBase: unbekannt, was der Server hat -> alle Haken als neu melden (löscht nichts)
+    routines.value = readJson<Routine[]>(k, []).map(normalize)
+      .map((r) => (r.pending === 'put' && !r.doneBase ? { ...r, doneBase: Object.fromEntries(r.doneDates.map((d) => [d, 0])) } : r));
     if (app().online) await sync.pull();
   }
 
@@ -135,12 +139,14 @@ export const useRoutinesStore = defineStore('routines', () => {
     const existing = routines.value.find((r) => r.clientId === clientId);
     const now = new Date().toISOString();
     const clean = cleanDraft(draft);
+    // Weniger Durchgänge pro Tag als vorher: überzählige Haken je Tag kürzen
+    const kept = withDone({ doneDates: existing?.doneDates ?? [], doneBase: existing?.doneBase }, keepDone ? capPerDay(existing?.doneDates ?? [], clean.timesPerDay) : []);
     const routine: Routine = {
       ...clean,
+      ...kept,
       clientId,
+      doneTried: existing?.doneTried,
       source: existing?.source ?? by,
-      // Weniger Durchgänge pro Tag als vorher: überzählige Haken je Tag kürzen
-      doneDates: keepDone ? capPerDay(existing?.doneDates ?? [], clean.timesPerDay) : [],
       pain: keepDone ? existing?.pain ?? [] : [],
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -166,7 +172,7 @@ export const useRoutinesStore = defineStore('routines', () => {
     if (!r || day > today.value || doneCount(r, day) === n) return;
     const before = doneCount(r, day);
     const doneDates = setDoneCount(r, day, n);
-    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...x, doneDates, updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
+    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...withDone(x, doneDates), updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
     persist();
     void pushPending();
     // Reha: beim ersten Haken des Tages nach dem Schmerz fragen (einmal pro Tag, überspringbar)
@@ -184,7 +190,7 @@ export const useRoutinesStore = defineStore('routines', () => {
     const r = routines.value.find((x) => x.clientId === clientId);
     if (!r || day > today.value) return;
     const pain = setPainLevel(r.pain ?? [], day, level);
-    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...x, pain, updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
+    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...x, doneBase: x.doneBase ?? {}, pain, updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
     if (painAsk.value?.clientId === clientId) painAsk.value = null;
     persist();
     void pushPending();

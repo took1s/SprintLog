@@ -7,8 +7,12 @@ public record RoutineStepDto(string? Name, string? Dose = null, int? ExerciseId 
 
 public record RoutinePainDto(DateOnly Day, int Level);
 
+/// <summary>Auf einem Gerät geänderter Tag: von der zuletzt bestätigten Anzahl Durchgänge auf die neue.</summary>
+public record RoutineDoneChange(DateOnly Day, int From, int To);
+
 public record RoutineInput(string? Title, string? Kind, int Days, DateOnly StartDate, DateOnly? EndDate, string? Reason, List<RoutineStepDto>? Steps,
-    List<DateOnly>? DoneDates = null, string? Source = null, int TimesPerDay = 1, List<string>? Times = null, List<RoutinePainDto>? Pain = null)
+    List<DateOnly>? DoneDates = null, string? Source = null, int TimesPerDay = 1, List<string>? Times = null, List<RoutinePainDto>? Pain = null,
+    List<RoutineDoneChange>? DoneChanges = null)
 {
     /// <summary>Uhrzeit "HH:mm" (24 h).</summary>
     public static bool IsTime(string? s) =>
@@ -18,6 +22,26 @@ public record RoutineInput(string? Title, string? Kind, int Days, DateOnly Start
     /// <summary>Gültige Zeiten sortiert und ohne Doppelte, höchstens eine je Durchgang.</summary>
     public static List<string> NormalizeTimes(IEnumerable<string>? times, int timesPerDay) =>
         (times ?? []).Where(IsTime).Distinct().Order(StringComparer.Ordinal).Take(Math.Clamp(timesPerDay, 1, Routine.MaxTimesPerDay)).ToList();
+
+    /// <summary>
+    /// Haken zusammenführen statt ersetzen: Ein Gerät mit altem Stand darf fremde Haken nicht löschen und gelöste nicht zurückbringen.
+    /// Es zählen nur die gemeldeten Änderungen. Mehr Durchgänge: der höhere Stand gilt, weniger: der niedrigere - ein wiederholter
+    /// Request ändert also nichts. From == To: hin und zurück, während eine Antwort verloren ging - dann gilt genau dieser Wert.
+    /// Ältere App ohne DoneChanges: Haken kommen nur dazu (Löschen wäre von einem alten Stand nicht zu unterscheiden).
+    /// </summary>
+    public List<DateOnly> MergeDone(IReadOnlyCollection<DateOnly> stored)
+    {
+        var counts = stored.GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
+        var changes = DoneChanges ?? (DoneDates ?? []).GroupBy(d => d).Select(g => new RoutineDoneChange(g.Key, 0, g.Count())).ToList();
+        foreach (var c in changes)
+        {
+            var now = counts.GetValueOrDefault(c.Day);
+            var to = Math.Min(c.To, TimesPerDay);
+            counts[c.Day] = c.To > c.From ? Math.Max(now, to) : c.To < c.From ? Math.Min(now, to) : to;
+        }
+        return counts.SelectMany(x => Enumerable.Repeat(x.Key, x.Value))
+            .OrderByDescending(d => d).Take(Routine.MaxDoneEntries).OrderBy(d => d).ToList();
+    }
 
     public static readonly IReadOnlySet<string> Kinds = new HashSet<string> { "mobility", "rehab", "prevention", "activation", "recovery", "other" };
 
@@ -36,6 +60,9 @@ public record RoutineInput(string? Title, string? Kind, int Days, DateOnly Start
             .AddIf(TimesPerDay is < 1 or > Routine.MaxTimesPerDay, "timesPerDay", $"1 to {Routine.MaxTimesPerDay} times per day.")
             .AddIf(DoneDates is { Count: > Routine.MaxDoneEntries }, "doneDates", "Too many entries.")
             .AddIf(DoneDates?.Any(d => d > today.AddDays(1)) == true, "doneDates", "Done dates cannot be in the future.")
+            .AddIf(DoneChanges is { Count: > Routine.MaxDoneEntries }, "doneChanges", "Too many entries.")
+            .AddIf(DoneChanges?.Any(c => c.Day > today.AddDays(1) || c.From is < 0 or > Routine.MaxTimesPerDay || c.To is < 0 or > Routine.MaxTimesPerDay) == true,
+                "doneChanges", "Changes need a past day and 0 to 6 rounds.")
             .AddIf(Source is not (null or "user" or "coach"), "source", "Unknown source.")
             .AddIf(Times is { Count: > Routine.MaxTimesPerDay } || Times?.Any(x => !IsTime(x)) == true, "times", "Times must be HH:mm, at most one per round.")
             .AddIf(Pain is { Count: > Routine.MaxPainEntries }, "pain", "Too many pain entries.")

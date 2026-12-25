@@ -7,6 +7,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { t } from '../i18n';
 import { isApiError, type Api } from '../lib/api';
+import { isTemporaryError } from '../lib/clientSync';
 import { goalProgress, goalSessions, nextPrescription, reachesGoal, type GoalPrescription, type GoalProgress, type LiftGoal } from '../lib/goals';
 import { readJson, userKeys, writeJson } from '../lib/storage';
 import { eventLine } from '../lib/motivation';
@@ -110,9 +111,19 @@ export const useGoalsStore = defineStore('goals', () => {
     }
   }
 
-  async function pushPending() {
+  let pushing: Promise<void> | null = null;
+  /** Nie parallel senden: Beim Zurückkehren feuern focus, pageshow und visibilitychange fast gleichzeitig. */
+  async function pushPending(): Promise<void> {
+    while (pushing) await pushing;
+    if (!goals.value.some((g) => g.pending && g.exerciseId > 0)) return;
+    pushing = sendPending().finally(() => { pushing = null; });
+    return pushing;
+  }
+
+  async function sendPending() {
     // Ziele auf offline angelegten Übungen warten, bis die Übung eine Server-ID hat (remapExercises)
     for (const g of goals.value.filter((x) => x.pending && x.exerciseId > 0)) {
+      const sent = g.updatedAt;
       try {
         if (g.pending === 'delete') {
           await app().api().del(`/api/goals/${g.exerciseId}`);
@@ -120,10 +131,12 @@ export const useGoalsStore = defineStore('goals', () => {
         } else {
           const { exerciseId, targetWeight, targetReps, increment, startE1RM, targetDate, achievedAt } = g;
           await app().api().put(`/api/goals/${exerciseId}`, { targetWeight, targetReps, increment, startE1RM, targetDate: targetDate || null, achievedAt });
-          g.pending = undefined;
+          // Inzwischen geändert (z. B. Ziel erreicht)? Dann bleibt es ausstehend
+          if (g.updatedAt === sent) g.pending = undefined;
         }
       } catch (e) {
         if (isNetwork(e)) break;
+        if (isTemporaryError(e)) continue;
         // Vom Server abgelehnt (z. B. Übung gelöscht): lokal verwerfen statt ewig zu wiederholen.
         console.warn('[goals] rejected', e);
         goals.value = goals.value.filter((x) => x !== g);
@@ -190,7 +203,7 @@ export const useGoalsStore = defineStore('goals', () => {
   async function checkAchieved(set: WorkoutSet & { exerciseId: number }) {
     const g = byExercise.value.get(set.exerciseId);
     if (!g || g.achievedAt || !reachesGoal(set, g)) return;
-    g.achievedAt = new Date().toISOString();
+    g.achievedAt = g.updatedAt = new Date().toISOString();
     g.pending = 'put';
     persist();
     const ex = app().exercisesById.get(g.exerciseId);

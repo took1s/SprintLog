@@ -40,10 +40,19 @@ const CSP = JSON.parse(readFileSync(join(root, 'SprintLog.Api', 'appsettings.jso
 
 const db = { users: [], wellness: [], goals: [], routines: [], planned: [], tests: [], daily: [], exercises: [...seed], workouts: [], deleted: [], favorites: [], programs: [], refresh: [], codes: [], links: [], outbox: [], nextExerciseId: 1000, nextWorkoutId: 1, nextUserId: 1, nextProgramId: 1, nextDayId: 1, nextPxId: 1 };
 
-/** Höchstens max Einträge pro Datum (Routinen mit mehreren Durchgängen am Tag). */
-function capPerDay(dates, max) {
-  const seen = new Map();
-  return dates.filter((d) => { const n = (seen.get(d) ?? 0) + 1; seen.set(d, n); return n <= max; });
+/** Haken zusammenführen wie der Server (RoutineInput.MergeDone). */
+function mergeDone(stored, body, perDay, created) {
+  const count = (list, day) => list.filter((d) => d === day).length;
+  const sent = body.doneDates ?? [];
+  const changes = (!created && body.doneChanges) || [...new Set(sent)].map((day) => ({ day, from: 0, to: count(sent, day) }));
+  let out = [...stored];
+  for (const { day, from, to: wanted } of changes) {
+    const now = count(out, day);
+    const to = Math.min(wanted, perDay);
+    const n = wanted > from ? Math.max(now, to) : wanted < from ? Math.min(now, to) : to;
+    out = [...out.filter((d) => d !== day), ...Array(n).fill(day)];
+  }
+  return out.sort();
 }
 
 /** Wochentag-Bit wie im Backend (Montag = 1). */
@@ -772,7 +781,7 @@ async function handleApi(req, res, url) {
       reason: body.reason?.trim() || null, source: old?.source ?? body.source ?? 'user',
       steps: body.steps.map((x) => ({ name: x.name.trim(), dose: x.dose?.trim() || null, exerciseId: db.exercises.some((e) => e.id === x.exerciseId) ? x.exerciseId : null })),
       timesPerDay: perDay, times, pain,
-      doneDates: capPerDay(body.doneDates ?? old?.doneDates ?? [], Math.max(1, Math.min(6, body.timesPerDay ?? 1))).sort(), createdAt: old?.createdAt ?? now, updatedAt: now,
+      doneDates: mergeDone(old?.doneDates ?? [], body, perDay, !old), createdAt: old?.createdAt ?? now, updatedAt: now,
     };
     db.routines = [...db.routines.filter((r) => r !== old), routine];
     const { userId, ...rest } = routine;

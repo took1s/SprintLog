@@ -1224,6 +1224,8 @@ export const useAppStore = defineStore('app', () => {
     if (Object.keys(pendingFavorites()).length) void pushPendingFavorites();
     if (exercises.value.some((e) => isLocalExerciseId(e.id))) void pushLocalExercises().then(() => { if (pendingCount.value) void syncNow(); });
     else if (pendingCount.value) void syncNow();
+    // Ohne Ausstehendes senden die Stores nichts
+    for (const store of [routinesStore, plannedStore, goalsStore, athleteStore]) void store.pushPending();
   }
 
   /**

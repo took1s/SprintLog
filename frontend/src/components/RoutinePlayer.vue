@@ -36,6 +36,8 @@ const finished = ref(false);
 const marked = ref<{ done: number; total: number } | null>(null);
 /** Welcher Durchgang gerade läuft (1-basiert); über timesPerDay = freiwillige Extra-Runde (hakt nichts ab). */
 const round = ref(1);
+/** Tag, an dem dieser Durchgang begonnen wurde: Er zählt für diesen Tag, auch wenn er erst nach Mitternacht endet. */
+const startDay = ref(today.value);
 /** Fortgesetzt an gespeicherter Stelle (Hinweis oben). */
 const resumed = ref(false);
 
@@ -103,7 +105,7 @@ function remember() {
   if (!rr || finished.value || round.value > rr.timesPerDay) return;
   // Ganz am Anfang gibt es nichts zu sichern (Öffnen und gleich Schließen soll keinen "Fortsetzen"-Stand erzeugen)
   if (index.value === 0) { if (routines.saved?.clientId === rr.clientId) routines.saveProgress(null); return; }
-  routines.saveProgress({ clientId: rr.clientId, day: today.value, round: round.value, index: index.value, left: timed.value ? left.value : null, phases: phases.value.length });
+  routines.saveProgress({ clientId: rr.clientId, day: startDay.value, round: round.value, index: index.value, left: timed.value ? left.value : null, phases: phases.value.length });
 }
 
 function planSignal() {
@@ -159,10 +161,10 @@ function complete() {
   finished.value = true;
   endAt.value = null;
   signal.plan(null, { sound: false, duck: false, countdown: false });
-  const p = routines.progressOf(r.value);
+  const count = doneCount(r.value, startDay.value);
   // Genau den gestarteten Durchgang abhaken (Extra-Runde nach "alles erledigt" hakt nichts ab)
-  const target = round.value <= r.value.timesPerDay ? Math.max(p.countToday, round.value) : p.countToday;
-  if (target !== p.countToday) routines.setCount(r.value.clientId, target);
+  const target = round.value <= r.value.timesPerDay ? Math.max(count, round.value) : count;
+  if (target !== count) routines.setCount(r.value.clientId, target, startDay.value);
   marked.value = { done: target, total: r.value.timesPerDay };
   if (routines.saved?.clientId === r.value.clientId) routines.saveProgress(null);
   playRestAlarm({ sound: settings.value.sound, vibration: settings.value.vibration });
@@ -180,7 +182,8 @@ watch(playerId, (id) => {
   if (!id || !r.value) { signal.plan(null, { sound: false, duck: false, countdown: false }); void keepAwake(false); return; }
   unlockAudio();
   phases.value = buildPhases(r.value.steps);
-  round.value = doneCount(r.value, today.value) + 1;
+  startDay.value = today.value;
+  round.value = doneCount(r.value, startDay.value) + 1;
   // Angefangener Durchgang: an derselben Stelle weiter (Timer pausiert, damit man sich bereit machen kann)
   const saved = routines.progressFor(r.value.clientId);
   resumed.value = !!saved && saved.phases === phases.value.length && saved.index > 0;
@@ -192,9 +195,9 @@ watch(playerId, (id) => {
 
 onBeforeUnmount(() => { window.clearInterval(ticker); signal.dispose(); void keepAwake(false); });
 
-const painToday = computed(() => (r.value ? painOn(r.value, today.value) : null));
+const painToday = computed(() => (r.value ? painOn(r.value, startDay.value) : null));
 const askPain = computed(() => finished.value && !!r.value && tracksPain(r.value));
-function pickPain(n: number) { if (r.value) routines.setPain(r.value.clientId, n); haptic(); }
+function pickPain(n: number) { if (r.value) routines.setPain(r.value.clientId, n, startDay.value); haptic(); }
 
 function close() {
   if (!finished.value) {

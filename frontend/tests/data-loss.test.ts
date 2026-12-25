@@ -1,0 +1,237 @@
+// @vitest-environment happy-dom
+// Regressionstests Datenverlust (BACKLOG Punkt 1): langsames Laden, zwei Geräte, Mitternacht, Rückkehr in die App.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { mount } from '@vue/test-utils';
+import type { Api } from '@/lib/api';
+import { createClientSync, type ClientSynced } from '@/lib/clientSync';
+import { doneCount, painOn, type Routine } from '@/lib/routines';
+import { localDay } from '@/lib/wellness';
+import { useAppStore } from '@/stores/app';
+import { useRoutinesStore } from '@/stores/routines';
+import { usePlannedStore } from '@/stores/planned';
+import { useGoalsStore } from '@/stores/goals';
+import { useAthleteStore } from '@/stores/athlete';
+import RoutinePlayer from '@/components/RoutinePlayer.vue';
+
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const ID = 'rt-test0001';
+const routine = (over: Partial<Routine> = {}): Routine => ({
+  clientId: ID, title: 'Dehnen', kind: 'mobility', days: 127, startDate: '2026-01-01', endDate: null, reason: null, source: 'user',
+  steps: [{ name: 'Kniebeuge', dose: '1 x 10', exerciseId: null }], timesPerDay: 3, doneDates: [], times: [], pain: [], createdAt: '1', updatedAt: '1', ...over,
+});
+function signedIn() {
+  const app = useAppStore();
+  app.user = { userId: 7, username: 'tester' } as typeof app.user;
+  return app;
+}
+/** Alle PUTs mitschreiben; answer liefert je nach Aufruf Erfolg oder Netzfehler. */
+function recordPuts(answer: (url: string, n: number) => Response | Promise<Response> = () => json({})) {
+  const puts: { url: string; body: any }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method !== 'PUT') return json([]);
+    puts.push({ url, body: JSON.parse(String(init.body)) });
+    return answer(url, puts.length);
+  }));
+  return puts;
+}
+
+beforeEach(() => { setActivePinia(createPinia()); localStorage.clear(); vi.restoreAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe('1a: Änderung während eines langsamen GET', () => {
+  interface Item extends ClientSynced { title: string }
+  function setup(initial: Item[], put: () => Promise<unknown> = async () => ({})) {
+    let items = initial;
+    const gets: ((v: Item[]) => void)[] = [];
+    const api = { get: vi.fn(() => new Promise<Item[]>((r) => { gets.push(r); })), put: vi.fn(put), del: vi.fn(async () => null) } as unknown as Api;
+    const sync = createClientSync<Item>({
+      path: '/api/x', items: () => items, setItems: (l) => { items = l; }, persist: () => {}, api: () => api,
+      body: ({ title }) => ({ title }), onRejected: () => {},
+    });
+    return { sync, gets, get items() { return items; }, set items(v: Item[]) { items = v; } };
+  }
+  const old: Item = { clientId: 'rt-a', title: 'alt', updatedAt: '1' };
+
+  it('geändert und schon gesendet: der veraltete Server-Stand überschreibt sie nicht', async () => {
+    const s = setup([old]);
+    const pull = s.sync.pull();
+    await tick();
+    s.items = [{ ...old, title: 'neu', updatedAt: '2', pending: 'put' }];
+    await s.sync.push();
+    s.gets[0]!([old]);
+    await pull;
+    expect(s.items).toMatchObject([{ title: 'neu', updatedAt: '2' }]);
+    // Beim nächsten Laden gilt wieder der Server
+    const again = s.sync.pull();
+    await tick();
+    s.gets[1]!([{ ...old, title: 'vom anderen Gerät', updatedAt: '3' }]);
+    await again;
+    expect(s.items[0]!.title).toBe('vom anderen Gerät');
+  });
+
+  it('neu angelegt und gesendet: verschwindet nicht; gelöscht und gesendet: kommt nicht zurück', async () => {
+    const s = setup([old]);
+    const pull = s.sync.pull();
+    await tick();
+    s.items = [{ ...old, pending: 'delete' }, { clientId: 'rt-b', title: 'neu', updatedAt: '2', pending: 'put' }];
+    await s.sync.push();
+    s.gets[0]!([old]);
+    await pull;
+    expect(s.items.map((x) => x.clientId)).toEqual(['rt-b']);
+  });
+});
+
+describe('1b: Haken von zwei Geräten', () => {
+  const store = (r: Routine) => { signedIn(); const s = useRoutinesStore(); s.routines = [r]; return s; };
+  const y = '2026-11-10';
+
+  it('sendet nur die Tage, die auf diesem Gerät geändert wurden', async () => {
+    const puts = recordPuts();
+    const s = store(routine({ doneDates: ['2026-11-01', y] }));
+    s.setCount(ID, 2, '2026-11-11');
+    await tick(); await tick();
+    expect(puts[0]!.body.doneChanges).toEqual([{ day: '2026-11-11', from: 0, to: 2 }]);
+    s.setCount(ID, 0, y);
+    await tick(); await tick();
+    expect(puts[1]!.body.doneChanges).toEqual([{ day: y, from: 1, to: 0 }]);
+  });
+
+  it('reines Bearbeiten der Texte meldet keine Haken als geändert', async () => {
+    const puts = recordPuts();
+    const s = store(routine({ doneDates: [y] }));
+    s.openEdit(ID); s.editor.draft.title = 'Neu'; s.save();
+    await tick(); await tick();
+    expect(puts[0]!.body).toMatchObject({ title: 'Neu', doneChanges: [] });
+  });
+
+  it('Antwort verloren, dann Haken gelöst: das Lösen wird trotzdem gesendet', async () => {
+    const puts = recordPuts((_u, n) => { if (n === 1) throw new TypeError('Failed to fetch'); return json({}); });
+    const s = store(routine());
+    s.setCount(ID, 1, y);
+    await tick(); await tick();
+    s.setCount(ID, 0, y);
+    await tick(); await tick();
+    expect(puts.at(-1)!.body.doneChanges).toEqual([{ day: y, from: 0, to: 0 }]);
+  });
+
+  it('offline gesetzt und wieder gelöst: keine Änderung - der Haken des anderen Geräts bleibt', async () => {
+    const s = store(routine());
+    const puts = recordPuts();
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    s.setCount(ID, 1, y);
+    await tick(); await tick();
+    s.setCount(ID, 0, y);
+    await tick(); await tick();
+    expect(puts).toEqual([]);
+    onLine.mockReturnValue(true);
+    await s.pushPending();
+    expect(puts[0]!.body.doneChanges).toEqual([]);
+  });
+
+  it('Haken während des Sendens gelöst: zweites Senden geht vom gesendeten Stand aus', async () => {
+    let release!: () => void;
+    const puts = recordPuts((_u, n) => (n === 1 ? new Promise((r) => { release = () => r(json({})); }) : json({})));
+    const s = store(routine());
+    s.setCount(ID, 1, y);
+    await tick();
+    s.setCount(ID, 0, y);
+    release();
+    await tick(); await tick(); await tick();
+    expect(puts[1]!.body.doneChanges).toEqual([{ day: y, from: 1, to: 0 }]);
+  });
+
+  it('offline gesetzte Haken aus der vorigen App-Version gehen beim Update nicht verloren', async () => {
+    const puts = recordPuts();
+    signedIn();
+    localStorage.setItem('sprintlog:7:routines', JSON.stringify([routine({ doneDates: [y, y], pending: 'put' })]));
+    await useRoutinesStore().load();
+    expect(puts[0]!.body.doneChanges).toEqual([{ day: y, from: 0, to: 2 }]);
+  });
+});
+
+describe('1c: Durchgang über Mitternacht', () => {
+  it('zählt für den Tag, an dem er begonnen wurde - auch der Schmerzwert', async () => {
+    vi.useFakeTimers();
+    const start = new Date(2026, 10, 12, 23, 58);
+    vi.setSystemTime(start);
+    recordPuts();
+    const app = signedIn();
+    app.clock = Date.now();
+    const s = useRoutinesStore();
+    const [yesterday, today] = [localDay(start), '2026-11-13'];
+    s.routines = [routine({ kind: 'rehab', doneDates: [yesterday, yesterday] })];
+    s.openPlayer(ID);
+    const w = mount(RoutinePlayer);
+    await w.vm.$nextTick();
+    vi.setSystemTime(new Date(2026, 10, 13, 0, 4));
+    app.clock = Date.now();
+    await w.get('[data-test=player-done-step]').trigger('click');
+    expect(s.today).toBe(today);
+    expect(doneCount(s.byId(ID)!, yesterday)).toBe(3);
+    expect(doneCount(s.byId(ID)!, today)).toBe(0);
+    await w.get('[data-test=player-finished]').findAll('button')[4]!.trigger('click');
+    expect(painOn(s.byId(ID)!, yesterday)).not.toBeNull();
+    expect(painOn(s.byId(ID)!, today)).toBeNull();
+    w.unmount();
+  });
+});
+
+describe('1d: Rückkehr in die App', () => {
+  it('sendet ausstehende Routinen, Zusatz-Einheiten, Ziele, Tests und Tageswerte', async () => {
+    const puts = recordPuts();
+    const app = signedIn();
+    await app.init();
+    app.user = { userId: 7, username: 'tester' } as typeof app.user;
+    puts.length = 0;
+    useRoutinesStore().routines = [routine({ pending: 'put' })];
+    usePlannedStore().items = [{ clientId: 'pl-test0001', date: '2026-11-13', title: 'Extra', category: 'Gym', notes: null, exercises: [], status: 'planned', workoutClientId: null, source: 'user', createdAt: '1', updatedAt: '1', pending: 'put' }] as any;
+    useGoalsStore().goals = [{ exerciseId: 1, targetWeight: 100, targetReps: 1, increment: 2.5, startE1RM: null, targetDate: null, createdAt: '1', updatedAt: '1', achievedAt: null, pending: 'put' }] as any;
+    const athlete = useAthleteStore();
+    athlete.tests = [{ clientId: 'ft-test0001', day: '2026-11-13', test: 'cmj', value: 40, notes: null, updatedAt: '1', pending: 'put' }] as any;
+    athlete.daily = [{ day: '2026-11-13', proteinG: 30, updatedAt: '1', pending: true }];
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('pageshow'));
+    for (let i = 0; i < 5; i++) await tick();
+    expect(puts.map((p) => p.url).sort()).toEqual([
+      '/api/daily/2026-11-13', '/api/fitness-tests/ft-test0001', '/api/goals/1', '/api/planned/pl-test0001', `/api/routines/${ID}`]);
+    expect(useRoutinesStore().routines[0]!.pending).toBeUndefined();
+  });
+
+  it.each([503, 500, 429])('Server antwortet %i (z. B. wacht gerade auf): nichts wird verworfen, der nächste Versuch sendet es', async (status) => {
+    let ok = false;
+    const puts = recordPuts(() => (ok ? json({}) : json({ title: 'x' }, status)));
+    signedIn();
+    const [r, g, a] = [useRoutinesStore(), useGoalsStore(), useAthleteStore()];
+    r.routines = [routine({ doneDates: ['2026-11-10'], doneBase: { '2026-11-10': 0 }, pending: 'put' })];
+    g.goals = [{ exerciseId: 1, targetWeight: 100, targetReps: 1, increment: 2.5, startE1RM: null, targetDate: null, createdAt: '1', updatedAt: '1', achievedAt: null, pending: 'put' }] as any;
+    a.daily = [{ day: '2026-11-13', proteinG: 30, updatedAt: '1', pending: true }];
+    const all = () => Promise.all([r.pushPending(), g.pushPending(), a.pushPending()]);
+    await all();
+    expect([r.routines[0]?.pending, g.goals[0]?.pending, a.daily[0]?.pending]).toEqual(['put', 'put', true]);
+    ok = true;
+    puts.length = 0;
+    useAppStore().user = { userId: 7, username: 'tester' } as any;
+    await all();
+    expect(puts).toHaveLength(3);
+    expect([r.routines[0]?.pending, g.goals[0]?.pending, a.daily[0]?.pending]).toEqual([undefined, undefined, false]);
+  });
+
+  it('Ziel erreicht, während es gerade gesendet wird: der Erfolg bleibt ausstehend und wird nachgesendet', async () => {
+    let release!: () => void;
+    const puts = recordPuts((_u, n) => (n === 1 ? new Promise((r) => { release = () => r(json({})); }) : json({})));
+    signedIn();
+    const goals = useGoalsStore();
+    goals.goals = [{ exerciseId: 1, targetWeight: 100, targetReps: 1, increment: 2.5, startE1RM: null, targetDate: null, createdAt: '1', updatedAt: '1', achievedAt: null, pending: 'put' }] as any;
+    const first = goals.pushPending();
+    await tick();
+    const second = goals.checkAchieved({ exerciseId: 1, weight: 100, reps: 1 } as any);
+    await tick();
+    release();
+    await first; await second;
+    expect(puts).toHaveLength(2);
+    expect(puts[1]!.body.achievedAt).toBeTruthy();
+    expect(goals.goals[0]!.pending).toBeUndefined();
+  });
+});
