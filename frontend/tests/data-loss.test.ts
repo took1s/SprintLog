@@ -83,6 +83,13 @@ describe('1a: Änderung während eines langsamen GET', () => {
   });
 });
 
+/** Check-in ausfüllen: gespeichert wird erst, wenn alle vier Fragen beantwortet sind. */
+const checkInWith = (app: ReturnType<typeof useAppStore>, sleep: number) => {
+  app.openCheckIn();
+  for (const f of ['energy', 'soreness', 'mood'] as const) app.setWellnessValue(f, 3);
+  app.setWellnessValue('sleep', sleep);
+};
+
 describe('1a: langsames GET in Tageswerten, Zielen und Befinden', () => {
   const goal = (over = {}) => ({ exerciseId: 1, targetWeight: 100, targetReps: 1, increment: 2.5, startE1RM: null, targetDate: null, createdAt: '1', updatedAt: '1', achievedAt: null, ...over });
   /** GET auf `path` hängt, bis er mit dem alten Stand beantwortet wird; alles andere antwortet sofort. */
@@ -129,8 +136,7 @@ describe('1a: langsames GET in Tageswerten, Zielen und Befinden', () => {
     const app = signedIn();
     const load = app.loadWellness();
     await settle();
-    app.openCheckIn();
-    app.setWellnessValue('sleep', 5);
+    checkInWith(app, 5);
     await app.saveCheckIn();
     release();
     await load;
@@ -499,12 +505,10 @@ describe('1d: Rückkehr in die App', () => {
     let release!: () => void;
     const puts = recordPuts((_u, n) => (n === 1 ? new Promise((r) => { release = () => r(json({})); }) : json({})));
     const app = signedIn();
-    app.openCheckIn();
-    app.setWellnessValue('sleep', 2);
+    checkInWith(app, 2);
     const first = app.saveCheckIn();
     await tick();
-    app.openCheckIn();
-    app.setWellnessValue('sleep', 5);
+    checkInWith(app, 5);
     const second = app.saveCheckIn();
     await tick();
     release();
