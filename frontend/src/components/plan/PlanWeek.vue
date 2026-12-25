@@ -84,14 +84,19 @@ function details(e: WeekEvent, d: PlanWeekDay): string {
     minutes ? `${minutes}\u00a0${t('units.min')}` : '',
     e.kind === 'extra' && e.item.replacesPlan ? t('planned.replacedBadge') : '',
     e.kind === 'extra' && e.item.source === 'coach' ? t('planned.byCoach') : '',
-    e.kind === 'plan' && e.lighter ? t('md.lighter', e.lighter) : '',
     isMissed(e, d, today.value) ? t('plan.week.notLogged') : '',
   ].filter(Boolean).join(' · ');
+}
+const NEAR_MATCH = { 'MD-1': 'before1', 'MD-2': 'before2', 'MD+1': 'after1', 'MD+2': 'after2' } as const;
+/** Warum heute weniger Sätze: in Worten statt "MD-2". */
+function lighter(e: WeekEvent): string {
+  const near = e.kind === 'plan' && e.lighter ? NEAR_MATCH[e.lighter.label as keyof typeof NEAR_MATCH] : undefined;
+  return e.kind === 'plan' && e.lighter && near ? t('plan.week.lighter', { when: t(`plan.week.nearMatch.${near}`), pct: e.lighter.pct }) : '';
 }
 const heading = (d: PlanWeekDay) => (d.isToday ? t('week.today') : long(d.date));
 function describe(d: PlanWeekDay): string {
   if (!d.events.length) return t('week.rest');
-  return d.events.map((e) => [title(e), details(e, d)].filter(Boolean).join(', ')).join('; ');
+  return d.events.map((e) => [title(e), details(e, d), lighter(e)].filter(Boolean).join(', ')).join('; ');
 }
 
 const canStart = (e: WeekEvent) => (e.kind === 'plan' && !!e.day) || (e.kind === 'extra' && e.item.status === 'planned');
@@ -142,6 +147,7 @@ const noPlan = computed(() => !activeProgram.value && selected.value.isToday && 
           <article v-for="(e, i) in selected.events" v-else :key="`${selected.day}-${i}`" class="pw-event" :data-event="e.kind">
               <component :is="i ? 'h3' : 'h2'" class="pw-title display" :class="{ 'is-second': i }">{{ title(e) }}</component>
               <p class="pw-sub"><span v-if="!i" class="pw-date">{{ heading(selected) }}</span><template v-if="!i && details(e, selected)"> · </template>{{ details(e, selected) }}</p>
+              <p v-if="lighter(e)" class="pw-sub" data-test="plan-lighter">{{ lighter(e) }}</p>
               <ul v-if="rows(e).length" class="pw-list">
                   <li v-for="r in rows(e)" :key="r.key"><span class="pw-ex">{{ r.name }}</span><b class="pw-dose">{{ r.dose }}</b></li>
               </ul>
