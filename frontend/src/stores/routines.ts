@@ -7,7 +7,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { t } from '../i18n';
 import type { Api } from '../lib/api';
-import { createClientSync } from '../lib/clientSync';
+import { createClientSync, nextStamp } from '../lib/clientSync';
 import { readJson, userKeys, writeJson } from '../lib/storage';
 import { localDay } from '../lib/wellness';
 import {
@@ -165,7 +165,7 @@ export const useRoutinesStore = defineStore('routines', () => {
       pain: keepDone ? existing?.pain ?? [] : [],
       painEdited: keepDone ? existing?.painEdited ?? [] : (existing?.pain ?? []).map((p) => p.day),
       createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
+      updatedAt: nextStamp(),
       pending: 'put',
     };
     routines.value = [routine, ...routines.value.filter((r) => r.clientId !== clientId)];
@@ -188,7 +188,7 @@ export const useRoutinesStore = defineStore('routines', () => {
     if (!r || day > today.value || doneCount(r, day) === n) return;
     const before = doneCount(r, day);
     const doneDates = setDoneCount(r, day, n);
-    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...withDone(x, doneDates), painEdited: x.painEdited ?? [], contentEdited: !!x.contentEdited, updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
+    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...withDone(x, doneDates), painEdited: x.painEdited ?? [], contentEdited: !!x.contentEdited, updatedAt: nextStamp(), pending: 'put' as const } : x));
     persist();
     void pushPending();
     // Reha: beim ersten Haken des Tages nach dem Schmerz fragen (einmal pro Tag, überspringbar)
@@ -206,7 +206,7 @@ export const useRoutinesStore = defineStore('routines', () => {
     const r = routines.value.find((x) => x.clientId === clientId);
     if (!r || day > today.value) return;
     const pain = setPainLevel(r.pain ?? [], day, level);
-    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...x, doneBase: x.doneBase ?? {}, pain, painEdited: [...new Set([...(x.painEdited ?? []), day])], contentEdited: !!x.contentEdited, updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
+    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...x, doneBase: x.doneBase ?? {}, pain, painEdited: [...new Set([...(x.painEdited ?? []), day])], contentEdited: !!x.contentEdited, updatedAt: nextStamp(), pending: 'put' as const } : x));
     if (painAsk.value?.clientId === clientId) painAsk.value = null;
     persist();
     void pushPending();

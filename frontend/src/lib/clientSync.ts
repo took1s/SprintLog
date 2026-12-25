@@ -30,6 +30,16 @@ export const isNetworkError = (e: unknown): boolean => isApiError(e) && e.isNetw
 /** Keine Ablehnung des Inhalts: Server wacht auf, überlastet (5xx, 429) oder Sitzung abgelaufen - Änderung behalten, später erneut. */
 export const isTemporaryError = (e: unknown): boolean => isApiError(e) && (e.isRetryable || e.isAuth);
 
+let lastStamp = 0;
+/**
+ * Zeitstempel für `updatedAt` einer lokalen Änderung, immer größer als der vorige. Daran erkennt der Sync, ob ein Eintrag während
+ * des Sendens noch einmal geändert wurde - mit der reinen Uhrzeit wären zwei Änderungen in einer Millisekunde nicht zu unterscheiden.
+ */
+export function nextStamp(): string {
+  lastStamp = Math.max(Date.now(), lastStamp + 1);
+  return new Date(lastStamp).toISOString();
+}
+
 /** Merkt sich, was der Server zuletzt bestätigt hat. `start()` vor jedem GET: liefert, ob ein Eintrag erst danach bestätigt wurde. */
 export function createAckLog() {
   const at = new Map<string | number, number>();
