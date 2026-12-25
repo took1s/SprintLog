@@ -1831,18 +1831,21 @@ export const useAppStore = defineStore('app', () => {
   const pickerZones = ref<Zone[]>([]);
   const pickerFamily = ref<string | null>(null);
   function resetPickerZones(zones: Zone[]) { pickerZones.value = zones; pickerFamily.value = null; }
+  // Jedes Öffnen setzt ein neues Objekt: beim Ersetzen mit den Zonen der alten Übung starten, auf dem Platz mit "Platz"
+  watch(picker, (p) => {
+    const old = p.replaceFor != null ? exerciseFor(p.replaceFor) : null;
+    resetPickerZones(old ? zonesOf(old) : p.category === 'Football' ? ['field'] : []);
+  }, { flush: 'sync' });
 
   function openPicker() {
     void loadAllLocales(); // mehrsprachige Suche
     picker.value = { open: true, query: '', filter: records.value.size ? 'recent' : 'all', category: tab.value === 'Football' ? 'Football' : 'Gym', muscle: null, selected: [], replaceFor: null };
-    resetPickerZones(picker.value.category === 'Football' ? ['field'] : []);
   }
   /** "Ersetzen" im Block-Menü: z. B. kein Ball da -> passende Alternative wählen. */
   function openReplace(id: number) {
     void loadAllLocales();
     const ex = exerciseFor(id);
     picker.value = { open: true, query: '', filter: 'all', category: ex?.category === 'Football' ? 'Football' : 'Gym', muscle: null, selected: [], replaceFor: id };
-    resetPickerZones(ex ? zonesOf(ex) : []);
   }
   /** Vorschläge im Ersetzen-Modus. */
   const replaceSuggestions = computed<Alternative[]>(() => {
