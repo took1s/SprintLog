@@ -52,9 +52,9 @@ const details = computed(() => {
 
 <template>
   <section class="frame" :data-coach="coach.kind" data-test="coach-card" aria-labelledby="today-title">
-      <div class="frame-top home-top">
+      <div class="frame-top pic-top">
           <slot name="backdrop" />
-          <div class="home-text">
+          <div class="pic-text">
               <h1 id="today-title" class="today-title display" :class="headingSize(heading)" data-test="today-title">{{ heading }}</h1>
               <p v-if="details" class="today-text" :data-test="mode === 'verdict' ? 'coach-text' : 'today-details'">{{ details }}</p>
               <p v-if="md && matchLine" class="today-md" :title="t(`md.focus.${md.focus}`)" data-test="today-md">{{ matchLine }}</p>

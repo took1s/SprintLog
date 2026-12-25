@@ -459,7 +459,7 @@ test('newcomer: questions after registration, a fitting plan, the first set, oth
   await context.close();
 });
 
-test('Training: plate, shortcuts and search fit on one screen, the catalog opens on tap and leads back', async () => {
+test('Training: start button, shortcuts and search fit on one screen, the catalog opens on tap and leads back', async () => {
   const { page, errors, context } = await newPage();
   await page.setViewportSize({ width: 390, height: 664 }); // iPhone 14 in Safari mit Leisten
   await register(page, `plate_${Date.now()}`);
@@ -472,7 +472,7 @@ test('Training: plate, shortcuts and search fit on one screen, the catalog opens
   await page.waitForSelector('[data-ex="1"]');
   await page.click('[data-test=catalog-back]');
   assert.equal(await page.locator('[data-ex]').count(), 0);
-  await page.click('[data-test=plate]');
+  await page.click('[data-test=start-session]');
   await page.waitForSelector('[data-test=picker-search]');
   assert.deepEqual(errors, []);
   await context.close();
@@ -504,7 +504,7 @@ test('football can be switched off and on in the settings: pitch and matches dis
   assert.equal((await waitFor(async () => { const p = await api('GET', '/api/profile/athlete', token); return p.sport ? p : null; })).sport, 'gym');
   await page.reload();
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
-  await page.waitForSelector('[data-test=plate]');
+  await page.waitForSelector('[data-test=start-session]');
   assert.equal(await page.locator('[data-test=log-match], [data-test=log-team]').count(), 0);
   await page.click('[data-test=open-catalog]');
   assert.equal(await page.locator('[data-test=area-switch]').count(), 0);
@@ -1911,17 +1911,23 @@ test('frame on an iPhone with a notch: both bars stay put, their text stays read
     await page.evaluate(([t, s]) => localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: t, scheme: s, v: 3 })), [theme, scheme]);
     await page.reload();
     await page.waitForSelector('[data-test=start-panel]');
-    for (const [i, first] of ['.home-text', '.frame-top > *', '.frame-top > *', '.frame-top > *'].entries()) {
+    for (const [i, first] of ['.start-panel .pic-text', '.training-top .pic-text', '.frame-top > *', '.frame-top > *'].entries()) {
       await page.locator('[data-test=main-tabs] [role=tab]').nth(i).tap();
       await page.waitForSelector(first);
       const at = await page.evaluate(() => window.scrollY);
       if (at) bad.push(`${theme} ${scheme} tab ${i}: opens scrolled by ${at}px`);
       const gap = (await page.locator(first).first().boundingBox()).y - (header.y + header.height);
-      // «Главная» mit Bild: die Überschrift steht unter dem Motiv
-      if (i === 0 && theme !== 'matchday' ? gap < 100 : Math.abs(gap - 24) > 1) bad.push(`${theme} ${scheme} tab ${i}: first text ${gap}px below the header`);
-      if (i === 0) for (const text of ['.today-title', '.today-text']) { // Text auf dem auslaufenden Bild
-        const c = await worst(text, text);
-        if (c < 4.5) bad.push(`${theme} ${scheme} ${text} on the picture: ${c.toFixed(2)}`);
+      // «Главная» und «Тренировка» mit Bild: die Überschrift steht unter dem Motiv
+      if (i < 2 && theme !== 'matchday' ? gap < 100 : Math.abs(gap - 24) > 1) bad.push(`${theme} ${scheme} tab ${i}: first text ${gap}px below the header`);
+      // Text auf dem auslaufenden Bild, bei «Тренировка» mit jedem der sechs Bilder
+      const names = i === 0 ? ['home'] : i === 1 && theme !== 'matchday' ? ['press', 'pull', 'legs', 'core', 'field', 'general'] : [];
+      for (const name of names) {
+        await page.evaluate((n) => { const el = document.querySelector('.page-pic'); if (el) el.dataset.picture = n; }, name);
+        await page.waitForTimeout(100);
+        for (const text of [`${first} > .today-title`, `${first} > .today-text`]) {
+          const c = await worst(text, text);
+          if (c < 4.5) bad.push(`${theme} ${scheme} ${name} ${text}: ${c.toFixed(2)}`);
+        }
       }
       // Auch kurze Seiten (neues Konto) sollen sich scrollen lassen
       await page.evaluate(() => { document.querySelector('.page').style.minHeight = '1800px'; });
@@ -3053,9 +3059,9 @@ test('no cut-off words: section title, tab bars and chart labels fit on every ph
                 const label = b.querySelector('.tab-label') ?? b;
                 if (textWidth(label) > b.clientWidth || label.scrollWidth > label.clientWidth) out.push(`${theme}: ${label.textContent}`);
               }
-              for (const el of document.querySelectorAll('.quick > *, .plate-text, .plate-hub')) {
+              for (const el of document.querySelectorAll('.quick b, .quick small, .last-result')) {
                 const text = (range.selectNodeContents(el), range.getBoundingClientRect());
-                if (text.left < 0 || text.right > innerWidth || (el.matches('.plate-hub') && el.scrollWidth > el.clientWidth)) out.push(`${theme}: ${el.textContent}`);
+                if (text.left < 0 || text.right > innerWidth) out.push(`${theme}: ${el.textContent}`);
               }
               if (document.documentElement.scrollWidth > innerWidth) out.push(`${theme}: page scrolls sideways`);
             }
@@ -3125,7 +3131,7 @@ test('Home: heading, main button, the week with dates and three numbers fit on t
       await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
       await page.reload();
       await page.waitForSelector('[data-number=protein]');
-      await page.waitForSelector('[data-test=home-picture]', { state: 'attached' });
+      await page.waitForSelector('[data-test=page-picture]', { state: 'attached' });
       cut.push(...await page.evaluate((where) => {
         const out = [];
         const nav = document.querySelector('[data-test=main-tabs]').getBoundingClientRect().top;
@@ -3136,10 +3142,10 @@ test('Home: heading, main button, the week with dates and three numbers fit on t
         const title = document.querySelector('[data-test=today-title]');
         if (title.scrollWidth > title.clientWidth) out.push(`${where}: heading cut off`);
         // Das Motiv (endet bei 72 % der Bildhöhe) wird nicht vom Text verdeckt
-        const pic = document.querySelector('[data-test=home-picture]').getBoundingClientRect();
+        const pic = document.querySelector('[data-test=page-picture]').getBoundingClientRect();
         const shown = Math.max(pic.height, pic.width * 1.25);
         const motif = pic.bottom - shown * 0.28;
-        const text = document.querySelector('.home-text').getBoundingClientRect().top;
+        const text = document.querySelector('.pic-text').getBoundingClientRect().top;
         if (motif > text + 8) out.push(`${where}: picture ends at ${Math.round(motif)}, text starts at ${Math.round(text)}`);
         if (document.querySelectorAll('h1').length !== 1) out.push(`${where}: more than one main heading`);
         return out;
@@ -3169,14 +3175,14 @@ test('look: four modes in the settings colour the whole app, the picture is only
   await register(page, `mode_${Date.now()}`);
   const root = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, scheme: document.documentElement.dataset.scheme }));
   assert.deepEqual(await root(), { theme: 'sky', scheme: 'light' }, 'auto at noon');
-  const picture = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-test=home-picture]'), '::before').backgroundImage.match(/home-(day|night)/)?.[1]);
-  assert.equal(await picture(), 'day');
+  const picture = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-test=page-picture]'), '::before').backgroundImage.match(/(\w+-(?:day|night))/)?.[1]);
+  assert.equal(await picture(), 'home-day');
   // Abends (zurück in der App): dunkel, Nachtbild
   await page.clock.setFixedTime(new Date(2026, 11, 25, 20, 0));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForFunction(() => document.documentElement.dataset.scheme === 'dark');
-  assert.equal(await picture(), 'night');
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('[data-test=home-picture]')).pointerEvents), 'none', 'the picture takes no taps');
+  assert.equal(await picture(), 'home-night');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('[data-test=page-picture]')).pointerEvents), 'none', 'the picture takes no taps');
 
   await page.click('button[aria-label=Settings]');
   for (const [mode, theme, scheme] of [['day', 'sky', 'light'], ['night', 'sky', 'dark'], ['red', 'redmoon', 'dark'], ['auto', 'sky', 'dark']]) {
@@ -3187,16 +3193,19 @@ test('look: four modes in the settings colour the whole app, the picture is only
   assert.match(await page.textContent('[data-test=picture-note]'), /made with AI/);
   await page.click('[data-sky-option=red]');
   await page.reload();
-  await page.waitForSelector('[data-test=home-picture]', { state: 'attached' });
-  assert.equal(await picture(), 'night', 'the red moon tints the night picture');
-  // Nur auf «Главная», und mit den anderen Themes gar nicht
+  await page.waitForSelector('[data-test=page-picture]', { state: 'attached' });
+  assert.equal(await picture(), 'home-night', 'the red moon tints the night picture');
+  // «Тренировка» hat ihr eigenes Bild, «План» noch keines
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
-  assert.equal(await page.locator('[data-test=home-picture]').count(), 0);
+  await page.waitForSelector('[data-test=training-start]');
+  assert.equal(await picture(), 'general-night', 'no plan yet: the general picture');
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=2');
+  assert.equal(await page.locator('[data-test=page-picture]').count(), 0);
   await page.click('[data-test=main-tabs] [role=tab] >> nth=0');
   // Ohne Netz: das Bild kommt aus dem Vorrat, auch das des anderen Modus
   await page.evaluate(() => navigator.serviceWorker.ready);
   const stored = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat().filter((u) => u.endsWith('.webp')));
-  assert.deepEqual(stored.map((u) => u.match(/home-\w+?(?=-)/)[0]).sort(), ['home-day', 'home-night']);
+  assert.deepEqual(stored.map((u) => u.match(/\w+-(?:day|night)/)[0]).sort(), ['core', 'field', 'general', 'home', 'legs', 'press', 'pull'].flatMap((n) => [`${n}-day`, `${n}-night`]));
   assert.deepEqual(errors, []);
   assert.deepEqual(await page.evaluate(() => window.__cspViolations), []);
   await context.close();
@@ -3220,12 +3229,14 @@ test('update: an unchanged picture comes from the old version\'s cache, a broken
   const got = await page.evaluate(async () => {
     const cache = await caches.open((await caches.keys()).find((k) => k !== 'sprintlog-old'));
     const out = {};
-    for (const r of await cache.keys()) if (r.url.endsWith('.webp')) { const x = await cache.match(r); out[r.url.match(/home-(\w+?)-/)[1]] = [x.headers.get('content-type'), (await x.blob()).size]; }
+    for (const r of await cache.keys()) if (r.url.endsWith('.webp')) { const x = await cache.match(r); out[r.url.match(/\w+-(?:day|night)/)[0]] = [x.headers.get('content-type'), (await x.blob()).size]; }
     return out;
   });
-  assert.deepEqual(got.night, ['image/webp', 4], 'kept, not downloaded again');
-  assert.equal(got.day[0], 'image/webp');
-  assert.ok(got.day[1] > 10000, 'the broken entry was replaced');
+  assert.equal(Object.keys(got).length, 14);
+  for (const [name, [type, size]] of Object.entries(got)) {
+    if (name.endsWith('night')) assert.deepEqual([type, size], ['image/webp', 4], `${name}: kept, not downloaded again`);
+    else assert.ok(type === 'image/webp' && size > 10000, `${name}: the broken entry was replaced`);
+  }
   await context.close();
 });
 
@@ -3236,7 +3247,7 @@ test('look: people who already use the app keep their theme and are asked once; 
   await page.reload();
   await page.waitForSelector('text=New look: the gym picture');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'matchday');
-  assert.equal(await page.locator('[data-test=home-picture]').count(), 0);
+  assert.equal(await page.locator('[data-test=page-picture]').count(), 0);
   await page.reload();
   await page.waitForSelector('[data-test=start-panel]');
   await page.waitForTimeout(500);

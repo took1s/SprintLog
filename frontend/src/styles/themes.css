@@ -339,17 +339,6 @@
   --c-today: 26 71 196;
 }
 
-/* Hantelscheibe in «Тренировка»: Gummi bleibt auch am Tag dunkel; Nabe = Hauptaktion des Themes */
-:root {
-  --c-plate: 20 22 26;
-  --c-plate-2: 38 41 47;
-  --c-plate-shine: 104 109 118;
-  --c-plate-text: 236 238 242;
-  --c-plate-hub: var(--c-accent);
-  --c-plate-on-hub: var(--c-on-accent);
-}
-[data-theme='sky'] { --c-plate: 16 26 54; --c-plate-2: 27 41 78; --c-plate-shine: 107 127 174; --c-plate-hub: 255 255 255; --c-plate-on-hub: 10 22 56; }
-[data-theme='redmoon'] { --c-plate-hub: 222 220 221; --c-plate-on-hub: 22 3 5; }
 /* Vorschau der Modi in den Einstellungen: fester Ton, unabhängig vom aktuellen Look */
 .sky-swatch { --sw-tint: 134 182 255; }
 .sky-swatch[data-mode='red'] { --sw-tint: 255 74 63; }
