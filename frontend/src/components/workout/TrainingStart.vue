@@ -19,6 +19,7 @@ import { headingSize, plainName, useTodaySession } from '@/lib/todaySession';
 import { previousSets, usualMinutes } from '@/lib/workout';
 import AppIcon from '@/components/AppIcon.vue';
 import CoachHint from '@/components/CoachHint.vue';
+import SubPage from '@/components/SubPage.vue';
 import ExerciseCatalog from '@/components/ExerciseCatalog.vue';
 import PagePicture from '@/components/decor/PagePicture.vue';
 import TeamIcon from '@/components/TeamIcon.vue';
@@ -112,14 +113,8 @@ async function closeCatalog() {
 </script>
 
 <template>
-  <section ref="root" :class="catalogOpen ? 'mb-6' : 'frame'" data-test="training-start">
-      <template v-if="catalogOpen">
-          <div class="mb-3 flex items-center gap-1">
-              <button type="button" class="-ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center text-white" :aria-label="t('onboarding.back')" data-back data-test="catalog-back" @click="closeCatalog">
-                  <AppIcon name="back" class="h-6 w-6" />
-              </button>
-              <h1 class="display min-w-0 text-2xl leading-tight text-white">{{ t('catalog.title') }}</h1>
-          </div>
+  <section ref="root" :class="{ frame: !catalogOpen }" data-test="training-start">
+      <SubPage v-if="catalogOpen" :title="t('catalog.title')" test="catalog-back" @back="closeCatalog">
           <div v-if="football" class="mb-3 flex gap-1 rounded-2xl bg-white/5 p-1" role="radiogroup" :aria-label="t('start.area')" data-test="area-switch">
               <button v-for="a in AREAS" :key="a.key" type="button" role="radio" :aria-checked="area === a.key" :data-area="a.key" @click="area = a.key"
                       class="flex min-h-[2.75rem] flex-1 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-colors" :class="area === a.key ? 'bg-surface text-white shadow-sm' : 'text-slate-400'">
@@ -127,7 +122,7 @@ async function closeCatalog() {
               </button>
           </div>
           <ExerciseCatalog />
-      </template>
+      </SubPage>
 
       <template v-else>
         <div class="frame-top pic-top training-top">

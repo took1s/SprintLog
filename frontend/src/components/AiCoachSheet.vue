@@ -202,7 +202,7 @@ const close = () => {
       <div v-if="open" class="fixed inset-0 z-[70] flex items-end justify-center bg-ink/80 sm:items-center" @click.self="close" @keydown.esc.stop="close">
           <!-- dvh statt vh: in Safari ist 92vh höher als der sichtbare Bereich, das Eingabefeld läge hinter der Toolbar -->
           <div v-sheet-drag="close" ref="panel" tabindex="-1" class="glass-panel modal-panel flex h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl outline-none sm:h-[85dvh] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="ai-title" data-test="ai-chat">
-              <header class="flex items-start justify-between gap-3 border-b border-white/5 px-6 pb-3 pt-6">
+              <header class="flex items-start justify-between gap-3 border-b border-white/5 px-4 pb-3 pt-6">
                   <div class="min-w-0">
                       <h2 id="ai-title" class="display mt-1 break-words text-2xl text-white">{{ t('ai.title') }}</h2>
                       <button v-if="status?.enabled" type="button" @click="toggleUsage" :aria-expanded="usageOpen" class="flex min-h-[2.75rem] items-center gap-1.5 text-left text-xs leading-snug hover:text-white"
@@ -222,13 +222,13 @@ const close = () => {
                                   class="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" data-test="ai-clear">
                           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
                       </HoldButton>
-                      <button type="button" @click="close" class="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                      <button type="button" @click="close" class="sheet-close" :aria-label="t('common.close')">✕</button>
                   </div>
               </header>
               <AiUsagePanel v-if="usageOpen && status?.enabled" />
 
               <!-- Kein aria-live auf dem Verlauf (würde beim Öffnen/eigenen Fragen alles vorlesen) - Ansage über die Region unten -->
-              <div ref="list" class="flex flex-1 flex-col overflow-y-auto px-6 py-4" data-test="ai-messages">
+              <div ref="list" class="flex flex-1 flex-col overflow-y-auto px-4 py-4" data-test="ai-messages">
                   <!-- mt-auto: Inhalt hängt unten am Eingabefeld - Vorschläge und neue Antworten liegen im Daumenbereich -->
                   <div class="mt-auto space-y-3">
                       <!-- Im Training: Hinweis, dass der Coach die Einheit sieht, und passende Schnellfragen -->

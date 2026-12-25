@@ -186,7 +186,7 @@ export const ru: Messages = {
     sort: { fav: 'Избранное', freq: 'Чаще всего', recent: 'Недавние', az: 'А - Я', za: 'Я - А' },
   },
   plan: {
-    week: { program: 'Программа', back: 'К неделе', notLogged: 'не записано', noPlanTitle: 'Плана пока нет', noPlanText: 'Ответь на 4 вопроса или выбери готовую программу.', restNext: 'Следующая тренировка: {day}', progress: 'Сделано {done} из {total}', active: 'активных: {n}', none: 'пока нет', startToday: 'Начать сегодня' },
+    week: { program: 'Программа', notLogged: 'не записано', noPlanTitle: 'Плана пока нет', noPlanText: 'Ответь на 4 вопроса или выбери готовую программу.', restNext: 'Следующая тренировка: {day}', progress: 'Сделано {done} из {total}', active: 'активных: {n}', none: 'пока нет', startToday: 'Начать сегодня' },
     endDay: 'Завершить день плана',
     finish: 'Завершить',
     sets: 'подходы',

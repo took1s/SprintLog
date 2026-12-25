@@ -15,12 +15,7 @@ const { exerciseFor } = app;
 
 <template>
   <section class="glass-panel rounded-3xl p-5" data-test="goals-panel">
-      <div class="mb-4 flex items-center justify-between gap-3">
-          <div>
-              <h2 class="display text-2xl text-white">{{ t('goals.title') }}</h2>
-          </div>
-          <button type="button" @click="goals.openNewGoal()" class="btn-secondary flex-shrink-0 rounded-xl px-4 py-2.5 text-xs" data-test="goal-new">+ {{ t('goals.add') }}</button>
-      </div>
+      <button type="button" @click="goals.openNewGoal()" class="btn-secondary mb-4 min-h-[3rem] w-full rounded-xl px-4 text-sm" data-test="goal-new">+ {{ t('goals.add') }}</button>
 
       <p v-if="!views.length" class="rounded-2xl border border-dashed border-white/10 px-4 py-6 text-center text-sm leading-relaxed text-slate-400">{{ t('goals.empty') }}</p>
 

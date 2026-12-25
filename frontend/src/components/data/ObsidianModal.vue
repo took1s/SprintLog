@@ -80,13 +80,13 @@ async function share() {
 <template>
   <transition name="sheet">
       <div v-if="obsidianWorkout" class="backdrop fixed inset-0 z-40 flex items-end justify-center sm:items-center" @click.self="obsidianWorkout = null">
-          <div v-sheet-drag="() => (obsidianWorkout = null)" class="modal-panel glass-panel max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 sm:rounded-3xl sm:p-6" role="dialog" aria-modal="true" :aria-label="t('obsidian.title')">
+          <div v-sheet-drag="() => (obsidianWorkout = null)" class="modal-panel glass-panel max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-4 pt-6 sm:rounded-3xl sm:p-6" role="dialog" aria-modal="true" :aria-label="t('obsidian.title')">
               <div class="mb-4 flex items-start justify-between gap-3">
                   <div>
                       <h3 class="display text-2xl text-white">{{ t('obsidian.title') }}</h3>
                       <p class="mt-1 font-mono text-[11px] text-slate-400">{{ formatDate(obsidianWorkout.date, { weekday: 'short', day: '2-digit', month: 'short' }) }} · {{ t('obsidian.subtitle') }}</p>
                   </div>
-                  <button type="button" @click="obsidianWorkout = null" class="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                  <button type="button" @click="obsidianWorkout = null" class="sheet-close" :aria-label="t('common.close')">✕</button>
               </div>
 
               <!-- Session-Code pro Einheit -->

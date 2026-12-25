@@ -12,13 +12,13 @@ const { confirmFinish } = app;
 <template>
   <transition name="sheet">
       <div v-if="finishModal.open" class="fixed inset-0 z-50 flex items-end justify-center bg-ink/85 sm:items-center" @click.self="finishModal.open = false">
-          <form v-sheet-drag:handle="() => (finishModal.open = false)" @submit.prevent="confirmFinish" class="glass-panel modal-panel max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl p-6 sm:rounded-3xl sm:p-8" role="dialog" aria-modal="true" :aria-label="isEditing ? `${t('finish.titleSave')} ${t('finish.titleSaveAccent')}` : `${t('finish.titleFinish')} ${t('finish.titleAccent')}`">
+          <form v-sheet-drag:handle="() => (finishModal.open = false)" @submit.prevent="confirmFinish" class="glass-panel modal-panel max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl p-4 pt-6 sm:rounded-3xl sm:p-8" role="dialog" aria-modal="true" :aria-label="isEditing ? `${t('finish.titleSave')} ${t('finish.titleSaveAccent')}` : `${t('finish.titleFinish')} ${t('finish.titleAccent')}`">
               <div class="mb-5 flex items-start justify-between">
                   <div>
                       <h3 class="text-2xl display text-white">{{ isEditing ? t('finish.titleSave') : t('finish.titleFinish') }} <span class="text-accent">{{ isEditing ? t('finish.titleSaveAccent') : t('finish.titleAccent') }}</span></h3>
                       <p class="mt-1 font-mono text-tiny caps tracking-widest text-slate-400">{{ t('finish.summary', { sets: tn('units.sets', session.sets.length), exercises: tn('units.exercises', sessionSummary.exercises) }) }}</p>
                   </div>
-                  <button type="button" @click="finishModal.open = false" class="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                  <button type="button" @click="finishModal.open = false" class="sheet-close" :aria-label="t('common.close')">✕</button>
               </div>
 
               <label class="label-xs mb-2">{{ t('finish.howHard') }} <span class="normal-case tracking-normal text-slate-500">{{ t('finish.sessionRpe') }}</span></label>

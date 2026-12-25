@@ -12,7 +12,6 @@ const { activateProgram, openProgramEditor } = app;
 
 <template>
   <div v-if="otherPrograms.length" data-test="plan-own">
-      <h3 class="mb-3 display text-white">{{ t('plan.myPrograms') }}</h3>
       <div class="space-y-2">
           <div v-for="p in otherPrograms" :key="p.id" class="glass-panel flex items-center justify-between gap-3 rounded-2xl p-4">
               <div class="min-w-0">

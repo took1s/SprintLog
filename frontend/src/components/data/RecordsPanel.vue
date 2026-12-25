@@ -12,9 +12,9 @@ const { openProgress } = app;
 </script>
 
 <template>
-  <div class="space-y-3">
+  <div class="rec-list">
       <p v-if="recordList.some((r) => r.gym)" class="px-1 text-[11px] leading-snug text-slate-400">{{ t('records.perGym') }}</p>
-      <button v-for="r in recordList" :key="r.key + (r.gym ?? '')" @click="openProgress(r.key)" class="glass-panel flex w-full items-center justify-between rounded-2xl p-4 text-left transition-all hover:border-accent/40">
+      <button v-for="r in recordList" :key="r.key + (r.gym ?? '')" @click="openProgress(r.key)" class="rec-row">
           <div class="min-w-0">
               <div class="flex min-w-0 items-center gap-2">
                   <span class="truncate font-bold text-white">{{ exerciseName(r.exerciseId, r.name) }}</span>
@@ -34,10 +34,17 @@ const { openProgress } = app;
                   <span v-if="r.maxDistance && r.trackingType === 'DistanceTime'">{{ t('records.maxDistance', { value: formatNumber(r.maxDistance.value) }) }}</span>
               </div>
           </div>
-          <div class="ml-3 text-right">
-              <div class="font-mono text-sm font-black text-yellow-400">{{ recordHeadline(r) }}</div>
+          <div class="ml-3 flex-shrink-0 text-right">
+              <div class="font-mono text-base font-black text-yellow-400">{{ recordHeadline(r) }}</div>
               <div class="font-mono text-tiny text-slate-500">{{ formatDate(recordDate(r), { day: '2-digit', month: 'short', year: '2-digit' }) }}</div>
           </div>
       </button>
   </div>
 </template>
+
+<style scoped>
+/* Eine Liste statt vieler gleicher Karten: nur Trennlinien */
+.rec-row { display: flex; width: 100%; min-height: 4rem; align-items: center; justify-content: space-between; border-bottom: 1px solid rgb(var(--c-fg) / 0.14); padding: 0.75rem 0; text-align: left; }
+.rec-row:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
+.rec-list > :first-child { padding-top: 0; }
+</style>

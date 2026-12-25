@@ -38,15 +38,15 @@ function use(tpl: LibraryTemplate) {
       <div v-if="libraryOpen" class="fixed inset-0 z-[70] flex items-end justify-center bg-ink/80 sm:items-center" @click.self="routines.closeLibrary()" @keydown.esc.stop="routines.closeLibrary()">
           <section v-sheet-drag:handle="() => routines.closeLibrary()" class="glass-panel modal-panel flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl"
                    role="dialog" aria-modal="true" aria-labelledby="library-title" data-test="routine-library">
-              <div class="flex items-start justify-between gap-3 px-6 pb-2 pt-6">
+              <div class="flex items-start justify-between gap-3 px-4 pb-2 pt-6">
                   <div class="min-w-0">
                       <h2 id="library-title" class="display mt-1 text-2xl leading-tight text-white">{{ t('routineLibrary.title') }}</h2>
                       <p class="mt-1 text-xs leading-snug text-slate-400">{{ t('routineLibrary.intro') }}</p>
                   </div>
-                  <button type="button" @click="routines.closeLibrary()" class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                  <button type="button" @click="routines.closeLibrary()" class="sheet-close" :aria-label="t('common.close')">✕</button>
               </div>
 
-              <ul class="stagger flex-1 space-y-2 overflow-y-auto px-6 pb-6 pt-2">
+              <ul class="stagger flex-1 space-y-2 overflow-y-auto px-4 pb-6 pt-2">
                   <li v-for="v in items" :key="v.tpl.id" class="lib-card" :class="{ 'is-open': open === v.tpl.id }" :data-template="v.tpl.id">
                       <button type="button" class="flex w-full items-start gap-3 p-3 text-left" :aria-expanded="open === v.tpl.id" @click="open = open === v.tpl.id ? null : v.tpl.id">
                           <span class="lib-icon" :data-kind="v.tpl.kind" aria-hidden="true">

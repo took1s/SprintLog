@@ -8,6 +8,7 @@ import { useAppStore, type DataPage } from '@/stores/app';
 import { useAiStore } from '@/stores/ai';
 import { useSwipeNav } from '@/lib/scrub';
 import CoachHint from '@/components/CoachHint.vue';
+import SubPage from '@/components/SubPage.vue';
 import Spinner from '@/components/Spinner.vue';
 import DataTiles from './DataTiles.vue';
 import ObsidianModal from './ObsidianModal.vue';
@@ -29,12 +30,12 @@ const loaders = {
 } as const;
 const lazy = (name: keyof typeof loaders) => defineAsyncComponent(loaders[name] as () => Promise<Component>);
 
-interface Page { parts: Component[]; /** Überschrift, wenn der Inhalt keine eigene hat. */ title?: boolean; /** Lebt von erfassten Einheiten. */ workouts?: boolean }
+interface Page { parts: Component[]; /** Lebt von erfassten Einheiten. */ workouts?: boolean }
 const PAGES: Record<DataPage, Page> = {
-  overview: { parts: [lazy('overview')], title: true, workouts: true },
-  history: { parts: [lazy('history')], title: true, workouts: true },
-  progress: { parts: [lazy('progress')], title: true, workouts: true },
-  records: { parts: [lazy('records')], title: true, workouts: true },
+  overview: { parts: [lazy('overview')], workouts: true },
+  history: { parts: [lazy('history')], workouts: true },
+  progress: { parts: [lazy('progress')], workouts: true },
+  records: { parts: [lazy('records')], workouts: true },
   // Plan-Tage, geplante Einheiten und Routinen gibt es auch ohne erfasste Einheiten
   calendar: { parts: [lazy('calendar')] },
   ai: { parts: [lazy('ai')] },
@@ -55,10 +56,11 @@ onMounted(() => {
 /** Die Analyse gibt es nur, wenn der Server einen API-Key hat. */
 const page = computed(() => (dataPage.value === 'ai' && !ai.enabled ? null : dataPage.value));
 const current = computed(() => (page.value ? PAGES[page.value] : null));
+const title = computed(() => (!page.value ? '' : page.value === 'watch' ? t('watch.title') : t(`data.pages.${page.value}`)));
 
 // Weg zurück: Rekorde -> Übung -> zurück zu den Rekorden, jeweils an die alte Stelle
 const trail: { page: DataPage | null; y: number }[] = [];
-const backButton = useTemplateRef<HTMLButtonElement>('backButton');
+const content = useTemplateRef<InstanceType<typeof SubPage>>('content');
 let returnTo: number | null = null;
 watch(page, async (next, before) => {
   const y = returnTo ?? 0;
@@ -67,7 +69,7 @@ watch(page, async (next, before) => {
   returnTo = null;
   await nextTick();
   window.scrollTo(0, y);
-  if (next) backButton.value?.focus({ preventScroll: true });
+  if (next) content.value?.focus();
   else document.querySelector<HTMLElement>(`[data-section="${before}"]`)?.focus({ preventScroll: true });
 });
 function back() {
@@ -77,19 +79,12 @@ function back() {
 }
 
 // Nach rechts wischen = zurück
-const content = useTemplateRef<HTMLElement>('content');
-useSwipeNav(content, (dir) => { if (dir < 0) back(); });
+useSwipeNav(computed(() => (content.value?.$el as HTMLElement | undefined) ?? null), (dir) => { if (dir < 0) back(); });
 </script>
 
 <template>
   <section>
-    <div v-if="page && current" :key="page" ref="content" class="data-page swipe-nav" :data-page="page" data-test="data-page">
-      <button ref="backButton" type="button" class="data-back" data-back data-test="data-back" @click="back">
-        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 6l-6 6 6 6"/></svg>
-        {{ t('data.back') }}
-      </button>
-      <h2 v-if="current.title" class="display mb-4 text-3xl text-white">{{ t(`data.pages.${page as 'overview' | 'history' | 'progress' | 'records'}`) }}</h2>
-
+    <SubPage v-if="page && current" :key="page" ref="content" :title="title" test="data-back" class="swipe-nav" :data-page="page" data-test="data-page" @back="back">
       <Spinner v-if="loadingHistory && (current.workouts || page === 'calendar')" />
       <div v-else-if="current.workouts && !allWorkouts.length" class="glass-panel rounded-2xl px-6 py-12 text-center">
         <p class="font-mono text-sm caps tracking-widest text-slate-400">{{ t('data.empty') }}</p>
@@ -104,7 +99,7 @@ useSwipeNav(content, (dir) => { if (dir < 0) back(); });
         </button>
         <component :is="part" v-for="(part, i) in current.parts" :key="i" />
       </template>
-    </div>
+    </SubPage>
 
     <DataTiles v-else @open="dataPage = $event"><CoachHint id="data" /></DataTiles>
     <ObsidianModal />
@@ -112,10 +107,6 @@ useSwipeNav(content, (dir) => { if (dir < 0) back(); });
 </template>
 
 <style scoped>
-.data-back { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.25rem; margin: -0.5rem 0 0.75rem -0.375rem; padding-right: 0.75rem; font-size: 16px; font-weight: 600; color: rgb(var(--c-fg-2)); }
-.data-back:focus-visible, .data-weeks:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
 .data-weeks { display: flex; min-height: 3.25rem; width: 100%; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; border: solid rgb(var(--c-fg) / 0.14); border-width: 1px 0; text-align: left; font-size: 16px; font-weight: 600; color: rgb(var(--c-fg)); }
-/* Die Seite ist schon der Rahmen: keine Karte um den ganzen Inhalt */
-.data-page > section.glass-panel { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
-.data-page > section + section { margin-top: 2.5rem; }
+.data-weeks:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
 </style>

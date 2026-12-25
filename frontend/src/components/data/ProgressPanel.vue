@@ -141,7 +141,7 @@ function toList() {
 <template>
   <div class="space-y-5">
     <!-- Gewählte Übung -->
-    <section ref="hero" class="glass-panel rounded-3xl p-5 sm:p-6" data-test="progress-hero">
+    <section ref="hero" data-test="progress-hero">
       <template v-if="progressRecord">
         <div class="flex items-start justify-between gap-3">
           <button type="button" class="prog-title group min-w-0 text-left" @click="toList" :aria-label="t('progress.changeExercise')">
@@ -172,7 +172,7 @@ function toList() {
         </p>
 
         <!-- Kennzahl -->
-        <div v-if="progressMetrics.length > 1" class="no-scrollbar -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
+        <div v-if="progressMetrics.length > 1" class="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4">
           <button v-for="m in progressMetrics" :key="m.key" type="button" @click="progress.metric = m.key"
                   class="chip flex-shrink-0" :class="progressMetric.key === m.key ? 'chip-active' : 'chip-idle'" :aria-pressed="progressMetric.key === m.key">
             {{ t(`progress.metrics.${m.key}`) }}
@@ -180,7 +180,7 @@ function toList() {
         </div>
 
         <!-- Studio (nur Maschinen, die in mehreren Studios trainiert wurden) -->
-        <div v-if="gymOptions.length" class="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 sm:-mx-6 sm:px-6" data-test="progress-gyms">
+        <div v-if="gymOptions.length" class="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4" data-test="progress-gyms">
           <button type="button" class="chip flex-shrink-0" :class="!gymFilter ? 'chip-active' : 'chip-idle'" :aria-pressed="!gymFilter" @click="gymPick = 'all'">{{ t('gym.all') }}</button>
           <button v-for="g in gymOptions" :key="g.key" type="button" class="chip flex-shrink-0" :class="gymFilter === g.key ? 'chip-active' : 'chip-idle'"
                   :aria-pressed="gymFilter === g.key" @click="gymPick = g.key" :data-gym="g.name">{{ g.name }}</button>
@@ -241,7 +241,7 @@ function toList() {
     </section>
 
     <!-- Alle Übungen -->
-    <section ref="list" class="glass-panel rounded-3xl p-5 sm:p-6" data-test="progress-list">
+    <section ref="list" data-test="progress-list">
       <div class="flex items-baseline justify-between gap-3">
         <h3 class="display text-lg text-white">{{ t('progress.all') }}</h3>
         <span class="font-mono text-xs text-slate-500">{{ trends.length }}</span>
@@ -254,7 +254,7 @@ function toList() {
                class="cyber-input w-full rounded-xl py-3 pl-10 pr-3 text-sm outline-none" data-test="progress-search" />
       </label>
 
-      <div class="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
+      <div class="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
         <button v-for="s in SORTS" :key="s" type="button" class="chip flex-shrink-0" :class="sort === s ? 'chip-active' : 'chip-idle'"
                 :aria-pressed="sort === s" @click="sort = s">{{ t(`progress.sort.${s}`) }}</button>
       </div>

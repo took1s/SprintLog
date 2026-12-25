@@ -297,6 +297,7 @@
   --c-today: 120 173 255;
   --c-top: 23 57 138;
   --c-sheet: 13 27 69;
+  --modal-bg: rgb(var(--c-sheet));
   --c-glass: 10 21 56;
 }
 
@@ -334,6 +335,7 @@
   --accent-ring: var(--c-accent-text);
   --c-top: 211 222 236;
   --c-sheet: 251 252 254;
+  --modal-bg: rgb(var(--c-sheet));
   --c-glass: 246 249 253;
   --c-status: 84 104 142;
   --c-today: 26 71 196;
@@ -380,6 +382,7 @@
   --c-today: 255 74 63;
   --c-top: 74 18 28;
   --c-sheet: 29 10 15;
+  --modal-bg: rgb(var(--c-sheet));
   --c-glass: 26 9 13;
 }
 

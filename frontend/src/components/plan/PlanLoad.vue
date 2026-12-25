@@ -13,8 +13,7 @@ const acwrPos = computed(() => Math.min(100, Math.max(0, (((loadInfo.value.ratio
 
 <template>
   <div data-test="plan-load" class="glass-panel rounded-3xl p-5">
-      <div class="mb-3 flex items-center justify-between">
-          <h3 class="display text-white">{{ t('plan.trainingLoad') }}</h3>
+      <div class="mb-4 flex">
           <span class="rounded-full border px-3 py-1 text-micro font-black caps tracking-widest" :class="zoneClass(loadZone.tone)">{{ loadZone.label }}</span>
       </div>
       <div class="mb-3 grid grid-cols-3 gap-3 text-center">
