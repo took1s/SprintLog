@@ -70,6 +70,8 @@ export const userKeys = (userId: number) => ({
   hints: `${PREFIX}:${userId}:hints`,
   /** Kopie der Einwilligungen (Nachweis liegt im Konto). */
   consents: `${PREFIX}:${userId}:consents`,
+  /** Übungskarte öffnet sich vor neuen Übungen von selbst: an/aus und schon gezeigte Übungen. */
+  guide: `${PREFIX}:${userId}:guide`,
   routinePlayer: `${PREFIX}:${userId}:routinePlayer`,
   favoritesPending: `${PREFIX}:${userId}:favoritesPending`,
   schedulePending: `${PREFIX}:${userId}:schedulePending`,

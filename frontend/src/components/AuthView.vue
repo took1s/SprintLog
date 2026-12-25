@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useAppStore } from '@/stores/app';
 import { t, locale, setLocale, SUPPORTED_LOCALES } from '@/i18n';
-import { activeScheme, appearance, setScheme } from '@/lib/theme';
+import { activeScheme, appearance, setScheme, setSkyMode } from '@/lib/theme';
 import { useConsentStore } from '@/stores/consent';
 
 const app = useAppStore();
@@ -37,7 +37,10 @@ const strength = computed(() => {
 });
 
 function onKey(e: KeyboardEvent) { capsLock.value = e.getModifierState?.('CapsLock') ?? false; }
-function toggleScheme() { setScheme(activeScheme.value === 'dark' ? 'light' : 'dark'); }
+function toggleScheme() {
+  if (appearance.value.theme === 'redmoon') { setSkyMode('day'); return; } // Roter Mond ist immer dunkel
+  setScheme(activeScheme.value === 'dark' ? 'light' : 'dark');
+}
 import BrandMark from '@/components/BrandMark.vue';
 </script>
 

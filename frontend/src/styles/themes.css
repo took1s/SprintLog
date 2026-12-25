@@ -1,7 +1,7 @@
 /*
  * SprintLog - Design-Tokens für alle Themes.
  *
- * Aufbau: <html data-theme="matchday|pitch|clean|midnight|mono|striker|halloween" data-scheme="light|dark">
+ * Aufbau: <html data-theme="sky|redmoon|matchday|pitch|clean|midnight|mono|striker|halloween" data-scheme="light|dark">
  *   - data-theme bestimmt den Charakter (Schriften, Radien, Effekte),
  *   - data-scheme die Farben (hell/dunkel; "auto" wird in lib/theme.ts aufgelöst).
  *
@@ -61,9 +61,11 @@
 }
 
 /*
- * Matchday (Standard) - ruhig und nativ: Systemschrift (SF auf dem iPhone), Satzschreibung statt Versalien,
+ * Himmel (Standard: Auto/Tag/Nacht), Roter Mond und Matchday - gleicher Charakter, andere Farben: ruhig und nativ: Systemschrift (SF auf dem iPhone), Satzschreibung statt Versalien,
  * neutrale Flächen; Lime nur für die eine Hauptaktion, den aktiven Tab und Fortschritt.
  */
+[data-theme='sky'],
+[data-theme='redmoon'],
 [data-theme='matchday'] {
   --font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', Inter, 'Segoe UI', Roboto, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter Variable', Inter, 'Segoe UI', Roboto, sans-serif;
@@ -179,7 +181,7 @@
   --btn-tracking: 0.08em;
 }
 
-[data-theme] { --accent-ring: var(--c-accent); }
+[data-theme] { --accent-ring: var(--c-accent); --c-today: var(--accent-ring); }
 
 /* ============================== Farben ============================== */
 
@@ -249,6 +251,150 @@
   --backdrop: rgb(14 19 17 / 0.45);
   --glow: none;
   --accent-ring: 52 110 0;
+}
+
+/* H · Himmel (Standard) - Nachtblau mit Weiß als Hauptaktion, tagsüber heller Himmel. Koralle nur für "heute".
+   --c-today: heutiger Tag; --c-ground/-2, --c-line: Boden und Feldlinie der Szene (SkyScene.vue) */
+[data-theme='sky'][data-scheme='dark'] {
+  --heat2-text: var(--c-on-accent);
+  color-scheme: dark;
+  --c-bg: 6 13 36;
+  --c-surface: 16 28 64;
+  --c-surface-2: 22 36 78;
+  --c-fg: 243 247 255;
+  --c-fg-2: 212 222 244;
+  --c-muted: 169 184 220;
+  --c-subtle: 146 162 202;
+  --c-faint: 84 100 144;
+  --c-well: 0 0 0;
+  --c-accent: 243 247 255;
+  --c-accent-text: 172 200 255;
+  --c-on-accent: 10 22 56;
+  --c-danger: 255 110 118;
+  --c-danger-text: 255 142 148;
+  --c-success: 64 214 150;
+  --c-success-text: 94 226 170;
+  --c-warn: 255 176 72;
+  --c-warn-text: 255 192 108;
+  --c-gold: 255 210 60;
+  --c-gold-text: 255 220 100;
+  --c-gym: 160 150 255;
+  --c-gym-text: 186 178 255;
+  --panel-bg: rgb(var(--c-surface));
+  --panel-border: rgb(var(--c-fg) / 0.07);
+  --panel-shadow: none;
+  --modal-bg: rgb(var(--c-surface-2));
+  --backdrop: rgb(2 5 16 / 0.7);
+  --glow: none;
+  --accent-ring: var(--c-accent-text);
+  --c-today: 255 100 108;
+  --c-ground: 21 41 106;
+  --c-ground-2: 6 13 36;
+  --c-line: 255 255 255;
+}
+
+[data-theme='sky'][data-scheme='light'] {
+  color-scheme: light;
+  --c-bg: 233 241 251;
+  --c-surface: 255 255 255;
+  --c-surface-2: 255 255 255;
+  --c-fg: 8 18 48;
+  --c-fg-2: 30 44 84;
+  --c-muted: 72 88 128;
+  --c-subtle: 88 104 144;
+  --c-faint: 158 172 204;
+  --c-well: 198 214 238;
+  --c-accent: 14 32 84;
+  --c-accent-text: 24 78 190;
+  --c-on-accent: 255 255 255;
+  --c-danger: 212 34 52;
+  --c-danger-text: 184 24 42;
+  --c-success: 14 142 92;
+  --c-success-text: 4 114 74;
+  --c-warn: 212 114 0;
+  --c-warn-text: 156 78 0;
+  --c-gold: 176 116 4;
+  --c-gold-text: 146 90 4;
+  --c-gym: 98 80 230;
+  --c-gym-text: 84 62 205;
+  --heat3-text: var(--c-on-accent);
+  --panel-bg: rgb(var(--c-surface));
+  --panel-border: rgb(var(--c-fg) / 0.07);
+  --panel-shadow: 0 1px 2px rgb(8 18 48 / 0.05);
+  --modal-bg: rgb(var(--c-surface));
+  --backdrop: rgb(8 18 48 / 0.42);
+  --glow: none;
+  --accent-ring: var(--c-accent-text);
+  --c-ground: 21 41 106;
+  --c-ground-2: 6 13 36;
+  --c-line: 255 255 255;
+  --c-today: 206 34 58;
+}
+
+/* Feste Farben der Szene und der Vorschau in den Einstellungen; was sich mit der Uhrzeit ändert, rechnet lib/sky.ts */
+:root {
+  --c-sky-white: 255 255 255;
+  --c-sky-top: 74 130 206;
+  --c-sun: 255 244 214;
+  --c-sun-low: 255 174 104;
+  --c-moon-shade: 206 220 246;
+  --c-crater: 132 154 204;
+  --c-red-1: 255 138 112;
+  --c-red-2: 236 58 46;
+  --c-red-3: 150 14 26;
+  /* Hantelscheibe in «Тренировка»: Gummi bleibt auch am Tag dunkel; Nabe = Hauptaktion des Themes */
+  --c-plate: 20 22 26;
+  --c-plate-2: 38 41 47;
+  --c-plate-shine: 104 109 118;
+  --c-plate-text: 236 238 242;
+  --c-plate-hub: var(--c-accent);
+  --c-plate-on-hub: var(--c-on-accent);
+}
+[data-theme='sky'] { --c-plate: 16 26 54; --c-plate-2: 27 41 78; --c-plate-shine: 107 127 174; --c-plate-hub: 255 255 255; --c-plate-on-hub: 10 22 56; }
+[data-theme='redmoon'] { --c-plate-hub: 222 220 221; --c-plate-on-hub: 22 3 5; }
+[data-theme='redmoon'] { --c-crater: 96 8 16; }
+.sky-swatch { --sw-1: 127 178 236; --sw-2: 220 236 253; --sw-3: 21 41 106; --sw-orb: 255 244 214; }
+.sky-swatch[data-mode='auto'] { --sw-2: 12 26 68; }
+.sky-swatch[data-mode='night'] { --sw-1: 4 10 34; --sw-2: 24 46 108; --sw-orb: 226 236 252; }
+.sky-swatch[data-mode='red'] { --sw-1: 5 2 6; --sw-2: 42 9 17; --sw-3: 60 14 24; --sw-orb: 236 58 46; }
+
+/* R · Roter Mond - fast Schwarz, warmes Rot; immer dunkel */
+[data-theme='redmoon'] {
+  --heat3-text: var(--c-on-accent);
+  color-scheme: dark;
+  --c-bg: 8 3 5;
+  --c-surface: 30 12 17;
+  --c-surface-2: 42 18 24;
+  --c-fg: 255 243 241;
+  --c-fg-2: 236 214 213;
+  --c-muted: 201 169 172;
+  --c-subtle: 176 142 146;
+  --c-faint: 112 76 82;
+  --c-well: 0 0 0;
+  --c-accent: 255 74 63;
+  --c-accent-text: 255 124 114;
+  --c-on-accent: 22 3 5;
+  --c-danger: 255 120 150;
+  --c-danger-text: 255 150 174;
+  --c-success: 78 214 146;
+  --c-success-text: 104 226 166;
+  --c-warn: 255 176 72;
+  --c-warn-text: 255 192 108;
+  --c-gold: 255 206 70;
+  --c-gold-text: 255 216 104;
+  --c-gym: 226 160 255;
+  --c-gym-text: 234 184 255;
+  --panel-bg: rgb(var(--c-surface));
+  --panel-border: rgb(var(--c-fg) / 0.07);
+  --panel-shadow: none;
+  --modal-bg: rgb(var(--c-surface-2));
+  --backdrop: rgb(4 0 1 / 0.74);
+  --glow: none;
+  --accent-ring: var(--c-accent-text);
+  --c-today: 255 74 63;
+  --c-ground: 42 10 17;
+  --c-ground-2: 8 3 5;
+  --c-line: 255 106 92;
 }
 
 /* M · Matchday - Graphit ohne Farbstich, Kreideweiß, Lime nur als Signal */

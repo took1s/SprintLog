@@ -8,6 +8,7 @@ import { useAppStore } from '@/stores/app';
 import { useAthleteStore } from '@/stores/athlete';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { useHealthStore } from '@/stores/health';
+import { useProteinVisible } from '@/stores/proteinVisible';
 import AppIcon from '../AppIcon.vue';
 import TeamIcon from '../TeamIcon.vue';
 
@@ -26,7 +27,7 @@ const proteinPct = computed(() => (protein.value.target ? Math.min(100, Math.rou
 const { football } = storeToRefs(useOnboardingStore());
 /** Der erste Testtag ergibt erst Sinn, wenn jemand ein paar Mal trainiert hat. */
 const FIRST_TESTS_AFTER = 3;
-const showProtein = computed(() => app.settings.showProtein || athlete.proteinEntries.some((e) => e.pending !== 'delete') || athlete.daily.some((d) => (d.proteinG ?? 0) > 0));
+const showProtein = useProteinVisible();
 const testsDue = computed(() => football.value && (due.value.state === 'due' || due.value.state === 'overdue' || (due.value.state === 'none' && app.allWorkouts.length >= FIRST_TESTS_AFTER)));
 const watch = computed(() => health.offers[0] ?? null);
 const any = computed(() => showProtein.value || matchDue.value || teamDue.value || testsDue.value || !!testDay.value || !!watch.value);
@@ -37,7 +38,7 @@ async function logTraining(rpe: number) {
   askRpe.value = false;
   await health.logAsTraining(watch.value, rpe);
 }
-function openAthlete() { app.tab = 'Data'; app.dataTab = 'athlete'; }
+function openBody() { app.tab = 'Data'; app.dataPage = 'body'; }
 </script>
 
 <template>
@@ -47,7 +48,7 @@ function openAthlete() { app.tab = 'Data'; app.dataTab = 'athlete'; }
           <span class="todo-icon" aria-hidden="true">
               <svg viewBox="0 0 36 36" class="h-9 w-9 -rotate-90"><circle cx="18" cy="18" r="14" class="todo-ring-track" /><circle cx="18" cy="18" r="14" class="todo-ring-fill" :style="{ strokeDasharray: 88, strokeDashoffset: 88 * (1 - proteinPct / 100) }" /></svg>
           </span>
-          <button type="button" class="min-w-0 flex-1 text-left" @click="openAthlete">
+          <button type="button" class="min-w-0 flex-1 text-left" @click="openBody">
               <span class="block text-sm font-bold text-white">{{ t('body.protein') }}</span>
               <span class="block font-mono text-[11px] text-slate-400">{{ protein.today }}<template v-if="protein.target"> / {{ protein.target.goal }}</template> g</span>
           </button>

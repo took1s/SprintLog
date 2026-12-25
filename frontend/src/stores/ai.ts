@@ -467,14 +467,16 @@ export const useAiStore = defineStore('ai', () => {
 
   async function pushProfile(): Promise<boolean> {
     if (!profile.value.pending || !deviceOnline.value) return false;
-    const { pending: _pending, updatedAt: _updated, ...body } = profile.value;
+    const sent = profile.value;
+    const { pending: _pending, updatedAt: _updated, ...body } = sent;
     try {
       const saved = await app.api().put<AthleteProfile>('/api/profile/athlete', body);
+      if (profile.value !== sent) return false; // inzwischen erneut geändert: die neue Fassung bleibt ausstehend
       profile.value = { ...emptyProfile(), ...saved, pending: false };
       persistProfile();
       return true;
     } catch (e) {
-      if (isApiError(e) && !e.isNetwork && !e.isRetryable) {
+      if (isApiError(e) && !e.isNetwork && !e.isRetryable && profile.value === sent) {
         // Vom Server abgelehnt: lokale Änderung verwerfen statt ewig zu wiederholen
         profile.value = { ...profile.value, pending: false };
         persistProfile();
@@ -488,7 +490,9 @@ export const useAiStore = defineStore('ai', () => {
     if (!app.isAuthenticated || !deviceOnline.value) return;
     try {
       if (profile.value.pending) { await pushProfile(); return; }
+      const before = profile.value;
       const fresh = await app.api().get<AthleteProfile>('/api/profile/athlete');
+      if (profile.value !== before) return; // während des Ladens geändert
       profile.value = { ...emptyProfile(), ...fresh };
       persistProfile();
     } catch { /* offline: lokale Kopie bleibt */ }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Diese Woche auf einen Blick (Mo-So): Trainings- und Spieltage des Plans, erfasste Einheiten, Zusatz-Einheiten und
-// Routinen als Punkte. Tippen zeigt den Tag in einer Zeile darunter.
+// Diese Woche auf einen Blick (Mo-So): ein Balken je Tag - voll = trainiert, halb = geplant, gold = Spiel, farbig = heute.
+// Datum, Mannschaftstraining, Zusatz-Einheiten und Routinen zeigt ein Tipp in der Zeile darunter.
 import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { intlLocale, t, tn } from '@/i18n';
@@ -11,6 +11,7 @@ import { indexByDay } from '@/lib/calendar';
 import { addDays, parseDay, routinesOnDay } from '@/lib/routines';
 import { isTeamDay, kindOf, weekdayOf } from '@/lib/schedule';
 import { mdLabel } from '@/lib/matchDay';
+import { mdWhen } from '@/lib/matchDayText';
 
 const app = useAppStore();
 const routines = useRoutinesStore();
@@ -46,13 +47,15 @@ const selected = ref<string | null>(null);
 /** Zeile unter der Leiste nur für einen anderen Tag - heute erklärt die Tageskarte darunter schon alles. */
 const shown = computed(() => (selected.value && selected.value !== today.value ? days.value.find((d) => d.day === selected.value) ?? null : null));
 function pick(day: string) { selected.value = selected.value === day ? null : day; }
+/** Balken: was war oder kommt. Heute hat immer die eigene Farbe. */
+const bar = (d: (typeof days.value)[number]) => (d.isToday ? 'is-now' : d.match || d.kind === 'match' ? 'is-match' : d.sessions ? 'is-done' : !d.past && (d.kind === 'training' || d.extra || d.team) ? 'is-training' : '');
 const name = (d: Date) => d.toLocaleDateString(intlLocale(), { weekday: 'short' }).replace('.', '').slice(0, 2);
 const longName = (d: Date) => d.toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
 
 function describe(d: (typeof days.value)[number]): string {
   const parts: string[] = [d.kind === 'match' ? t('week.match') : d.kind === 'training' ? t('week.training') : t('week.rest')];
   if (d.team) parts.push(t('week.team'));
-  if (d.md && d.md !== 'MD') parts.push(d.md);
+  if (mdWhen(d.md)) parts.push(mdWhen(d.md));
   if (d.sessions) parts.push(tn('week.done', d.sessions));
   if (d.extra) parts.push(t('week.extra', { title: d.extra.title }));
   if (d.routinesDue) parts.push(t('week.routines', { done: d.routinesDone, total: d.routinesDue }));
@@ -65,15 +68,10 @@ function describe(d: (typeof days.value)[number]): string {
       <div class="week-strip" role="group" :aria-label="t('week.aria')">
           <button v-for="d in days" :key="d.day" type="button" class="week-day" :class="{ 'is-today': d.isToday, 'is-past': d.past, 'is-selected': (selected ?? today) === d.day }"
                   :aria-pressed="(selected ?? today) === d.day" :aria-label="`${longName(d.date)}: ${describe(d)}`" :data-day="d.day" @click="pick(d.day)">
+              <span class="week-bar" :class="bar(d)" aria-hidden="true"></span>
               <span class="week-day-name" aria-hidden="true">{{ name(d.date) }}</span>
-              <span class="week-day-num" aria-hidden="true">{{ d.date.getDate() }}</span>
-              <!-- Mikrozyklus bis zum Spiel: MD-2, MD-1, Spiel, MD+1 - so liest ein Fußballer seine Woche -->
-              <span class="week-md" :class="{ 'is-match': d.md === 'MD' }" aria-hidden="true">{{ d.md === 'MD' ? t('week.matchShort') : d.md ?? '' }}</span>
-              <span class="week-dots" aria-hidden="true">
-                  <i v-if="d.sessions || d.match" class="week-dot" :class="d.match ? 'is-match' : 'is-done'"></i>
-                  <i v-else-if="d.kind === 'training' || d.extra" class="week-dot is-training"></i>
-                  <i v-if="d.team" class="week-dot is-team"></i>
-              </span>
+              <!-- Nur das Spiel ist markiert; der Abstand dazu steht in Worten in der Zeile darunter -->
+              <span v-if="d.md === 'MD'" class="week-md" aria-hidden="true">{{ t('week.matchShort') }}</span>
           </button>
       </div>
       <transition name="swap" mode="out-in">

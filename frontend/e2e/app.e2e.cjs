@@ -128,14 +128,31 @@ async function addViaPicker(page, exercise, query = exercise) {
   await page.waitForSelector(`[data-block] h3:text-is("${exercise}")`);
 }
 
-/** Bereich Training öffnen und auf Gym/Platz stellen (ohne laufende Einheit). */
-async function openTraining(page, area = 'Gym') {
+/** «Plan» öffnen; mit page: gleich die Seite hinter der Zeile (program, routines, planned, goals, wellness, load, library, own). */
+async function openPlan(page, section) {
+  await page.click('nav >> text=PLAN');
+  if (section) await page.click(`[data-plan-row=${section}]`);
+}
+
+/** Seite im Datenbereich öffnen, egal ob gerade die Kacheln oder eine andere Seite offen ist. */
+async function openData(page, section) {
+  await page.waitForSelector('[data-test=data-tiles], [data-test=data-page]');
+  while (await page.locator('[data-test=data-page]').count()) await page.click('[data-test=data-back]');
+  await page.click(`[data-section=${section}]`);
+  await page.waitForSelector(`[data-test=data-page][data-page=${section}]`);
+}
+
+/** Übungskatalog im Bereich Training öffnen und auf Gym/Platz stellen (ohne laufende Einheit). */
+async function openCatalog(page, area = 'Gym') {
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  await page.click('[data-test=open-catalog]');
   await page.click(`[data-area=${area}]`);
 }
 
 async function logSet(page, exercise) {
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  await page.waitForSelector('[data-test=open-catalog], [data-test=workout]');
+  if (await page.locator('[data-test=open-catalog]').count()) await page.click('[data-test=open-catalog]');
   await page.click(`h3:text-is("${exercise}")`);
   await page.waitForSelector('button:has-text("Log set")');
   await page.click('button:has-text("Log set")');
@@ -165,11 +182,11 @@ test('register, log gym + field sets, finish -> stored on server with client dat
   assert.ok(history[0].clientId, 'clientId sent for idempotency');
 
   // Auswertungen inkl. Chart.js laufen unter der strikten CSP (Verstöße wären Konsolenfehler).
-  await page.click('[data-subtab=overview]');
+  await openData(page, 'overview');
   await page.waitForSelector('canvas[aria-label="Weekly totals chart"]');
-  await page.click('[data-subtab=progress]');
+  await openData(page, 'progress');
   await page.waitForSelector('canvas[aria-label="Progress chart"]');
-  await page.click('[data-subtab=calendar]');
+  await openData(page, 'calendar');
   await page.waitForSelector('[data-test=calendar-grid] [data-level="4"]'); // heutiger Tag mit den beiden Einheiten
   assert.equal(await page.evaluate(() => window.__cspViolations?.length ?? 0), 0, 'no CSP violations');
   assert.deepEqual(errors, []);
@@ -222,7 +239,7 @@ test('custom exercise, favorites, delete workout', async () => {
   const { page, errors, context } = await newPage();
   const token = await register(page, `custom_${Date.now()}`);
 
-  await openTraining(page);
+  await openCatalog(page);
   await page.fill('input[type=search]', 'Tire Flip');
   await page.click('text=Create "Tire Flip"');
   await page.click('button:has-text("Distance + Time")');
@@ -251,7 +268,7 @@ test('RPE, warm-up, session RPE and notes are saved; editing a workout updates i
   await enableTerms(page);
 
   // Aufwärmsatz + Arbeitssatz mit RPE
-  await openTraining(page);
+  await openCatalog(page);
   await page.click('h3:text-is("Bench Press")');
   await page.fill('#in-weight', '40');
   await page.check('text=Warm-up');
@@ -324,13 +341,14 @@ test('training program: start template, follow the plan day, next day rotates', 
   const { page, errors, context } = await newPage();
   const token = await register(page, `plan_${Date.now()}`);
 
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'library');
   await page.click('div.glass-panel:has(h4:text-is("Full Body Beginner")) >> button:text-is("Start")');
-  await page.waitForSelector('text=Active program');
+  await page.waitForSelector('[data-test=plan-week-line] >> text=Week 1 of');
   const [program] = await api('GET', '/api/programs', token);
   assert.equal(program.isActive, true);
 
-  await page.click('button:has-text("Start Full body A")');
+  await page.waitForSelector('[data-test=plan-day] h2:text-is("Full body A")');
+  await page.click('[data-test=plan-start]');
   await page.waitForSelector('text=0/12');
   await page.click('[data-block] h3:text-is("Barbell Squat")');
   await page.waitForSelector('text=Pick a weight for 10 reps');
@@ -345,8 +363,10 @@ test('training program: start template, follow the plan day, next day rotates', 
   const [workout] = await api('GET', '/api/workouts/history', token);
   assert.equal(workout.programDayId, program.days[0].id);
 
-  await page.click('nav >> text=PLAN');
-  await page.waitForSelector('button:has-text("Start Full body B")');
+  await openPlan(page);
+  await page.waitForSelector('[data-event=logged] h2:text-is("Full body A")');
+  await page.click('[data-plan-row=program]');
+  await page.waitForSelector('[data-program-day][aria-expanded=true] >> text=Full body B');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -358,13 +378,13 @@ test('periodized template: week-1 prescription and notes, set note and RIR are s
   // RIR statt einfacher Worte
   await enableTerms(page, { rir: true });
 
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'library');
   await page.click('button[role=radio]:text-is("Field & prevention")');
   await page.waitForSelector('[data-template=fifa-11-plus]');
   assert.equal(await page.locator('[data-template=gzclp]').count(), 0, 'gym templates are filtered out');
   await page.click('[data-template=hamstring-groin-shield] >> button:text-is("Start")');
-  await page.waitForSelector('text=Active program');
-  await page.click('button:has-text("Start Prevention")');
+  await page.waitForSelector('[data-test=plan-week-line] >> text=Week 1 of');
+  await page.click('[data-test=plan-start]');
 
   // Woche 1 des Nordic-Protokolls: 2 × 5, mit Hinweis
   await page.waitForSelector('text=Partner holds the heels, fall as slowly as possible');
@@ -432,7 +452,33 @@ test('newcomer: questions after registration, a fitting plan, the first set, oth
   assert.equal((await waitFor(async () => { const p = await api('GET', '/api/profile/athlete', token); return p.sport ? p : null; })).sport, 'gym');
   await page.click('[data-test=start-plan]');
   await page.waitForSelector('[data-test=workout]');
+  // Vor der ersten Übung geht die Karte von selbst auf, nach dem Neuladen nicht noch einmal
+  await page.click('[data-test=guide-go]');
+  await page.waitForSelector('[data-test=exercise-info]', { state: 'detached' });
+  await page.reload();
+  await page.waitForSelector('[data-test=workout]');
+  await page.waitForTimeout(900);
+  assert.equal(await page.locator('[data-test=exercise-info]').count(), 0);
   await page.click('[data-test=log-ghost] >> nth=0');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Training: plate, shortcuts and search fit on one screen, the catalog opens on tap and leads back', async () => {
+  const { page, errors, context } = await newPage();
+  await page.setViewportSize({ width: 390, height: 664 }); // iPhone 14 in Safari mit Leisten
+  await register(page, `plate_${Date.now()}`);
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  const find = await page.locator('[data-test=open-catalog]').boundingBox();
+  const bar = await page.locator('[data-test=main-tabs]').boundingBox();
+  assert.ok(find.y + find.height <= bar.y, `search row above the tab bar (${find.y + find.height} <= ${bar.y})`);
+  await page.click('[data-test=open-catalog]');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('type')), 'search');
+  await page.waitForSelector('[data-ex="1"]');
+  await page.click('[data-test=catalog-back]');
+  assert.equal(await page.locator('[data-ex]').count(), 0);
+  await page.click('[data-test=plate]');
+  await page.waitForSelector('[data-test=picker-search]');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -455,20 +501,23 @@ test('football can be switched off and on in the settings: pitch and matches dis
   const username = `sport_${Date.now()}`;
   const token = await register(page, username);
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
-  await page.waitForSelector('[data-test=area-switch]');
+  await page.waitForSelector('[data-test=log-match]');
   await page.click('button[aria-label=Settings]');
   await page.click('[data-sport-option=gym]');
   await page.keyboard.press('Escape');
-  await page.waitForSelector('[data-test=area-switch]', { state: 'detached' });
+  await page.waitForSelector('[data-test=log-match]', { state: 'detached' });
   assert.equal((await waitFor(async () => { const p = await api('GET', '/api/profile/athlete', token); return p.sport ? p : null; })).sport, 'gym');
   await page.reload();
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
-  await page.waitForSelector('[data-test=start-empty]');
+  await page.waitForSelector('[data-test=plate]');
+  assert.equal(await page.locator('[data-test=log-match], [data-test=log-team]').count(), 0);
+  await page.click('[data-test=open-catalog]');
   assert.equal(await page.locator('[data-test=area-switch]').count(), 0);
+  await page.click('[data-test=catalog-back]');
   await page.click('button[aria-label=Settings]');
   await page.click('[data-sport-option=football]');
   await page.keyboard.press('Escape');
-  await page.waitForSelector('[data-test=area-switch]');
+  await page.waitForSelector('[data-test=log-match]');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -477,7 +526,7 @@ test('match without sets is saved, edited and counted; daily check-in is stored'
   const { page, errors, context } = await newPage();
   const token = await register(page, `match_${Date.now()}`);
 
-  await openTraining(page, 'Football');
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
   await page.click('[data-test=log-match]');
   await page.fill('#match-minutes', '80');
   await page.click('[data-match-rpe="8"]');
@@ -503,7 +552,7 @@ test('match without sets is saved, edited and counted; daily check-in is stored'
   assert.equal(history[0].durationSeconds, 5400);
 
   // Check-in
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'wellness');
   await page.click('[data-test=check-in]');
   for (const [field, value] of [['sleep', 4], ['energy', 5], ['soreness', 3], ['mood', 4]]) await page.click(`[data-wellness="${field}-${value}"]`);
   await page.click('button:has-text("Save check-in")');
@@ -532,9 +581,10 @@ test('language: browser language is detected, switching in settings translates t
   await page.click('button[aria-label="Закрыть"]');
   await page.waitForSelector('nav >> text=ПЛАН');
   // Standard-Übungen und Vorlagen werden übersetzt.
-  await openTraining(page);
+  await openCatalog(page);
   await page.waitForSelector('h3:text-is("Жим штанги лёжа")');
   await page.click('nav >> text=ПЛАН');
+  await page.click('[data-plan-row=library]');
   await page.waitForSelector('h4:text-is("Сила для футболиста 2x")');
   // Nach dem Neuladen bleibt die Sprache erhalten.
   await page.reload();
@@ -823,6 +873,7 @@ test('workout UX: exercise info in picker, RPE right after the set, swipe delete
   await page.waitForSelector('[data-test=exercise-info] >> text=Your numbers');
   // Ausführliche Anleitung statt der drei kurzen Hinweise
   assert.deepEqual(await page.$$eval('[data-test=info-howto] [data-howto]', (els) => els.map((el) => el.dataset.howto)), ['setup', 'move', 'mistakes', 'feel', 'start']);
+  assert.match(await page.getAttribute('[data-test=info-video]', 'href'), /^https:\/\/www\.youtube\.com\/results\?search_query=Bench%20Press/);
   await page.click('[data-test=info-slow]');
   assert.equal(await page.getAttribute('[data-test=info-slow]', 'aria-pressed'), 'true');
   await page.click('[data-test=info-pick]');
@@ -891,7 +942,7 @@ test('strength goal: set in the plan tab, synced, next session prefilled from it
   const { page, errors, context } = await newPage();
   const token = await register(page, `goal_${Date.now()}`);
 
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'goals');
   await page.click('[data-test=goal-new]');
   await page.fill('[data-test=goal-search]', 'bench press');
   await page.click('[data-goal-pick="1"]');
@@ -921,17 +972,17 @@ test('hamstring rehab: phase 1 template starts with Askling Extender, bodyweight
   const { page, errors, context } = await newPage();
   const token = await register(page, `rehab_${Date.now()}`);
 
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'library');
   await page.click('button[role=radio]:text-is("Field & prevention")');
   await page.waitForSelector('[data-template=hamstring-rehab-2]');
   await page.waitForSelector('[data-template=hamstring-rehab-3]');
   await page.click('[data-template=hamstring-rehab-1] >> button:text-is("Start")');
-  await page.waitForSelector('text=Active program');
+  await page.waitForSelector('[data-test=plan-week-line] >> text=Week 1 of');
   const [program] = await api('GET', '/api/programs', token);
   assert.equal(program.goal, 'Rehab');
   assert.deepEqual(program.days.map((d) => d.name), ['Strength', 'Bike + Extender']);
 
-  await page.click('button:has-text("Start Strength")');
+  await page.click('[data-test=plan-start]');
   const extender = page.locator('[data-block="258"]');
   await extender.locator('text=Slowly, stop before pain').waitFor();
   assert.equal(await extender.locator('[data-test=ghost-weight]').inputValue(), '0', 'bodyweight starts at 0 kg');
@@ -1053,7 +1104,7 @@ test('offline at the gym: create a custom exercise without internet, it syncs wi
   await context.setOffline(true);
   await page.waitForSelector('text=Offline');
 
-  await openTraining(page);
+  await openCatalog(page);
   await page.fill('input[type=search]', 'Box Landmine Press');
   await page.click('text=Create "Box Landmine Press"');
   await page.click('button:has-text("Create & log")');
@@ -1107,7 +1158,7 @@ test('coach + plan for me: 4 answers start a program with a week plan around the
   assert.ok(program.trainingDays > 0);
 
   // Wochenplan im Plan-Tab bearbeiten: Montag umschalten und speichern
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'program');
   await page.waitForSelector('[data-test=week-schedule]');
   await page.click('[data-test=schedule-edit]');
   const monday = page.locator('[data-test=week-schedule] [data-day="0"]');
@@ -1178,8 +1229,8 @@ test('today follows the weekday, coach replaces the plan day (no double day), pa
   await page.waitForSelector('[data-test=start-panel]');
 
   // Heute laut Wochentag (nicht stur der erste Tag der Reihe)
-  await page.waitForSelector('[data-test=start-plan] >> text=Day today');
-  assert.equal((await page.textContent('[data-test=plan-kicker]')).trim(), 'Today in your plan');
+  await page.waitForSelector('[data-test=today-title] >> text="Day today"'); // Wochentag in Klammern steht nicht in der Überschrift
+  await page.waitForSelector('[data-test=start-plan].today-cta');
 
   // Coach ersetzt den heutigen Plan-Tag: Karte sagt "ersetzt", kein Doppeltag; nach dem Übernehmen Bestätigung + Kalender
   await page.click('[data-test=coach-ask]');
@@ -1199,10 +1250,11 @@ test('today follows the weekday, coach replaces the plan day (no double day), pa
 
   // Start: die Ersatz-Einheit ist der Haupt-Knopf; "Plan-Tag wiederherstellen" macht es rückgängig
   await page.click('nav >> text=HOME');
-  await page.waitForSelector('[data-test=start-replacement] >> text=Lighter legs');
+  await page.waitForSelector('[data-test=start-replacement]');
+  await page.waitForSelector('[data-test=today-title] >> text=Lighter legs');
   assert.equal(await page.locator('[data-test=start-plan]').count(), 0);
   await page.click('[data-test=replacement-undo]');
-  await page.waitForSelector('[data-test=start-plan] >> text=Day today');
+  await page.waitForSelector('[data-test=today-title] >> text="Day today"');
 
   // Schmerz an der Übung: Chip -> Skala -> gespeichert, im Verlauf sichtbar
   await page.click('[data-test=start-plan]');
@@ -1361,14 +1413,14 @@ test('AI coach pro: athlete profile, thorough mode with proposal cards, AI analy
 
   // KI-Analyse im Datenbereich
   await page.click('nav >> text=DATA');
-  await page.click('[data-subtab=ai]');
+  await openData(page, 'ai');
   await page.click('[data-test=ai-analysis-full]');
   await page.waitForSelector('[data-test=ai-report-headline] >> text=Strength is rising');
   assert.equal(await page.locator('[data-status=risk]').count(), 1);
   // Bleibt nach Neuladen, "Besprechen" öffnet den Chat im gründlichen Modus
   await page.reload();
   await page.click('nav >> text=DATA');
-  await page.click('[data-subtab=ai]');
+  await openData(page, 'ai');
   await page.waitForSelector('[data-test=ai-report]');
   await page.click('[data-test=ai-discuss]');
   await page.waitForSelector('[data-test=ai-chat] [data-role=assistant] >> text=Mock coach (en, deep)');
@@ -1444,7 +1496,7 @@ test('Motion: page stays put under sheets, pull down to close, long-press shortc
   await page.waitForFunction(() => !document.documentElement.hasAttribute('data-scroll-locked'));
 
   // Katalog-Karte gedrückt halten -> Technik/Info statt Satz-Dialog; die Seite darunter bleibt stehen
-  await openTraining(page);
+  await openCatalog(page);
   const card = page.locator('[data-ex="1"]');
   await card.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 120));
@@ -1507,6 +1559,7 @@ test('Motion: page stays put under sheets, pull down to close, long-press shortc
   await page.click('[role=tab] >> text=Plan');
   await page.waitForFunction(() => document.querySelector('.tab-indicator')?.style.transform.includes('200%'));
   await page.click('[role=tab] >> text=Training');
+  await page.click('[data-test=open-catalog]');
 
   // Einheit: Satz loggen -> Zeile leuchtet auf; Übungstitel gedrückt halten -> Aktions-Menü
   await page.click('[data-add="1"]');
@@ -1640,7 +1693,7 @@ test('Stability: switching Gym/Field keeps the page alive, Escape closes every s
   const { page, errors, context } = await newPage();
   await register(page, `stab_${Date.now()}`);
   // Hin und her wie beim Absturz auf dem iPhone: Bereich bleibt gemountet (kein Übergang über den ganzen Katalog), keine Fehler
-  await openTraining(page);
+  await openCatalog(page);
   const marker = await page.evaluate(() => { const c = document.querySelector('[data-test=training-start]'); c.dataset.probe = 'kept'; return true; });
   assert.ok(marker);
   for (let i = 0; i < 10; i++) {
@@ -1692,7 +1745,7 @@ test('Calendar: month grid with load and kinds, browse months and years, open a 
   await page.reload();
   await page.waitForSelector('[data-test=start-panel]');
   await page.click('[role=tab] >> nth=3');
-  await page.click('[data-subtab=calendar]');
+  await openData(page, 'calendar');
   const cal = page.locator('[data-test=calendar]');
   await cal.waitFor();
 
@@ -1738,6 +1791,7 @@ test('Neon Striker theme: selectable in settings, decor behind content, shot onl
   const { page, errors, context } = await newPage();
   await register(page, `st_${Date.now()}`);
   await page.click('button[aria-label=Settings]');
+  await page.click('[data-test=other-themes]');
   await page.click('[data-theme-option=striker]');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'striker');
   await page.keyboard.press('Escape');
@@ -1756,7 +1810,7 @@ test('Neon Striker theme: selectable in settings, decor behind content, shot onl
   await context.close();
 });
 
-test('Tabs: hold and slide across the main bar and the data bar, swipe between data sections', async () => {
+test('Tabs: hold and slide across the main bar; data pages: swipe right and back button return', async () => {
   const { page, errors, context } = await newPage();
   await register(page, `scrub_${Date.now()}`);
   const active = () => page.evaluate(() => [...document.querySelectorAll('[data-test=main-tabs] [role=tab]')].findIndex((b) => b.getAttribute('aria-selected') === 'true'));
@@ -1773,7 +1827,7 @@ test('Tabs: hold and slide across the main bar and the data bar, swipe between d
   };
   // Ziehen von "Home" bis "Data": Wechsel erst beim Loslassen, dann genau einmal
   await slide('[data-test=main-tabs]', 0, 3, 4);
-  await page.waitForSelector('[data-test=data-tabs]');
+  await page.waitForSelector('[data-test=data-tiles]');
   assert.equal(await active(), 3);
   // Halten ohne Bewegung, dann zurück zu "Training"
   await slide('[data-test=main-tabs]', 3, 1, 4, { hold: 300 });
@@ -1783,11 +1837,6 @@ test('Tabs: hold and slide across the main bar and the data bar, swipe between d
   await page.click('[data-test=main-tabs] [role=tab] >> nth=3');
   assert.equal(await active(), 3);
 
-  // Datenleiste: von "Overview" bis "Calendar" ziehen
-  const n = await page.locator('[data-test=data-tabs] [role=tab]').count();
-  await slide('[data-test=data-tabs]', 0, n - 1, n);
-  await page.waitForSelector('[data-subtab=calendar][aria-selected=true]');
-  assert.equal(await page.getAttribute('[data-test=data-tabs]', 'aria-label'), 'Data sections - hold and slide to switch');
   assert.deepEqual(errors, []);
   await context.close();
 
@@ -1798,28 +1847,26 @@ test('Tabs: hold and slide across the main bar and the data bar, swipe between d
   tp.on('pageerror', (e) => terr.push(e.message));
   await register(tp, `swipe_${Date.now()}`);
   await tp.tap('[data-test=main-tabs] [role=tab] >> nth=3');
-  await tp.waitForSelector('[data-subtab=overview][aria-selected=true]');
+  await tp.tap('[data-section=overview]');
+  await tp.waitForSelector('[data-page=overview]');
   const cdp = await touch.newCDPSession(tp);
   const swipe = async (x1, x2, y) => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y }] });
     for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1 + ((x2 - x1) * i) / 8, y }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
-  const y = (await tp.locator('[data-test=data-content]').boundingBox()).y + 40;
-  await swipe(320, 100, y); // nach links = nächster Abschnitt
-  await tp.waitForSelector('[data-subtab=overview][aria-selected=false]');
-  const after = await tp.getAttribute('[data-test=data-tabs] [aria-selected=true]', 'data-subtab');
-  assert.notEqual(after, 'overview');
-  await swipe(80, 320, y); // zurück
-  await tp.waitForSelector('[data-subtab=overview][aria-selected=true]');
+  const y = (await tp.locator('[data-test=data-page]').boundingBox()).y + 120;
   await swipe(200, 205, y); // Zittern wechselt nichts
+  await swipe(320, 100, y); // nach links gibt es nichts
   await tp.waitForTimeout(300);
-  assert.equal(await tp.getAttribute('[data-test=data-tabs] [aria-selected=true]', 'data-subtab'), 'overview');
+  assert.equal(await tp.getAttribute('[data-test=data-page]', 'data-page'), 'overview');
+  await swipe(80, 320, y); // nach rechts = zurück
+  await tp.waitForSelector('[data-test=data-tiles]');
   assert.deepEqual(terr, []);
   await touch.close();
 });
 
-test('Data bar on an iPhone with a notch: while scrolling, no card shows through the data bar or the tab bar, in every section', async () => {
+test('Data on an iPhone with a notch: while scrolling, no content shows through the tab bar, on every page', async () => {
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, locale: 'en-US' });
   const page = await context.newPage();
   const errors = [];
@@ -1830,31 +1877,23 @@ test('Data bar on an iPhone with a notch: while scrolling, no card shows through
   await register(page, `notch_${Date.now()}`);
   assert.equal(await page.evaluate(() => getComputedStyle(document.body).paddingTop), `${NOTCH}px`, 'the notch is simulated');
   await page.click('[data-test=main-tabs] [role=tab] >> nth=3');
-  await page.waitForSelector('[data-test=data-tabs]');
-  // Auch kurze Abschnitte (neues Konto) sollen sich scrollen lassen
-  await page.evaluate(() => { document.querySelector('[data-test=data-content]').style.minHeight = '1600px'; });
-
+  await page.waitForSelector('[data-test=data-tiles]');
   const see = [];
-  for (const tab of await page.$$eval('[data-subtab]', (all) => all.map((b) => b.dataset.subtab))) {
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.tap(`[data-subtab=${tab}]`);
-    await page.waitForTimeout(600); // Übergang und Nachladen des Abschnitts
-    const start = await page.evaluate((notch) => document.querySelector('.data-tabs').getBoundingClientRect().top + window.scrollY - notch, NOTCH);
-    for (let past = 10; past <= 130; past += 20) {
-      await page.evaluate((y) => window.scrollTo(0, y), start + past);
+  for (const section of await page.$$eval('[data-section]', (all) => all.map((b) => b.dataset.section))) {
+    await openData(page, section);
+    // Auch kurze Seiten (neues Konto) sollen sich scrollen lassen
+    await page.evaluate(() => { document.querySelector('[data-test=data-page]').style.minHeight = '1600px'; });
+    await page.waitForTimeout(400); // Nachladen der Seite
+    for (let y = 10; y <= 130; y += 20) {
+      await page.evaluate((to) => window.scrollTo(0, to), y);
       await page.waitForTimeout(60);
-      const bar = await page.evaluate(() => { const r = document.querySelector('.data-tabs').getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
-      assert.equal(Math.round(bar.top), NOTCH, `${tab}: the bar sticks below the notch`);
-      // Statusleiste + Leiste müssen mit und ohne Inhalt dahinter gleich aussehen
-      const clip = { x: 0, y: 0, width: 393, height: Math.floor(bar.bottom) };
       const nav = await page.locator('[data-test=main-tabs]').boundingBox();
-      const navClip = { x: Math.ceil(nav.x + nav.height / 2), y: Math.ceil(nav.y) + 1, width: Math.floor(nav.width - nav.height), height: Math.floor(nav.height) - 3 }; // ohne die runden Enden
-      const shots = async () => [await page.screenshot({ clip }), await page.screenshot({ clip: navClip })];
-      const withCards = await shots();
-      await page.evaluate(() => { document.querySelector('[data-test=data-content]').style.visibility = 'hidden'; });
-      const without = await shots();
-      await page.evaluate(() => { document.querySelector('[data-test=data-content]').style.visibility = ''; });
-      ['data bar', 'tab bar'].forEach((name, i) => { if (!withCards[i].equals(without[i])) see.push(`${name}: ${tab} +${past}px`); });
+      const clip = { x: Math.ceil(nav.x + nav.height / 2), y: Math.ceil(nav.y) + 1, width: Math.floor(nav.width - nav.height), height: Math.floor(nav.height) - 3 }; // ohne die runden Enden
+      const withContent = await page.screenshot({ clip });
+      await page.evaluate(() => { document.querySelector('[data-test=data-page]').style.visibility = 'hidden'; });
+      const without = await page.screenshot({ clip });
+      await page.evaluate(() => { document.querySelector('[data-test=data-page]').style.visibility = ''; });
+      if (!withContent.equals(without)) see.push(`${section} +${y}px`);
     }
   }
   assert.deepEqual(see, [], 'cards show through');
@@ -1877,7 +1916,7 @@ test('Progress: trend list with search, picking an exercise, bodyweight reps, ra
   await page.reload();
   await page.waitForSelector('[data-test=start-panel]');
   await page.click('[data-test=main-tabs] [role=tab] >> nth=3');
-  await page.click('[data-subtab=progress]');
+  await openData(page, 'progress');
   await page.waitForSelector('[data-test=progress-hero] canvas');
 
   // Standard: meistgeloggte Übung; Bench: aktueller Wert, Bestwert separat
@@ -1921,7 +1960,7 @@ test('Training feedback: gym per workout, assisted machine, side plank per side,
   await page.reload();
   await page.waitForSelector('[data-test=start-panel]');
   await page.click('[data-test=main-tabs] [role=tab] >> nth=3');
-  await page.click('[data-subtab=history]');
+  await openData(page, 'history');
   await page.waitForSelector('[data-test=history-gym] >> text=Orange Gym');
   await page.click('button:has-text("Perform again")');
   await page.waitForSelector('[data-test=workout]');
@@ -2030,7 +2069,7 @@ test('AI during the workout: sees the live session and changes it with one tap (
   await page.reload();
   await page.waitForSelector('[data-test=start-panel]');
   await page.click('[data-test=main-tabs] [role=tab] >> nth=3');
-  await page.click('[data-subtab=history]');
+  await openData(page, 'history');
   await page.click('button:has-text("Perform again")');
   await page.waitForSelector('[data-test=workout]');
 
@@ -2069,7 +2108,7 @@ test('routines: create in the plan tab, tick off on the start screen, coach prop
   const token = await register(page, `routine_${Date.now()}`);
 
   // Anlegen im Plan-Tab: Name, Art, Tage, Dauer, Schritte (einer mit Katalog-Übung)
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'routines');
   await page.click('[data-test=routine-new]');
   await page.waitForSelector('[data-test=routine-sheet]');
   await page.fill('[data-test=routine-title]', 'Ankle prevention');
@@ -2120,7 +2159,7 @@ test('routines: create in the plan tab, tick off on the start screen, coach prop
   await page.click('[aria-label=Close] >> nth=-1');
 
   // Bearbeiten und vorzeitig beenden: verschwindet aus "heute", bleibt unter "Beendet"
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'routines');
   await page.click('[data-test=routines-panel] >> text=Ankle prevention');
   // Detailansicht: Verlauf zeigt heute als erledigt, dann bearbeiten
   await page.waitForSelector('[data-test=routine-detail] [data-state="done"]');
@@ -2137,7 +2176,7 @@ test('AI plan written in another language can be translated from the plan tab', 
   const token = await register(page, `translate_${Date.now()}`);
   await api('POST', '/api/programs', token, { name: 'Сила и скорость', goal: 'Strength', weeks: 6, days: [{ name: 'Ноги', notes: 'Не накануне матча.', exercises: [{ exerciseId: 1, sets: 3, repsMin: 5, repsMax: 5, note: '~80% 1RM' }] }] });
   await page.reload();
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'program');
   await page.click('[data-test=plan-translate]');
   await page.waitForSelector('[data-test=plan-translate]', { state: 'detached' });
   const [program] = await api('GET', '/api/programs', token);
@@ -2286,7 +2325,7 @@ test('extra sessions: never on a match day, double day allowed, start from the s
   await page.reload();
 
   // Plan-Tab: neue Einheit - Spieltag gesperrt, Trainingstag morgen = Doppeltag (nur Hinweis), freie Tage als Chips
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'planned');
   await page.click('[data-test=planned-new]');
   await page.waitForSelector('[data-test=planned-sheet]');
   await page.fill('[data-test=planned-date]', day(3));
@@ -2330,7 +2369,7 @@ test('extra sessions: never on a match day, double day allowed, start from the s
 
   // Kalender: Raute am Tag, Tagesansicht mit Status
   await page.click('[role=tab] >> nth=3');
-  await page.click('[data-subtab=calendar]');
+  await openData(page, 'calendar');
   await page.click(`[data-test=calendar-grid] [data-day="${day(0)}"]`);
   await page.waitForSelector('[data-test=calendar-session] >> text=Speed extra');
   // Plan-Tag morgen: Zusatz-Einheit als Doppeltag möglich; Spieltag: nicht
@@ -2421,6 +2460,7 @@ test('rehab pain, round times, routine library and reminders: logged, synced and
 
   // Bibliothek: Nordic übernehmen -> Editor mit Vorlage, 3x täglich mit vorgeschlagenen Zeiten speichern
   await page.click('[role=tab] >> nth=2');
+  await page.click('[data-plan-row=routines]');
   await page.click('[data-test=routine-library-open]');
   await page.click('[data-template=nordic] button >> nth=0');
   await page.click('[data-template=nordic] [data-test=library-use]');
@@ -2627,7 +2667,7 @@ test('athlete data: fitness tests with levels, protein, weight and match details
   const { page, errors } = await newPage();
   const token = await register(page, `athlete_${Date.now()}`);
   await page.click('nav >> text=DATA');
-  await page.click('[role=tab] >> text=Athlete');
+  await openData(page, 'tests');
   await page.waitForSelector('[data-test=tests-card]');
   await page.click('[data-test=tests-new]');
   await page.fill('[data-test-input=sprint30] input', '4.2');
@@ -2639,6 +2679,7 @@ test('athlete data: fitness tests with levels, protein, weight and match details
   const tests = await waitFor(async () => { const l = await api('GET', '/api/fitness-tests', token); return l.length === 2 ? l : null; });
   assert.deepEqual(tests.map((x) => `${x.test}:${x.value}`).sort(), ['cmj:41', 'sprint30:4.2']);
 
+  await openData(page, 'body');
   await page.click('[data-test=protein] [data-protein="quark"]'); // Magerquark 250 g = 30 g
   await page.fill('[data-test=protein-custom]', '40');
   await page.click('[data-test=protein-add]');
@@ -2650,7 +2691,7 @@ test('athlete data: fitness tests with levels, protein, weight and match details
   assert.deepEqual(protein.map((p) => `${p.food}:${p.grams}`).sort(), ['null:40', 'quark:30']);
 
   // Spiel mit Position, Endstand und Selbsteinschätzung
-  await openTraining(page, 'Football');
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
   await page.click('[data-test=log-match]');
   await page.fill('#match-minutes', '75');
   await page.click('[data-match-rpe="7"]');
@@ -2675,7 +2716,7 @@ test('team training: team days in the week plan, log from today, counted in load
   await page.reload();
 
   // Wochenplan: heute zusätzlich Mannschaftstraining (Doppeltag), Spieltag ist gesperrt
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'program');
   await page.click('[data-test=schedule-edit]');
   assert.equal(await page.isDisabled(`[data-test=schedule-team-row] [data-team-day="${matchWd}"]`), true);
   await page.click(`[data-test=schedule-team-row] [data-team-day="${wd}"]`);
@@ -2703,7 +2744,7 @@ test('team training: team days in the week plan, log from today, counted in load
 
   // Verlauf: Filter "Team", Zusammenfassung, Bearbeiten öffnet den Team-Dialog (kein zweiter Eintrag)
   await page.click('nav >> text=DATA');
-  await page.click('[data-subtab=history]');
+  await openData(page, 'history');
   await page.click('[data-filter=Team]');
   await page.waitForSelector('[data-test=team-summary] >> text=Small-sided games');
   await page.waitForSelector('text=75 min · effort 7/10 · load 525');
@@ -2714,9 +2755,9 @@ test('team training: team days in the week plan, log from today, counted in load
   const edited = await waitFor(async () => { const l = await api('GET', '/api/workouts/history', token); return l.length === 1 && l[0].durationSeconds === 5400 ? l : null; });
   assert.equal(edited[0].team.focus, 'game');
 
-  // Feld-Tab: zwei Kacheln, Team mit "heute erfasst"
-  await openTraining(page, 'Football');
-  await page.waitForSelector('[data-test=log-team] >> text=Logged today');
+  // Bereich Training: Team mit "erfasst"
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  await page.waitForSelector('[data-test=log-team] >> text=logged');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -2726,11 +2767,11 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   const token = await register(page, `body_${Date.now()}`);
   const day = (n) => { const d = new Date(Date.now() + n * 86400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   await page.click('nav >> text=DATA');
-  await page.click('[role=tab] >> text=Athlete');
-  // Körper steht über den Tests
-  await page.waitForSelector('[data-test=athlete-panel] [data-test=health]');
-  const order = await page.$$eval('[data-test=athlete-panel] > section', (els) => els.map((e) => e.getAttribute('data-test')));
-  assert.deepEqual(order, ['body-card', 'body-trends', 'sleep-card', 'tests-card', 'health']);
+  // Der frühere Abschnitt «Athlet» liegt jetzt auf vier Seiten
+  for (const [section, cards] of [['sleep', ['sleep-card']], ['tests', ['tests-card']], ['watch', ['health']], ['body', ['body-card', 'body-trends']]]) {
+    await openData(page, section);
+    for (const card of cards) await page.waitForSelector(`[data-test=data-page] > [data-test=${card}]`);
+  }
   // Heute wiegen, gestern nachtragen (±0,1 vom letzten Wert)
   await page.fill('[data-test=weight-input]', '76.4');
   await page.click('[data-test=weight-save]');
@@ -2766,11 +2807,12 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   });
   assert.ok(daily);
   // Uhr-Anleitung je Marke
+  await openData(page, 'watch');
   await page.click('[data-brand=garmin]');
   assert.match(await page.textContent('[data-test=watch-steps]'), /Garmin Connect/);
 
   // Befinden für gestern nachtragen
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'wellness');
   await page.click('[data-test=check-in-missed]');
   assert.equal(await page.getAttribute(`[data-test=check-in-days] [data-day="${day(-1)}"]`, 'aria-checked'), 'true');
   // Nicht angefasst lässt sich nicht speichern
@@ -2785,7 +2827,7 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   assert.equal(await page.locator('[data-test=check-in-missed]').count(), 0);
   // Schlafstunden landen in der Schlaf-Karte (Woche, Monat, gesamt)
   await page.click('nav >> text=DATA');
-  await page.click('[role=tab] >> text=Athlete');
+  await openData(page, 'sleep');
   await page.waitForSelector('[data-test=sleep-chart]');
   assert.deepEqual(await page.locator('[data-test=sleep-avg]').allInnerTexts(), ['6:30', '6:30', '6:30']);
   await page.click('[data-sleep-range=all]');
@@ -2798,7 +2840,7 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
     sets: [{ exerciseId: 12, exerciseName: 'Running / Sprints', trackingType: 'DistanceTime', category: 'Football', setNumber: 1, distance: 400, time: 90 }] });
   await page.reload();
   await page.click('nav >> text=DATA');
-  await page.click('[data-subtab=history]');
+  await openData(page, 'history');
   await page.waitForSelector('[data-test=history-week]');
   const toggles = page.locator('[data-test=history-toggle]');
   assert.equal(await toggles.count(), 2);
@@ -2821,7 +2863,7 @@ test('guided test day: warm-up, attempts with rest, resume after reload, 30-15 w
   const token = await register(page, `testday_${Date.now()}`);
   await page.clock.install();
   await page.click('nav >> text=DATA');
-  await page.click('[role=tab] >> text=Athlete');
+  await openData(page, 'tests');
   await page.click('[data-test=tests-day]');
   await page.waitForSelector('[data-test=test-day-setup]');
   await page.click('[data-pick=agility]'); // abwählen
@@ -2905,7 +2947,7 @@ test('guided test day: warm-up, attempts with rest, resume after reload, 30-15 w
   await page.clock.runFor(1000); // Ausblenden
   assert.equal(await page.locator('[data-test=test-day]').count(), 0);
   await page.click('nav >> text=DATA');
-  await page.click('[role=tab] >> text=Athlete');
+  await openData(page, 'tests');
   assert.match(await page.textContent('[data-test-id=cmj] [data-test=test-value]'), /41\.3/);
   assert.match(await page.textContent('[data-test=tests-day]'), /Test day/);
   assert.deepEqual(errors, []);
@@ -2942,7 +2984,7 @@ test('no cut-off words: section title, tab bars and chart labels fit on every ph
   page.setDefaultTimeout(8000);
   const token = await register(page, `fit_${Date.now()}`);
   await api('POST', '/api/workouts', token, { clientId: crypto.randomUUID(), date: new Date(Date.now() - 3600_000).toISOString(), workoutType: 'Gym', durationSeconds: 3600, sessionRpe: 7, sets: [{ exerciseId: 1, setNumber: 1, weight: 60, reps: 8 }] });
-  const THEMES = ['matchday', 'pitch', 'clean', 'midnight', 'mono', 'striker', 'halloween'];
+  const THEMES = ['sky', 'redmoon', 'matchday', 'pitch', 'clean', 'midnight', 'mono', 'striker', 'halloween'];
   const cut = new Set();
   for (const lang of ['ru', 'de', 'en']) {
     await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
@@ -2953,7 +2995,7 @@ test('no cut-off words: section title, tab bars and chart labels fit on every ph
       await page.waitForSelector(`[data-test=sync-pill].is-${offline ? 'red' : 'green'}`);
       for (let i = 0; i < 4; i++) {
         await page.locator('[data-test=main-tabs] [role=tab]').nth(i).tap();
-        if (i === 3) await page.waitForSelector('[data-test=weekly-metric]');
+        if (i === 3) { await page.waitForSelector('[data-test=data-tiles]'); await openData(page, 'overview'); await page.waitForSelector('[data-test=weekly-metric]'); }
         for (const width of [320, 360, 375, 393, 430]) {
           await page.setViewportSize({ width, height: 852 });
           const found = await page.evaluate(async (themes) => {
@@ -2965,9 +3007,13 @@ test('no cut-off words: section title, tab bars and chart labels fit on every ph
               await document.fonts.ready;
               const title = document.querySelector('[data-test=app-title]');
               if (title.scrollWidth > title.clientWidth) out.push(`${theme}: title ${title.textContent}`);
-              for (const b of document.querySelectorAll('[data-test=main-tabs] [role=tab], [data-test=data-tabs] [role=tab], [data-test=weekly-metric] button')) {
-                const label = b.querySelector('.tab-label, .data-tab-label') ?? b;
+              for (const b of document.querySelectorAll('[data-test=main-tabs] [role=tab], [data-test=weekly-metric] button')) {
+                const label = b.querySelector('.tab-label') ?? b;
                 if (textWidth(label) > b.clientWidth || label.scrollWidth > label.clientWidth) out.push(`${theme}: ${label.textContent}`);
+              }
+              for (const el of document.querySelectorAll('.quick > *, .plate-text, .plate-hub')) {
+                const text = (range.selectNodeContents(el), range.getBoundingClientRect());
+                if (text.left < 0 || text.right > innerWidth || (el.matches('.plate-hub') && el.scrollWidth > el.clientWidth)) out.push(`${theme}: ${el.textContent}`);
               }
               if (document.documentElement.scrollWidth > innerWidth) out.push(`${theme}: page scrolls sideways`);
             }
@@ -2997,11 +3043,8 @@ test('accessibility basics on the main screens (names, labels, unique ids, tap t
   await register(page, `a11y_${Date.now()}`);
   await check('start');
   for (const label of ['TRAINING', 'PLAN', 'DATA']) { await page.click(`nav >> text=${label}`); await check(label); }
-  for (const tab of ['Athlete', 'History', 'Progress', 'Records', 'Calendar']) {
-    const loc = page.locator(`[role=tab] >> text=${tab}`);
-    if (await loc.count()) { await loc.first().click(); await check(`data ${tab}`); }
-  }
-  await page.locator('[role=tab] >> text=Athlete').first().click();
+  for (const section of await page.$$eval('[data-section]', (all) => all.map((b) => b.dataset.section))) { await openData(page, section); await check(`data ${section}`); }
+  await openData(page, 'tests');
   await page.click('[data-test=tests-day]'); await check('test day setup');
   await page.click('[data-test=test-day-start]'); await check('warm-up');
   await page.click('[data-test=warmup-skip]'); await check('attempts');
@@ -3010,6 +3053,137 @@ test('accessibility basics on the main screens (names, labels, unique ids, tap t
   await page.click('[data-test=tests-new]'); await check('tests sheet');
   assert.deepEqual(found, {});
   assert.deepEqual(errors, []);
+});
+
+/** Bisheriger Nutzer mit Plan heute, Routine und Eiweiß - für die Prüfungen der «Главная». */
+async function homeWithPlan(page, token, name) {
+  const wd = (new Date().getDay() + 6) % 7;
+  const plan = await api('POST', '/api/programs', token, { name: 'Plan', goal: 'Strength', weeks: 6, days: [{ name, exercises: [{ exerciseId: 1, sets: 3, repsMin: 5, repsMax: 5 }] }] });
+  await api('POST', `/api/programs/${plan.id}/activate`, token);
+  await api('PUT', `/api/programs/${plan.id}/schedule`, token, { trainingDays: 1 << wd, matchDays: 0 });
+  const day = new Date().toLocaleDateString('sv');
+  await api('PUT', '/api/routines/rt-e2ehome01', token, { title: 'Hip stretch', kind: 'mobility', days: 127, timesPerDay: 3, times: [], startDate: day, endDate: null, reason: null, steps: [{ name: 'Hip flexor', dose: null }], source: 'user', doneDates: [day] });
+  await api('PUT', '/api/protein/pe-e2ehome01', token, { day, grams: 45, food: 'Shake', time: '09:00' });
+}
+
+test('Home: heading, main button, rings and the labelled week fit on the first screen of an iPhone, in ru and de, with long names', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const cdp = await context.newCDPSession(page);
+  const token = await register(page, `sky_${Date.now()}`);
+  await homeWithPlan(page, token, 'Oberkörper Zugbewegungen und Rumpfstabilität');
+  const cut = [];
+  for (const [device, height, insets] of [['home screen app', 844, { top: 59, bottom: 34 }], ['Safari', 664, { top: 0, bottom: 0 }]]) {
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await page.setViewportSize({ width: 390, height });
+    for (const lang of ['ru', 'de']) {
+      await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
+      await page.reload();
+      await page.waitForSelector('[data-ring=protein]');
+      await page.waitForSelector('[data-test=sky-scene]', { state: 'attached' });
+      cut.push(...await page.evaluate((where) => {
+        const out = [];
+        const nav = document.querySelector('[data-test=main-tabs]').getBoundingClientRect().top;
+        for (const sel of ['[data-test=today-title]', '.today-cta', '[data-test=home-rings]', '[data-test=week-strip] .week-day-name']) {
+          const r = document.querySelector(sel).getBoundingClientRect();
+          if (r.top < 0 || r.bottom > nav) out.push(`${where}: ${sel} ends at ${Math.round(r.bottom)}, tab bar starts at ${Math.round(nav)}`);
+        }
+        const title = document.querySelector('[data-test=today-title]');
+        if (title.scrollWidth > title.clientWidth) out.push(`${where}: heading cut off`);
+        // Mond und Sonne stehen unter dem Text, nie dahinter
+        const text = document.querySelector('.home-sky-text').getBoundingClientRect().bottom;
+        for (const orb of document.querySelectorAll('.sky-orb')) if (orb.getBoundingClientRect().top < text) out.push(`${where}: sun or moon behind the text`);
+        if (document.querySelectorAll('h1').length !== 1) out.push(`${where}: more than one main heading`);
+        return out;
+      }, `${device} ${lang}`));
+    }
+  }
+  assert.deepEqual(cut, []);
+  // Ringe: Zahlen und derselbe Weg wie die bisherigen Zeilen
+  assert.equal(await page.textContent('[data-ring=routines] b'), '1/3');
+  await page.tap('[data-ring=routines]');
+  await page.waitForSelector('[data-test=routine-today-steps]');
+  assert.equal((await api('GET', '/api/routines', token))[0].doneDates.length, 1, 'a tap on the ring changes no data');
+  await page.tap('[data-ring=protein]');
+  await page.waitForSelector('[data-test=protein-today]');
+  await page.locator('[data-test=main-tabs] [role=tab]').first().tap();
+  await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => window.scrollY), 0, 'coming back does not jump to the routine again');
+  await page.tap('[data-ring=readiness]');
+  await page.waitForSelector('[data-wellness="sleep-4"]');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('look: four modes in the settings colour the whole app, the sky is only decoration', async () => {
+  const { page, errors, context } = await newPage();
+  await page.clock.setFixedTime(new Date(2026, 11, 25, 12, 0));
+  await register(page, `mode_${Date.now()}`);
+  const root = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, scheme: document.documentElement.dataset.scheme }));
+  assert.deepEqual(await root(), { theme: 'sky', scheme: 'light' }, 'auto at noon');
+  await page.waitForSelector('[data-test=sky-sun]', { state: 'attached' });
+  // Abends (zurück in der App): dunkel, Mond, Flutlicht
+  await page.clock.setFixedTime(new Date(2026, 11, 25, 20, 0));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForSelector('[data-test=sky-moon]', { state: 'attached' });
+  assert.deepEqual(await root(), { theme: 'sky', scheme: 'dark' });
+  assert.equal(await page.getAttribute('[data-test=sky-lamp]', 'opacity'), '1');
+  assert.equal(await page.evaluate(() => { const r = document.querySelector('.sky-band').getBoundingClientRect(); return !!document.elementFromPoint(r.x + 40, r.y + 40)?.closest('.sky-scene'); }), false, 'the sky takes no taps');
+
+  await page.click('button[aria-label=Settings]');
+  for (const [mode, theme, scheme] of [['day', 'sky', 'light'], ['night', 'sky', 'dark'], ['red', 'redmoon', 'dark'], ['auto', 'sky', 'dark']]) {
+    await page.click(`[data-sky-option=${mode}]`);
+    assert.deepEqual(await root(), { theme, scheme }, mode);
+    assert.equal(await page.getAttribute(`[data-sky-option=${mode}]`, 'aria-checked'), 'true');
+  }
+  await page.click('[data-sky-option=red]');
+  await page.reload();
+  await page.waitForSelector('[data-test=sky-scene][data-mode=red]', { state: 'attached' });
+  // Nur auf «Главная», und mit den anderen Themes gar nicht
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  assert.equal(await page.locator('[data-test=sky-scene]').count(), 0);
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=0');
+  // Bewegung reduzieren: Nebel steht
+  const fog = () => page.evaluate(() => document.querySelector('.sky-fog i').getAnimations().filter((a) => a.playState === 'running').length);
+  await page.waitForSelector('.sky-fog i', { state: 'attached' });
+  assert.equal(await fog(), 1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await fog(), 0);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(await page.evaluate(() => window.__cspViolations), []);
+  await context.close();
+});
+
+test('look: people who already use the app keep their theme and are asked once; Home works without the sky', async () => {
+  const { page, context } = await newPage();
+  await register(page, `keep_${Date.now()}`);
+  await page.evaluate(() => localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: 'matchday', scheme: 'dark', v: 2 })));
+  await page.reload();
+  await page.waitForSelector('text=New look: the sky changes');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'matchday');
+  assert.equal(await page.locator('[data-test=sky-scene]').count(), 0);
+  await page.reload();
+  await page.waitForSelector('[data-test=start-panel]');
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('text=New look: the sky changes').count(), 0, 'asked only once');
+  // Szene lässt sich nicht laden: der Rest von «Главная» funktioniert
+  await context.close();
+  // (ohne Service Worker, sonst käme die Datei aus seinem Vorrat)
+  const brokenContext = await browser.newContext({ viewport: { width: 420, height: 900 }, locale: 'en-US', serviceWorkers: 'block' });
+  const broken = { context: brokenContext, page: await brokenContext.newPage() };
+  broken.page.setDefaultTimeout(8000);
+  let refused = 0;
+  await broken.context.route(/SkyScene.*\.js/, (r) => { refused++; return r.abort(); });
+  await register(broken.page, `nosky_${Date.now()}`);
+  await broken.page.waitForSelector('[data-test=start-panel]');
+  assert.ok(refused > 0, 'the scene was requested and refused');
+  assert.equal(await broken.page.locator('[data-test=sky-scene]').count(), 0);
+  await broken.page.click('[data-test=start-empty]');
+  await broken.page.waitForSelector('[data-test=picker-search]');
+  await broken.context.close();
 });
 
 test('match-day periodization: MD phase on the start screen and lighter plan day before the match', async () => {
@@ -3021,8 +3195,8 @@ test('match-day periodization: MD phase on the start screen and lighter plan day
   await api('PUT', `/api/programs/${plan.id}/schedule`, token, { trainingDays: 1 << wd(0), matchDays: 1 << wd(1) });
   await page.reload();
   await page.waitForSelector('[data-test=today-md]');
-  assert.match(await page.textContent('[data-test=today-md]'), /^MD-1/);
-  assert.match(await page.textContent('[data-test=start-plan]'), /MD-1: −40% sets/);
+  assert.match(await page.textContent('[data-test=today-md]'), /^The day before the match: 40% fewer sets$/);
+  assert.doesNotMatch(await page.textContent('[data-test=start-panel]'), /MD[-+]\d/);
   await page.click('[data-test=start-plan]');
   await page.waitForSelector('[data-test=session-md]');
   assert.equal((await page.textContent('[data-test=session-md]')).trim(), 'MD-1');

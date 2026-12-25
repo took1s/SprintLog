@@ -32,8 +32,10 @@ export const useConsentStore = defineStore('consent', () => {
 
   const current = (c: ConsentInfo | null) => c?.version === CONSENT_VERSION;
   const aiGranted = computed(() => current(state.value.ai) && !state.value.pendingAiOff);
+  /** Zustimmung oder Widerruf wartet noch auf den Server. */
+  const pending = computed((): boolean => state.value.pendingHealth || state.value.pendingAiOff);
   const healthMissing = computed(() => state.value.known && !current(state.value.health) && !state.value.pendingHealth);
-  const askHealth = computed(() => healthMissing.value && !app().sessionActive && !app().settingsOpen && !app().recoveryCodes);
+  const askHealth = computed((): boolean => healthMissing.value && !app().sessionActive && !app().settingsOpen && !app().recoveryCodes);
 
   const persist = () => { const k = keys(); if (k) writeJson(k.consents, state.value); };
 
@@ -54,7 +56,7 @@ export const useConsentStore = defineStore('consent', () => {
     }
     return true;
   }
-  const put = (kind: 'health' | 'ai', granted: boolean) => app().api().put<Consents>(`/api/profile/consents/${kind}`, { version: CONSENT_VERSION, granted });
+  const put = (kind: 'health' | 'ai', granted: boolean): Promise<Consents> => app().api().put<Consents>(`/api/profile/consents/${kind}`, { version: CONSENT_VERSION, granted });
 
   async function load() {
     if (!keys()) return;
@@ -147,5 +149,5 @@ export const useConsentStore = defineStore('consent', () => {
     state.value = EMPTY();
   }
 
-  return { state, doc, aiGranted, askHealth, ai, hydrate, load, pushPending, grantHealth, ensureAi, grantAi, declineAi, withdrawAi, aiRejected, clear };
+  return { state, doc, pending, aiGranted, askHealth, ai, hydrate, load, pushPending, grantHealth, ensureAi, grantAi, declineAi, withdrawAi, aiRejected, clear };
 });

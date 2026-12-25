@@ -6,6 +6,8 @@ import { flushPromises } from '@vue/test-utils';
 import { useAppStore } from '../src/stores/app';
 import { useAiStore } from '../src/stores/ai';
 import { useConsentStore } from '../src/stores/consent';
+import { userKeys } from '../src/lib/storage';
+import { countUnsent, keepOnlyUnsent } from '../src/lib/unsent';
 import { CONSENT_VERSION } from '../src/legal/version';
 import { LEGAL_DOCS, LEGAL_LOCALES, legalDoc } from '../src/legal';
 import { OPERATOR } from '../src/legal/operator';
@@ -104,6 +106,26 @@ describe('KI-Coach', () => {
     await consent.load();
     expect(server.ai).toBeNull();
     expect(consent.state.pendingAiOff).toBe(false);
+  });
+
+  test('Widerruf ohne Netz zählt als nicht gesendet und übersteht das Abmelden', async () => {
+    const { app, consent } = signedIn();
+    const k = userKeys(7);
+    server.ai = info();
+    await consent.load();
+    expect([app.unsentCount, countUnsent(k)]).toEqual([0, 0]);
+    respond = () => { throw new TypeError('offline'); };
+    await consent.withdrawAi();
+    expect([app.unsentCount, countUnsent(k)]).toEqual([1, 1]); // Kopf und Warnung beim Abmelden
+    keepOnlyUnsent(k);
+    consent.clear();
+    expect(app.unsentCount).toBe(0);
+    consent.hydrate();
+    app.online = true;
+    respond = backend;
+    await consent.load();
+    expect(server.ai).toBeNull();
+    expect([app.unsentCount, countUnsent(k)]).toEqual([0, 0]);
   });
 
   test('Kontowechsel, während die Frage offen ist: nichts wird gesendet', async () => {

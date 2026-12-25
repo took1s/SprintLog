@@ -54,9 +54,11 @@ describe('plan card on a day the coach calls off', () => {
   });
 
   test('usual load: the plan day stays the main button', () => {
-    const { w, kind, kicker, hint } = open({ spike: false });
+    const { w, kind, hint } = open({ spike: false });
     expect(kind()).not.toBe('rest');
-    expect(kicker()).toBe('Today in your plan');
+    // Der Plan-Tag ist die Überschrift - keine zweite Zeile "Heute laut Plan"
+    expect(w.get('h1').text()).toBe('Pull day');
+    expect(w.find('[data-test=plan-kicker]').exists()).toBe(false);
     expect(hint().exists()).toBe(false);
     expect(w.get('[data-test=start-plan]').classes()).toContain('today-cta');
   });
