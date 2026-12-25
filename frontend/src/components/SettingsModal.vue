@@ -31,8 +31,8 @@ const shownSport = computed(() => onboarding.sport ?? 'football');
 const leftoverDays = computed(() => !!((useAppStore().activeProgram?.matchDays ?? 0) | (useAppStore().activeProgram?.teamDays ?? 0)));
 
 const app = useAppStore();
-const { deleteAccount, online, pendingCount, profile, settings, settingsOpen, syncing, user } = storeToRefs(app);
-const { confirmDeleteAccount, exportData, logout, syncNow } = app;
+const { deleteAccount, failedCount, online, profile, settings, settingsOpen, syncing, unsentCount, user } = storeToRefs(app);
+const { confirmDeleteAccount, exportData, logout, syncAll } = app;
 
 // ---------- App-Icon ----------
 const ICON_SRC = { default: '/brand/icon.svg', halloween: '/brand/icon-halloween.svg' } as const;
@@ -192,8 +192,8 @@ const setRowTime = (row: ReminderRow, value: string) => { if (value) reminders.u
                   <button @click="exportData('csv')" class="cyber-outline-btn rounded-xl py-3 text-tiny font-bold caps tracking-widest">{{ t('settings.exportCsv') }}</button>
                   <button @click="exportData('json')" class="cyber-outline-btn rounded-xl py-3 text-tiny font-bold caps tracking-widest">{{ t('settings.exportJson') }}</button>
               </div>
-              <button @click="syncNow()" :disabled="syncing || !pendingCount" class="cyber-outline-btn mb-6 w-full rounded-xl py-3 text-tiny font-bold caps tracking-widest disabled:opacity-40">
-                  {{ syncing ? t('settings.syncing') : pendingCount ? tn('settings.syncNow', pendingCount) : t('settings.allSynced') }}
+              <button @click="syncAll()" :disabled="syncing || !unsentCount" class="cyber-outline-btn mb-6 w-full rounded-xl py-3 text-tiny font-bold caps tracking-widest disabled:opacity-40">
+                  {{ syncing ? t('settings.syncing') : unsentCount ? tn('settings.syncNow', unsentCount) : failedCount ? tn('sync.failed', failedCount) : t('settings.allSynced') }}
               </button>
 
               <AccountSecurity />

@@ -88,6 +88,7 @@ export const de: Messages = {
     pending: { one: '{n} ausstehend', other: '{n} ausstehend' },
     connected: 'Verbunden',
     disconnected: 'Keine Verbindung - Daten werden auf diesem Gerät gespeichert',
+    storageFull: 'Nicht gespeichert: Der Browser-Speicher ist voll und das Senden hat nicht geklappt. Lass die App offen, prüfe das Internet und versuch es noch einmal.',
   },
   nav: { home: 'Start', training: 'Training', gym: 'Gym', field: 'Platz', plan: 'Plan', data: 'Daten', settings: 'Einstellungen', main: 'Hauptbereiche' },
   update: { available: 'Eine neue Version von SprintLog ist verfügbar.', reload: 'Neu laden' },

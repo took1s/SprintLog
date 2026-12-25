@@ -7,7 +7,7 @@ import { vSheetDrag } from '@/lib/gestures';
 import { POSITIONS } from '@/stores/ai';
 
 const app = useAppStore();
-const { matchModal } = storeToRefs(app);
+const { matchModal, storing } = storeToRefs(app);
 const { saveMatch } = app;
 
 const load = computed(() => (matchModal.value.rpe && Number(matchModal.value.minutes) > 0 ? Math.round(matchModal.value.rpe * Number(matchModal.value.minutes)) : 0));
@@ -94,7 +94,7 @@ const load = computed(() => (matchModal.value.rpe && Number(matchModal.value.min
               <textarea id="match-notes" v-model="matchModal.notes" rows="2" maxlength="500" class="cyber-input mb-5 w-full resize-none rounded-xl p-3 text-sm" :placeholder="t('match.notesPlaceholder')"></textarea>
 
               <p v-if="matchModal.error" class="mb-3 font-mono text-xs text-red-400" role="alert">{{ matchModal.error }}</p>
-              <button type="submit" class="cyber-btn w-full rounded-xl py-4 font-bold">{{ matchModal.editing ? t('finish.saveChanges') : t('match.save') }}</button>
+              <button type="submit" :disabled="storing" class="cyber-btn w-full rounded-xl py-4 font-bold disabled:opacity-40">{{ storing ? t('settings.syncing') : matchModal.editing ? t('finish.saveChanges') : t('match.save') }}</button>
           </form>
       </div>
   </transition>
