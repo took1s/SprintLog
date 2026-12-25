@@ -708,7 +708,7 @@ export const useAppStore = defineStore('app', () => {
   }
 
   /** Zusammenfassung direkt nach dem Speichern: Motivation, Eckdaten, Erholung, nächstes Training. */
-  const summary = ref<{ line: string; recovery: RecoveryEstimate; at: string; sets: number; volume: number; minutes: number | null; rpe: number | null } | null>(null);
+  const summary = ref<{ /** Allererste Einheit dieses Kontos. */ first: boolean; line: string; recovery: RecoveryEstimate; at: string; sets: number; volume: number; minutes: number | null; rpe: number | null } | null>(null);
   function closeSummary() { summary.value = null; }
 
   // Ganze Sekunden: der 500-ms-Takt ändert den Wert nur einmal pro Sekunde (weniger Re-Renders)
@@ -2057,6 +2057,7 @@ export const useAppStore = defineStore('app', () => {
       const rpe = base.sessionRpe;
       const key = isMilestone(total) ? 'milestone' : (rpe ?? 0) >= 8.5 ? 'finishHard' : 'finish';
       summary.value = {
+        first: total === 1 && historyKnown.value,
         line: settings.value.motivation ? eventLine(key, { total }) : t('finish.toast.saved'),
         recovery: estimateRecovery(base.sets.map((x) => ({ ...x, ...muscleOf(x.exerciseId) })), {
           kind: base.workoutType, sessionRpe: rpe, durationMin: base.durationSeconds ? base.durationSeconds / 60 : null,

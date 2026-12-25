@@ -72,6 +72,8 @@ async function registerWithCodes(page, username, { onboarding = false } = {}) {
   if (!onboarding) {
     await page.click('[data-test=onboarding-skip]');
     await page.waitForSelector('[data-test=onboarding]', { state: 'detached' });
+    await page.click('[data-test=tour-finish]');
+    await page.waitForSelector('[data-test=tour]', { state: 'detached' });
   }
   await page.waitForSelector('[data-test=start-panel]');
   // Die Browser-Sitzung liegt in httpOnly-Cookies - JavaScript sieht keinen Token.
@@ -413,6 +415,12 @@ test('newcomer: questions after registration, a fitting plan, the first set, oth
   await page.click('[data-level=Beginner]');
   await page.click('[data-test=onboarding] .btn-primary');
   await page.waitForSelector('[data-test=onboarding]', { state: 'detached' });
+  // Rundgang: jeder Schritt zeigt auf eine echte Taste
+  for (const step of ['start', 'log', 'plan', 'progress']) {
+    await page.waitForSelector(`[data-test=tour][data-step=${step}] [data-test=tour-spot]`);
+    await page.click('[data-test=tour-next]');
+  }
+  await page.waitForSelector('[data-test=tour]', { state: 'detached' });
   const [program] = await api('GET', '/api/programs', token);
   assert.equal(program.matchDays, 0);
   assert.equal((await waitFor(async () => { const p = await api('GET', '/api/profile/athlete', token); return p.sport ? p : null; })).sport, 'gym');
