@@ -7,7 +7,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { t } from '../i18n';
 import { isApiError, type Api } from '../lib/api';
-import { createAckLog, isTemporaryError, mergeFresh } from '../lib/clientSync';
+import { createAckLog, isTemporaryError, mergeFresh, nextStamp } from '../lib/clientSync';
 import { goalProgress, goalSessions, nextPrescription, reachesGoal, type GoalPrescription, type GoalProgress, type LiftGoal } from '../lib/goals';
 import { readJson, userKeys, writeJson } from '../lib/storage';
 import { eventLine } from '../lib/motivation';
@@ -183,7 +183,7 @@ export const useGoalsStore = defineStore('goals', () => {
       startE1RM: d.startE1RM && d.startE1RM > 0 ? Math.round(d.startE1RM * 10) / 10 : null,
       targetDate: d.targetDate || null,
       createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
+      updatedAt: nextStamp(),
       // Ziel geändert -> wieder offen
       achievedAt: existing && existing.targetWeight === d.targetWeight && existing.targetReps === d.targetReps ? existing.achievedAt : null,
       pending: 'put',
@@ -208,7 +208,8 @@ export const useGoalsStore = defineStore('goals', () => {
   async function checkAchieved(set: WorkoutSet & { exerciseId: number }) {
     const g = byExercise.value.get(set.exerciseId);
     if (!g || g.achievedAt || !reachesGoal(set, g)) return;
-    g.achievedAt = g.updatedAt = new Date().toISOString();
+    g.achievedAt = new Date().toISOString();
+    g.updatedAt = nextStamp();
     g.pending = 'put';
     persist();
     const ex = app().exercisesById.get(g.exerciseId);

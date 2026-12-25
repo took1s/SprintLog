@@ -6,7 +6,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { intlLocale, t } from '../i18n';
 import { isApiError, type Api } from '../lib/api';
-import { createClientSync } from '../lib/clientSync';
+import { createClientSync, nextStamp } from '../lib/clientSync';
 import { readJson, userKeys, writeJson } from '../lib/storage';
 import { localDay } from '../lib/wellness';
 import { addDays, parseDay } from '../lib/routines';
@@ -138,7 +138,7 @@ export const usePlannedStore = defineStore('planned', () => {
     clean.replacesPlan = !!clean.replacesPlan && planConflict(schedule.value, clean.date) === 'training';
     const p: PlannedWorkout = {
       ...clean, clientId, status, source: existing?.source ?? by, workoutClientId: status === 'done' ? existing?.workoutClientId ?? null : null,
-      createdAt: existing?.createdAt ?? now, updatedAt: now, pending: 'put',
+      createdAt: existing?.createdAt ?? now, updatedAt: nextStamp(), pending: 'put',
     };
     write(p);
     return p;
@@ -147,7 +147,7 @@ export const usePlannedStore = defineStore('planned', () => {
   function setStatus(clientId: string, status: PlannedStatus, workoutClientId: string | null = null) {
     const p = byId(clientId);
     if (!p) return;
-    write({ ...p, status, workoutClientId: status === 'done' ? workoutClientId ?? p.workoutClientId : null, updatedAt: new Date().toISOString(), pending: 'put' });
+    write({ ...p, status, workoutClientId: status === 'done' ? workoutClientId ?? p.workoutClientId : null, updatedAt: nextStamp(), pending: 'put' });
   }
 
   /** Nach dem Speichern der Einheit (App-Store): Termin als erledigt markieren und verknüpfen. */

@@ -4,7 +4,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { Api } from '../lib/api';
 import { t } from '../i18n';
-import { createAckLog, createClientSync, mergeFresh, isNetworkError, isTemporaryError, newClientId } from '../lib/clientSync';
+import { createAckLog, createClientSync, mergeFresh, isNetworkError, isTemporaryError, newClientId, nextStamp } from '../lib/clientSync';
 import { RETEST_DUE, testDue, type TestId, type TestResult } from '../lib/fitnessTests';
 import { attemptNote, bestOf, BLOCKS, type Attempt, type BlockId, type Endurance, type Timing } from '../lib/testDay';
 import { addDays } from '../lib/routines';
@@ -111,17 +111,16 @@ export const useAthleteStore = defineStore('athlete', () => {
 
   /** Ergebnisse eines Testtags speichern; ein Ergebnis je Test und Tag (gleicher Tag = ersetzen). */
   function saveResults(day: string, values: Partial<Record<TestId, number | null>>, notes: Partial<Record<TestId, string>> = {}) {
-    const now = new Date().toISOString();
     let list = [...tests.value];
     let saved = 0;
     for (const [test, value] of Object.entries(values) as [TestId, number | null][]) {
       const existing = list.find((r) => r.test === test && r.day === day && r.pending !== 'delete');
       if (value == null || !Number.isFinite(value)) {
-        if (existing) list = list.map((r) => (r === existing ? { ...r, pending: 'delete' as const, updatedAt: now } : r));
+        if (existing) list = list.map((r) => (r === existing ? { ...r, pending: 'delete' as const, updatedAt: nextStamp() } : r));
         continue;
       }
       saved++;
-      const next: TestResult = { clientId: existing?.clientId ?? newClientId('ft'), day, test, value, notes: notes[test] ?? existing?.notes ?? null, updatedAt: now, pending: 'put' };
+      const next: TestResult = { clientId: existing?.clientId ?? newClientId('ft'), day, test, value, notes: notes[test] ?? existing?.notes ?? null, updatedAt: nextStamp(), pending: 'put' };
       list = existing ? list.map((r) => (r === existing ? next : r)) : [...list, next];
     }
     tests.value = list;
@@ -131,7 +130,7 @@ export const useAthleteStore = defineStore('athlete', () => {
   }
 
   function removeResult(clientId: string) {
-    tests.value = tests.value.map((r) => (r.clientId === clientId ? { ...r, pending: 'delete' as const, updatedAt: new Date().toISOString() } : r));
+    tests.value = tests.value.map((r) => (r.clientId === clientId ? { ...r, pending: 'delete' as const, updatedAt: nextStamp() } : r));
     persistTests();
     void testSync.push();
   }
@@ -226,7 +225,7 @@ export const useAthleteStore = defineStore('athlete', () => {
   /** Werte eines Tages setzen (nur übergebene Felder; null = leeren). */
   function setDaily(day: string, patch: Partial<Pick<DailyLog, DailyField>>) {
     const existing = daily.value.find((d) => d.day === day);
-    const next: DailyLog = { ...(existing ?? { day }), ...patch, updatedAt: new Date().toISOString(), pending: true, edited: [...new Set([...(existing ? editedOf(existing) : []), ...(Object.keys(patch) as DailyField[])])] };
+    const next: DailyLog = { ...(existing ?? { day }), ...patch, updatedAt: nextStamp(), pending: true, edited: [...new Set([...(existing ? editedOf(existing) : []), ...(Object.keys(patch) as DailyField[])])] };
     daily.value = existing ? daily.value.map((d) => (d.day === day ? next : d)) : [...daily.value, next].sort((a, b) => a.day.localeCompare(b.day));
     persistDaily();
     void pushDaily();
@@ -257,7 +256,7 @@ export const useAthleteStore = defineStore('athlete', () => {
     const now = new Date();
     const on = day ?? localDay(now);
     const time = on === localDay(now) ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` : null;
-    const entry: ProteinEntry = { clientId: newClientId('pe'), day: on, grams: g, food, time, updatedAt: now.toISOString(), pending: 'put' };
+    const entry: ProteinEntry = { clientId: newClientId('pe'), day: on, grams: g, food, time, updatedAt: nextStamp(), pending: 'put' };
     changeProtein([...proteinEntries.value, entry]);
     return entry.clientId;
   }
@@ -265,16 +264,16 @@ export const useAthleteStore = defineStore('athlete', () => {
   function updateProtein(clientId: string, grams: number) {
     const g = validGrams(grams);
     if (g == null) return;
-    changeProtein(proteinEntries.value.map((e) => (e.clientId === clientId ? { ...e, grams: g, updatedAt: new Date().toISOString(), pending: 'put' as const } : e)));
+    changeProtein(proteinEntries.value.map((e) => (e.clientId === clientId ? { ...e, grams: g, updatedAt: nextStamp(), pending: 'put' as const } : e)));
   }
 
   function removeProtein(clientId: string) {
-    changeProtein(proteinEntries.value.map((e) => (e.clientId === clientId ? { ...e, updatedAt: new Date().toISOString(), pending: 'delete' as const } : e)));
+    changeProtein(proteinEntries.value.map((e) => (e.clientId === clientId ? { ...e, updatedAt: nextStamp(), pending: 'delete' as const } : e)));
   }
 
   /** Gelöschten Eintrag zurückholen (gleiche Id: auch wenn das Löschen schon gesendet ist, entsteht kein Doppel). */
   function restoreProtein(entry: ProteinEntry) {
-    changeProtein([...proteinEntries.value.filter((e) => e.clientId !== entry.clientId), { ...entry, updatedAt: new Date().toISOString(), pending: 'put' }]);
+    changeProtein([...proteinEntries.value.filter((e) => e.clientId !== entry.clientId), { ...entry, updatedAt: nextStamp(), pending: 'put' }]);
   }
 
   const proteinOn = (day: string) => proteinSum(proteinEntries.value, daily.value.find((d) => d.day === day)?.proteinG, day);
