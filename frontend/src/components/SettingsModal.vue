@@ -107,6 +107,7 @@ const setRowTime = (row: ReminderRow, value: string) => { if (value) reminders.u
                       <span class="block px-1 pb-1 text-[11px] leading-tight text-slate-400">{{ t(`appearance.modes.${m}.description`) }}</span>
                   </button>
               </div>
+              <p class="mb-3 px-1 text-xs text-slate-400" data-test="picture-note">{{ t('appearance.pictureNote') }}</p>
               <button type="button" class="mb-3 flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-left hover:border-white/20" :aria-expanded="otherThemes" data-test="other-themes" @click="otherThemes = !otherThemes">
                   <span class="min-w-0 flex-1"><span class="block font-bold text-white">{{ t('appearance.other') }}</span><span class="block text-xs text-slate-400">{{ isSky(appearance.theme) ? t('appearance.otherHint') : t(`appearance.themes.${appearance.theme}.name`) }}</span></span>
                   <svg class="h-3.5 w-3.5 flex-shrink-0 text-slate-400 transition-transform duration-200" :class="{ 'rotate-90': otherThemes }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>

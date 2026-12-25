@@ -195,11 +195,13 @@
   /* Kopf: fest, Name des Bereichs links, Coach und Einstellungen rechts */
   .app-header { position: fixed; left: 0; right: 0; top: 0; z-index: 30; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); box-shadow: inset 0 -1px rgb(var(--c-fg) / 0.12); }
   /* Vom Home-Bildschirm geöffnet schreibt iOS Uhrzeit und Akku immer weiß: im Hellen liegt dahinter ein dunkler Verlauf (Kontrast: tests/frame.test.ts) */
+  .app-header { transition: background-color 0.2s ease; }
+  .app-header.is-over { background: rgb(var(--c-bg) / 0.5); }
+  [data-scheme='light'] .app-header.is-over { background: rgb(var(--c-glass) / 0.6); }
   .app-header::before { content: ''; position: absolute; inset: 0 0 auto; height: calc(env(safe-area-inset-top) * 1.3); pointer-events: none; opacity: 0; background: linear-gradient(rgb(var(--c-status)) 48%, transparent); }
   @media (display-mode: standalone) { [data-scheme='light'] .app-header::before { opacity: 1; } }
   .app-header-row { @apply relative mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 sm:px-8; height: var(--header-h); }
   .app-title { min-width: 0; overflow: hidden; padding: 0.1em 0; /* Unterlängen ("Training") nicht abschneiden */ text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 700; line-height: 1.2; color: rgb(var(--c-fg)); transition: transform 0.2s var(--ease-out); }
-  .app-title.is-date { font-size: clamp(12px, 3.85vw, 18px); } /* "Donnerstag, 25. September" passt auch auf 320px */
   .app-title::first-letter { text-transform: uppercase; }
   .header-btn {
     display: flex; height: 2.75rem; width: 2.75rem; align-items: center; justify-content: center; border-radius: 9999px;
@@ -542,18 +544,13 @@
 .routine-legend.is-missed { background: rgb(var(--c-danger-text) / 0.2); border-color: rgb(var(--c-danger-text) / 0.5); }
 .routine-legend.is-off { opacity: 0.5; }
 
-/* ---------- «Главная»: Überschrift auf dem Himmel, darunter der Boden mit Hauptaktion, Ringen und Woche ----------
-   Keine Karten. Mit Himmel (sky/redmoon) reicht der Hintergrund über die ganze Breite und unter die Statusleiste;
-   die übrigen Themes zeigen denselben Aufbau auf ihrem schlichten Hintergrund. */
-.today-hero { position: relative; }
-.home-sky { position: relative; }
-.home-sky-text { position: relative; }
-.today-title { font-size: 2.125rem; line-height: 1.06; color: rgb(var(--c-fg)); overflow-wrap: break-word; text-wrap: balance; }
+/* ---------- «Главная» als Plakat: Bild, darauf Überschrift und Hauptaktion, Woche und Zahlen, darunter das Blatt ----------
+   Das Bild gibt es nur mit sky/redmoon; die übrigen Themes zeigen denselben Aufbau auf ihrem schlichten Kopfbereich. */
+.today-title { font-size: 2rem; line-height: 1.1; color: rgb(var(--c-fg)); overflow-wrap: break-word; text-wrap: balance; }
 .today-title.is-long { font-size: clamp(1.5rem, 7.4vw, 1.875rem); }
 .today-title.is-giant { hyphens: auto; } /* nur Wörter, die sonst nicht in die Zeile passen */
 .today-text { margin-top: 0.5rem; max-width: 34rem; font-size: 16px; line-height: 1.35; color: rgb(var(--c-fg-2)); }
 .today-md { margin-top: 0.25rem; font-size: 14px; font-weight: 600; line-height: 1.35; color: rgb(var(--c-fg-2)); }
-.home-ground { position: relative; padding-top: 1rem; color: rgb(var(--c-fg-2)); }
 /* Hauptaktion: hier wie im Bereich Training (Grundform), auf «Главная» als ruhige Pille mit nur einem Wort */
 .today-cta-kicker { display: block; font-size: var(--fs-tiny); font-weight: 700; text-transform: var(--label-case); letter-spacing: var(--label-tracking); opacity: 0.8; }
 .today-cta-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.125rem; font-weight: 800; line-height: 1.2; }
@@ -566,7 +563,7 @@
 }
 .today-cta:hover { filter: brightness(1.05); }
 .today-cta:active { transform: scale(0.985); }
-.home-ground > .today-cta { min-height: 3.375rem; justify-content: center; border-radius: var(--r-pill); padding: 0.5rem 1.25rem; font-size: 17px; font-weight: 700; line-height: 1.2; }
+.home-top > .today-cta { margin-top: 1.25rem; min-height: 3.5rem; justify-content: center; border-radius: var(--r-pill); padding: 0.5rem 1.25rem; font-size: 17px; font-weight: 700; line-height: 1.2; }
 /* Plan-Tag, der (noch) nicht dran ist: ruhige Zeile statt Haupt-Knopf */
 .today-next {
   display: flex; width: 100%; min-height: 4rem; align-items: center; gap: 12px; border-radius: 1.1rem; padding: 0.75rem 1rem;
@@ -575,79 +572,47 @@
 }
 .today-next .today-cta-kicker, .today-next .today-cta-meta { color: rgb(var(--c-muted)); opacity: 1; }
 .today-next:active { transform: scale(0.985); }
-.home-ground > .today-next { min-height: 3.5rem; padding: 0.5rem 0; border: 0; border-bottom: 1px solid rgb(var(--c-fg) / 0.16); border-radius: 0; background: none; }
+.home-top > .today-next { margin-top: 1rem; min-height: 3.5rem; padding: 0.5rem 0; border: 0; border-bottom: 1px solid rgb(var(--c-fg) / 0.16); border-radius: 0; background: none; }
 .today-next-kicker { display: block; font-size: 14px; line-height: 1.35; color: rgb(var(--c-muted)); }
 .today-next-title { display: block; overflow-wrap: break-word; font-size: 18px; font-weight: 700; line-height: 1.25; }
 .home-link { display: flex; min-height: 2.75rem; width: 100%; align-items: center; padding: 0.25rem 0; text-align: left; font-size: 14px; line-height: 1.35; color: rgb(var(--c-fg-2)); }
 .home-link.is-center { justify-content: center; font-weight: 600; }
 
-.home-rings { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 1rem; }
-.home-ring { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 4px; border-radius: var(--r-md); }
-.home-ring:active .home-ring-dial { transform: scale(0.95); }
-.home-ring-dial { position: relative; height: 70px; width: 70px; transition: transform 0.12s ease; }
-.home-ring-dial svg { height: 100%; width: 100%; transform: rotate(-90deg); fill: none; stroke-width: 5; stroke-linecap: round; }
-.home-ring-track { stroke: rgb(var(--c-fg) / 0.15); }
-.home-ring-fill { stroke: rgb(var(--c-ring, var(--accent-ring))); transition: stroke-dashoffset 0.6s var(--ease-out); }
-.home-ring-value { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-num); font-size: 21px; font-weight: 700; line-height: 1; color: rgb(var(--c-fg)); }
-.home-ring-value small { align-self: center; margin-left: 2px; font-size: 0.72em; font-weight: 600; }
-.home-ring-value.is-long { font-size: 18px; }
-.home-ring-label { max-width: 100%; font-size: 14px; line-height: 1.25; text-align: center; color: rgb(var(--c-fg-2)); }
-.coach-note { margin-top: 1rem; font-size: 15px; line-height: 1.4; color: rgb(var(--c-fg-2)); }
+.home-numbers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 1rem; }
+.home-number { min-width: 0; min-height: 2.75rem; padding-left: 1rem; text-align: left; border-left: 1px solid rgb(var(--c-fg) / 0.16); transition: opacity 0.15s ease; }
+.home-number:first-child { padding-left: 0; border-left: 0; }
+.home-number:active { opacity: 0.6; }
+.home-number-value { display: block; white-space: nowrap; font-family: var(--font-num); font-variant-numeric: tabular-nums; line-height: 1.2; color: rgb(var(--c-fg)); }
+.home-number-value b { font-size: 22px; font-weight: 700; }
+.home-number-value small { margin-left: 3px; font-size: 13px; font-weight: 600; color: rgb(var(--c-fg-2)); }
+.home-number-label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 1.3; color: rgb(var(--c-fg-2)); }
+.coach-note { font-size: 15px; line-height: 1.4; color: rgb(var(--c-fg-2)); }
+/* Nur "Warum" ohne Text: die Tippfläche bringt ihren eigenen Rand mit */
+.coach-note > button:first-child { margin-top: -0.75rem; margin-bottom: -0.75rem; }
 .coach-note-title { font-weight: 700; color: rgb(var(--c-fg)); }
 
-:is([data-theme='sky'], [data-theme='redmoon']) { --c-ring: var(--c-fg); }
-/* Höhe der offenen Szene: so viel, dass Knopf, Ringe und Woche ohne Scrollen über die Tab-Leiste passen */
-:is([data-theme='sky'], [data-theme='redmoon']) .home-sky {
-  --sky-over: 14rem; --sky-low: 46px; --sky-top-gap: 66px;
-  --sky-band: 190px;
-  padding-bottom: var(--sky-band);
+/* Bild: --home-text = Abstand vom oberen Rand bis zur Überschrift. So viel Bild, dass Knopf, Woche und Zahlen noch über der
+   Leiste stehen. Das Motiv (Hantel und Ball) endet bei 72 % der Bildhöhe, darum ist das Bild 1,3-mal so hoch und unten angelegt. */
+:is([data-theme='sky'], [data-theme='redmoon']) {
+  --c-ring: var(--c-fg);
+  --home-text: calc(env(safe-area-inset-top) + 15rem);
+  --home-picture: url('../assets/pictures/home-night.webp');
 }
 @supports (height: 1svh) {
-  :is([data-theme='sky'], [data-theme='redmoon']) .home-sky { --sky-band: clamp(140px, calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 512px), 236px); }
+  :is([data-theme='sky'], [data-theme='redmoon']) { --home-text: clamp(env(safe-area-inset-top) + 11rem, 100svh - var(--tabbar-space) - 21.5rem, max(26rem, min(104vw, 34rem))); }
 }
-:is([data-theme='sky'], [data-theme='redmoon']) .home-ground { padding-top: 0.5rem; }
-/* Ohne Szene (noch nicht geladen, Fehler): schlichter Verlauf, auf dem der Text genauso lesbar ist */
-:is([data-theme='sky'], [data-theme='redmoon']) .home-sky::before, .sky-scene, .home-ground[data-theme]::before {
-  content: ''; position: absolute; left: 50%; width: 100vw; margin-left: -50vw; pointer-events: none;
+[data-theme='sky'][data-scheme='light'] { --home-picture: url('../assets/pictures/home-day.webp'); }
+:is([data-theme='sky'], [data-theme='redmoon']) .home-top { padding-top: calc(var(--home-text) - env(safe-area-inset-top) - var(--header-h) - 1.5rem); }
+:is([data-theme='sky'], [data-theme='redmoon']) .home-top::before { background: rgb(var(--c-bg)); }
+.home-pic {
+  position: absolute; top: calc(-1 * (env(safe-area-inset-top) + var(--header-h) + 1.5rem)); left: 50%; z-index: -1; width: 100vw; margin-left: -50vw;
+  height: calc(var(--home-text) * 1.3); isolation: isolate; pointer-events: none; background: rgb(var(--c-bg));
+  -webkit-mask-image: linear-gradient(black 56%, transparent 92%); mask-image: linear-gradient(black 56%, transparent 92%);
 }
-:is([data-theme='sky'], [data-theme='redmoon']) .home-sky::before { top: calc(-1 * var(--sky-over)); bottom: 0; background: rgb(var(--c-bg)); }
-.home-ground[data-theme]::before { top: 0; bottom: -10rem; min-height: 24rem; background: linear-gradient(rgb(var(--c-ground)), rgb(var(--c-ground-2)) 20rem); }
-.home-ground[data-theme] > * { position: relative; }
-:is([data-theme='sky'], [data-theme='redmoon']).is-home, :is([data-theme='sky'], [data-theme='redmoon']).is-home body { background-color: rgb(var(--c-ground-2)); }
-:is([data-theme='sky'], [data-theme='redmoon']) :is(.today-text, .today-md) { color: rgb(var(--c-fg)); } /* auf dem Himmel nur die stärkste Farbe: Kontrast geprüft in tests/sky.test.ts */
-
-/* Szene (SkyScene.vue). Bewegt wird nur der Nebel: zwei Flächen per transform, also ohne Neuzeichnen */
-.sky-scene { top: calc(-1 * var(--sky-over)); bottom: 0; overflow: hidden; background: linear-gradient(var(--sky-1) var(--sky-over), var(--sky-2) calc(100% - var(--sky-band)), var(--sky-3) calc(100% - 40px)); }
-.sky-band { position: absolute; left: 0; right: 0; bottom: 0; height: var(--sky-band); }
-.sky-fill { position: absolute; inset: 0; height: 100%; width: 100%; }
-.sky-land { position: absolute; left: 0; right: 0; bottom: 0; height: 90px; width: 100%; overflow: visible; }
-.sky-orb { position: absolute; height: 60px; width: 60px; margin: 0 0 -30px -30px; border-radius: 9999px; }
-.sky-orb.is-sun { background: color-mix(in srgb, rgb(var(--c-sun)), rgb(var(--c-sun-low)) calc(var(--warm, 0) * 100%)); box-shadow: 0 0 34px 12px rgb(var(--c-sky-white) / 0.55); }
-.sky-orb.is-moon { background: radial-gradient(circle at 40% 35%, rgb(var(--c-sky-white)), rgb(var(--c-moon-shade))); box-shadow: 0 0 36px 8px rgb(var(--c-sky-white) / 0.3); }
-.sky-orb.is-red { height: 76px; width: 76px; margin: 0 0 -38px -38px; background: radial-gradient(circle at 42% 38%, rgb(var(--c-red-1)), rgb(var(--c-red-2)) 55%, rgb(var(--c-red-3))); box-shadow: 0 0 40px 12px rgb(var(--c-red-2) / 0.42); }
-.sky-crater { fill: rgb(var(--c-crater)); filter: blur(1.6px); }
-.sky-white { fill: rgb(var(--c-sky-white)); }
-.sky-stop { stop-color: rgb(var(--c-sky-white)); }
-.sky-hill-far { fill: var(--hill-far); }
-.sky-hill-near { fill: var(--hill-near); }
-.sky-steel { fill: rgb(var(--c-ground-2)); }
-.sky-mast, .sky-goal { overflow: visible; }
-.sky-goal { fill: none; stroke: rgb(var(--c-sky-white) / 0.75); stroke-width: 1.5; }
-.sky-goal .is-net { stroke-width: 0.7; opacity: 0.6; }
-.sky-pitch { fill: rgb(var(--c-ground)); stroke: rgb(var(--c-line)); stroke-width: 1.6; }
-.sky-fog { position: absolute; left: 0; right: 0; bottom: 14px; height: 110px; }
-.sky-fog i { position: absolute; inset: 0 -90px; will-change: transform; background-repeat: no-repeat; }
-.sky-fog-a {
-  background-image: radial-gradient(closest-side, rgb(var(--fog) / 0.5), rgb(var(--fog) / 0.22) 55%, transparent), radial-gradient(closest-side, rgb(var(--fog) / 0.42), rgb(var(--fog) / 0.18) 55%, transparent), radial-gradient(closest-side, rgb(var(--fog) / 0.45), transparent);
-  background-size: 52% 34px, 46% 26px, 56% 40px; background-position: 0 58%, 62% 22%, 100% 84%; animation: sky-drift 38s ease-in-out infinite alternate;
-}
-.sky-fog-b {
-  background-image: radial-gradient(closest-side, rgb(var(--fog) / 0.42), rgb(var(--fog) / 0.2) 55%, transparent), radial-gradient(closest-side, rgb(var(--fog) / 0.4), transparent);
-  background-size: 60% 38px, 44% 24px; background-position: 26% 92%, 88% 48%; animation: sky-drift 26s ease-in-out infinite alternate-reverse;
-}
-.sky-scene.is-paused i { animation-play-state: paused; }
-@keyframes sky-drift { from { transform: translate3d(-70px, 0, 0); } to { transform: translate3d(70px, 0, 0); } }
-@media (prefers-reduced-motion: reduce) { .sky-fog i { animation: none; } .home-ring-fill { transition: none; } }
+.home-pic::before { content: ''; position: absolute; inset: 0; background: var(--home-picture) center bottom / cover no-repeat; }
+/* Dunkle Modi: das Bild wird grau und bekommt den einen Ton des Modus */
+[data-scheme='dark'] .home-pic::before { filter: grayscale(1) contrast(1.08) brightness(1.08); }
+[data-scheme='dark'] .home-pic::after { content: ''; position: absolute; inset: 0; background: rgb(var(--c-pic-tint)); mix-blend-mode: multiply; }
 
 /* ---------- «Тренировка» vor dem Start: Hantelscheibe = Startknopf (TrainingStart.vue) ---------- */
 /* Füllt die Höhe bis zur Tab-Leiste: der freie Platz liegt um die Scheibe, Symbole und Suche rücken zum Daumen */
@@ -685,10 +650,11 @@
 .find-row { display: flex; min-height: 3rem; width: 100%; align-items: center; gap: 12px; margin-top: 0.5rem; border-bottom: 1px solid rgb(var(--c-fg) / 0.25); font-size: 16px; text-align: left; color: rgb(var(--c-muted)); }
 
 /* Vorschau der vier Modi in den Einstellungen */
-.sky-swatch { position: relative; display: block; height: 3.5rem; overflow: hidden; border-radius: 0.75rem; background: linear-gradient(rgb(var(--sw-1)), rgb(var(--sw-2)) 72%, rgb(var(--sw-3)) 72%); }
-.sky-swatch::after { content: ''; position: absolute; left: 50%; top: 20%; height: 1.25rem; width: 1.25rem; margin-left: -0.625rem; border-radius: 9999px; background: rgb(var(--sw-orb)); }
-.sky-swatch[data-mode='auto'] { background: linear-gradient(90deg, rgb(var(--sw-1)) 50%, rgb(var(--sw-2)) 50%); }
-.sky-swatch[data-mode='auto']::after { background: linear-gradient(90deg, rgb(var(--sw-orb)) 50%, rgb(var(--c-sky-white)) 50%); }
+.sky-swatch { position: relative; display: block; height: 3.5rem; overflow: hidden; border-radius: 0.75rem; isolation: isolate; background: url('../assets/pictures/home-day.webp') 60% 64% / 130%; }
+.sky-swatch::before, .sky-swatch::after { content: ''; position: absolute; inset: 0; }
+.sky-swatch[data-mode='night']::before, .sky-swatch[data-mode='red']::before, .sky-swatch[data-mode='auto']::before { background: url('../assets/pictures/home-night.webp') 60% 64% / 130%; filter: grayscale(1) brightness(1.2); }
+.sky-swatch[data-mode='night']::after, .sky-swatch[data-mode='red']::after, .sky-swatch[data-mode='auto']::after { background: rgb(var(--sw-tint)); mix-blend-mode: multiply; }
+.sky-swatch[data-mode='auto']::before, .sky-swatch[data-mode='auto']::after { clip-path: inset(0 0 0 50%); }
 
 .section-label { margin-bottom: 0.25rem; font-size: var(--fs-tiny); font-weight: 800; text-transform: var(--label-case); letter-spacing: var(--label-tracking); color: rgb(var(--c-subtle)); }
 /* Rundgang: der Schatten dunkelt alles außer der Taste ab */
@@ -748,8 +714,6 @@
 .md-chip.is-low { color: rgb(var(--c-fg-2)); background: rgb(var(--c-fg) / 0.08); }
 .md-chip.is-moderate { color: rgb(var(--c-accent-text)); background: rgb(var(--c-accent) / 0.12); }
 .md-chip.is-high, .md-chip.is-peak { color: rgb(var(--c-warn-text)); background: rgb(var(--c-warn) / 0.14); }
-.week-md { min-height: 10px; white-space: nowrap; font-family: var(--font-num, ui-monospace, monospace); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: rgb(var(--c-gold-text)); }
-.week-day.is-today .week-md { color: rgb(var(--c-fg)); }
 
 /* Routine-Player: Vollbild, großer Ring mit Restzeit */
 .routine-player { background: radial-gradient(120% 70% at 50% 0%, rgb(var(--c-accent) / 0.12), transparent 60%), rgb(var(--c-bg)); }
@@ -851,15 +815,14 @@
 .lib-chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 9999px; padding: 2px 8px; font-size: var(--fs-tiny); font-weight: 700; color: rgb(var(--c-subtle)); background: rgb(var(--c-fg) / 0.05); }
 .lib-chip.is-evidence { color: rgb(var(--c-success-text)); background: rgb(var(--c-success) / 0.1); }
 
-/* Woche auf dem Startbildschirm: ein Balken je Tag mit Beschriftung */
-.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.week-day { display: flex; min-height: 2.75rem; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; padding-top: 6px; border-radius: 6px; color: rgb(var(--c-muted)); -webkit-tap-highlight-color: transparent; }
+/* Woche auf dem Startbildschirm: Wochentag und Datum, der Kreis sagt, was war oder kommt */
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.week-day { display: flex; min-height: 2.75rem; flex-direction: column; align-items: center; gap: 4px; border-radius: 12px; color: rgb(var(--c-fg-2)); -webkit-tap-highlight-color: transparent; }
 .week-day:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
-.week-bar { height: 5px; width: 100%; border-radius: 3px; background: rgb(var(--c-fg) / 0.13); }
-.week-bar.is-training { background: rgb(var(--c-fg) / 0.42); }
-.week-bar.is-done { background: rgb(var(--c-ring, var(--accent-ring))); }
-.week-bar.is-match { background: rgb(var(--c-gold)); }
-.week-bar.is-now { background: rgb(var(--c-today)); }
+.week-date { display: flex; height: 2.5rem; width: 2.5rem; align-items: center; justify-content: center; border-radius: 9999px; font-family: var(--font-num); font-size: 16px; font-weight: 600; color: rgb(var(--c-fg)); }
+.week-date.is-done { background: rgb(var(--c-fg) / 0.14); }
+.week-date.is-training { box-shadow: inset 0 0 0 1.5px rgb(var(--c-fg) / 0.24); }
+.week-date.is-now { font-weight: 700; color: rgb(var(--c-on-accent)); background: rgb(var(--c-accent)); }
 .week-day-name { display: block; font-size: 13px; line-height: 1.2; }
 .week-day-name::first-letter { text-transform: uppercase; }
 .week-day.is-today .week-day-name { font-weight: 700; color: rgb(var(--c-fg)); }

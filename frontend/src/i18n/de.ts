@@ -958,7 +958,6 @@ export const de: Messages = {
     prompt: 'Wochenauswertung {from}–{to}. Analysiere meine Woche kurz: was lief gut, was sollte ich verbessern (Plan-Tage, Routinen, Belastung, Schmerz). Dann plane die nächste Woche - ändere Plan-Tage, Routinen oder Zusatz-Einheiten per Karte, wo es hilft.',
   },
   week: {
-    matchShort: 'Spiel',
     team: 'Mannschaftstraining',
     aria: 'Diese Woche',
     training: 'Trainingstag',
@@ -1352,11 +1351,12 @@ export const de: Messages = {
     scheme: 'Modus',
     schemes: { auto: 'Auto', light: 'Hell', dark: 'Dunkel' },
     season: 'Saison',
-    newLook: 'Neuer Look: Der Himmel ändert sich mit der Tageszeit. Ausprobieren? Der bisherige bleibt unter „Andere Themes“.',
+    newLook: 'Neuer Look: Das Bild vom Gym wechselt mit der Tageszeit. Ausprobieren? Der bisherige bleibt unter „Andere Themes“.',
     tryLook: 'Einschalten',
     look: 'Look',
     other: 'Andere Themes',
-    otherHint: 'Schlichter Hintergrund, ohne Himmel',
+    otherHint: 'Schlichter Hintergrund, ohne Bild',
+    pictureNote: 'Das Bild auf „Start“ wurde mit KI erstellt.',
     modes: {
       auto: { name: 'Auto', description: 'Nach Tageszeit' },
       day: { name: 'Tag', description: 'Immer hell' },
