@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Zeit-Übung mit Timer (Planke, Isometrie, Halten): antippen -> 3-2-1 -> läuft -> Signal -> Satz ist geloggt.
-// Früher aufhören geht: "Fertig" loggt die gehaltene Zeit, "Abbrechen" verwirft sie.
+// Früher aufhören geht: "Fertig" loggt die gehaltene Zeit, "Abbrechen" verwirft sie (mit "Zurückholen").
+// -15/+15 s ändert die Zielzeit, auch pausiert.
 // Einseitig (Seitstütz): Seite 1, Seitenwechsel mit 5 s Vorlauf, Seite 2 - geloggt wird die Zeit pro Seite.
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
@@ -10,10 +11,11 @@ import { useAppStore } from '@/stores/app';
 import { playRestAlarm, unlockAudio } from '@/lib/feedback';
 import { createSignalScheduler } from '@/lib/signals';
 import { alarmHaptic, setKeepAwake, tap } from '@/lib/native';
+import { canAdjust, TIMER_STEP } from '@/lib/timerAdjust';
 
 const app = useAppStore();
 const { holdTimer, settings } = storeToRefs(app);
-const { closeHoldTimer, logHold, switchHoldSide } = app;
+const { adjustHold, cancelHold, closeHoldTimer, logHold, switchHoldSide } = app;
 
 const now = ref(Date.now());
 let tick = 0;
@@ -67,8 +69,9 @@ onBeforeUnmount(() => signal.dispose());
 
 watch(holdTimer, (h, old) => {
   clearInterval(tick);
+  // Auch pausiert zurückgeholt: Bildschirm bleibt an, Signalton bereit
+  if (h && !old) { unlockAudio(); lastCount = -1; now.value = Date.now(); void setKeepAwake(true); }
   if (h && !h.pausedAt) {
-    if (!old) { unlockAudio(); lastCount = -1; void setKeepAwake(true); }
     tick = window.setInterval(loop, 100);
   }
   if (!h) void setKeepAwake(settings.value.wakeLock && app.sessionActive);
@@ -133,10 +136,14 @@ function finish(complete: boolean) {
               </div>
           </div>
 
-          <div class="mt-10 grid w-full max-w-xs grid-cols-2 gap-3 pb-[env(safe-area-inset-bottom)]">
+          <div class="mt-10 grid w-full max-w-xs grid-cols-2 gap-3">
+              <button v-for="d in [-TIMER_STEP, TIMER_STEP]" :key="d" type="button" class="player-adjust" :disabled="!canAdjust(remaining, d)" :aria-label="d < 0 ? t('timer.minus') : t('timer.plus')"
+                      :data-test="d < 0 ? 'hold-minus' : 'hold-plus'" @click="adjustHold(d)">{{ d < 0 ? t('timer.minusShort') : t('timer.plusShort') }}</button>
+          </div>
+          <div class="mt-3 grid w-full max-w-xs grid-cols-2 gap-3 pb-[env(safe-area-inset-bottom)]">
               <button type="button" @click="togglePause" class="btn-secondary rounded-xl py-4 text-sm">{{ holdTimer.pausedAt ? t('hold.resume') : t('hold.pause') }}</button>
               <button type="button" @click="finish(false)" :disabled="leadLeft > 0" class="btn-primary rounded-xl py-4 text-sm" data-test="hold-done">{{ t('hold.done') }}</button>
-              <button type="button" @click="closeHoldTimer" class="col-span-2 min-h-[2.75rem] rounded-xl py-3 text-[11px] font-bold caps text-slate-400 hover:text-red-400 tracking-label">{{ t('hold.cancel') }}</button>
+              <button type="button" @click="cancelHold" data-test="hold-cancel" class="col-span-2 min-h-[2.75rem] rounded-xl py-3 text-[11px] font-bold caps text-slate-400 hover:text-red-400 tracking-label">{{ t('hold.cancel') }}</button>
           </div>
       </div>
   </transition>

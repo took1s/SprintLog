@@ -2,6 +2,7 @@
 import { t } from '@/i18n';
 import { storeToRefs } from 'pinia';
 import { useAppStore, type DataTab } from '@/stores/app';
+import CoachHint from '@/components/CoachHint.vue';
 import Spinner from '@/components/Spinner.vue';
 import OverviewPanel from './OverviewPanel.vue';
 import ObsidianModal from './ObsidianModal.vue';
@@ -58,6 +59,8 @@ useSwipeNav(content, (dir) => {
 <template>
   <section>
     <DataTabs ref="tabsBar" :tabs="TABS" :model-value="dataTab" @update:model-value="go" />
+
+    <CoachHint id="data" class="mt-4 !mb-0" />
 
     <!-- Wischen wechselt den Abschnitt; der kurze Übergang zeigt die Richtung -->
     <div ref="content" class="swipe-nav" data-test="data-content">

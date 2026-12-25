@@ -10,6 +10,7 @@ import WellnessCard from '@/components/WellnessCard.vue';
 import GoalsPanel from '@/components/GoalsPanel.vue';
 import RoutinesPanel from '@/components/RoutinesPanel.vue';
 import PlannedPanel from '@/components/PlannedPanel.vue';
+import CoachHint from '@/components/CoachHint.vue';
 import WeekSchedule from '@/components/WeekSchedule.vue';
 import { formatNumber } from '@/lib/format';
 import { formatRelative } from '@/lib/format';
@@ -36,6 +37,7 @@ const acwrPos = computed(() => Math.min(100, Math.max(0, (((loadInfo.value.ratio
       </div>
 
       <template v-else>
+          <CoachHint id="plan" />
           <WellnessCard />
           <PlannedPanel />
           <RoutinesPanel />

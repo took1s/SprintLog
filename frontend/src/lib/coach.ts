@@ -4,6 +4,7 @@
 import type { LoadZone } from './program';
 import type { RecoveryStatus, Region } from './recovery';
 import type { DayKind } from './schedule';
+import { readinessLevel, type ReadinessLevel } from './wellness';
 
 export type TodayKind = 'train' | 'light' | 'rest' | 'match' | 'rehab' | 'team';
 
@@ -28,6 +29,8 @@ export interface CoachInput {
   tomorrowKind: DayKind | null;
   loadZone: LoadZone;
   readiness: number | null;
+  /** Einstufung gegen die eigene Norm (lib/readiness.ts); fehlt sie, gelten feste Grenzen. */
+  readinessLevel?: ReadinessLevel | null;
   recovery: readonly RecoveryStatus[];
   daysSinceLast: number | null;
   trainedToday: boolean;
@@ -55,6 +58,7 @@ const READY = 75;
 
 export function coachToday(c: CoachInput): CoachToday {
   const reasons: Reason[] = [];
+  const ready = c.readinessLevel ?? readinessLevel(c.readiness);
   const notReady = c.recovery.filter((r) => r.percent < READY).sort((a, b) => a.percent - b.percent);
   const blocking = notReady.filter((r) => c.nextDayRegions.includes(r.region) || r.region === 'system');
 
@@ -74,7 +78,7 @@ export function coachToday(c: CoachInput): CoachToday {
   if (c.tomorrowKind === 'match') { kind = kind === 'rest' ? 'rest' : 'light'; reasons.push({ key: 'matchTomorrow' }); }
   if (c.loadZone === 'danger') { kind = 'rest'; reasons.push({ key: 'loadDanger' }); }
   else if (c.loadZone === 'high' && kind === 'train') { kind = 'light'; reasons.push({ key: 'loadHigh' }); }
-  if (c.readiness != null && c.readiness < 45) { kind = kind === 'train' ? 'light' : kind; reasons.push({ key: 'readinessLow', value: c.readiness }); }
+  if (c.readiness != null && ready === 'low') { kind = kind === 'train' ? 'light' : kind; reasons.push({ key: 'readinessLow', value: c.readiness }); }
   if (blocking.length && kind === 'train') { kind = 'light'; reasons.push({ key: 'notRecovered', region: blocking[0].region, percent: blocking[0].percent }); }
 
   // Lange Pause: lieber locker wieder einsteigen als gar nicht (auch an einem Ruhetag)
@@ -95,7 +99,7 @@ export function coachToday(c: CoachInput): CoachToday {
   }
 
   if (kind === 'train') {
-    if (c.readiness != null && c.readiness >= 70) reasons.push({ key: 'readinessGood', value: c.readiness });
+    if (c.readiness != null && ready === 'good') reasons.push({ key: 'readinessGood', value: c.readiness });
     if (c.recovery.length && !notReady.length) reasons.push({ key: 'recovered' });
     if (c.loadZone === 'low') reasons.push({ key: 'loadLow' });
     if (c.nextDay) reasons.push({ key: 'planNext', day: c.nextDay });

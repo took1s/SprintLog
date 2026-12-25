@@ -39,7 +39,7 @@ const change8 = computed(() => (first.value != null && last.value != null ? Math
 const target = computed(() => proteinTarget(latestWeight.value));
 const days14 = computed(() => Array.from({ length: 14 }, (_, i) => {
   const day = addDays(today.value, i - 13);
-  return { day, g: daily.value.find((d) => d.day === day)?.proteinG ?? 0 };
+  return { day, g: athlete.proteinOn(day) };
 }));
 const maxG = computed(() => Math.max(target.value?.max ?? 0, ...days14.value.map((d) => d.g), 1) * 1.08);
 const onTarget = computed(() => (target.value ? days14.value.slice(-7).filter((d) => d.g >= target.value!.min).length : null));

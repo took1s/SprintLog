@@ -4,11 +4,14 @@
 import { closeTopSheet } from '@/lib/gestures';
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import { createApi, type Api, type FieldErrors, isApiError } from '../lib/api';
+import { createApi, type Api, type FieldErrors, forAccount, isApiError } from '../lib/api';
 import { Keys, userKeys, readJson, writeJson, remove, decodeToken, newClientId } from '../lib/storage';
+import { createAckLog, isTemporaryError, mergeFresh } from '../lib/clientSync';
+import { countUnsent, keepOnlyUnsent } from '../lib/unsent';
 import { syncQueue, queueAsWorkouts, migrateLegacyQueue, QueueStatus, isUpdate } from '../lib/sync';
 import { fetchChanges, mergeChanges, sortHistory } from '../lib/history';
 import {
+  bestHold, holdWeight,
   TrackingType, trackingOf, epley1RM, setSpeed, msToKmh, trainingZone, roundTo, exerciseKey,
   computeRecords, detectPRs, workoutKey, summarizeWorkout, groupSetsByExercise, metricsFor,
   exerciseSeries, weeklyTotals, weekStreak, muscleDistribution, activityHeatmap, lastSetFor,
@@ -22,7 +25,9 @@ import { exportCsv, exportJson } from '../lib/export';
 import { BODYWEIGHT_EXERCISES } from '../lib/bodyweight';
 import { blockOrder, ghostFor, matchScore, normalize, previousSets, type GhostValues } from '../lib/workout';
 import { exerciseAliases } from '../i18n/aliases';
-import { localDay, readiness, readinessAdvice, readinessTrend, weeklyAverage, type WellnessEntry, type WellnessField } from '../lib/wellness';
+import { roundedWatchHours, sleepNights } from '../lib/sleep';
+import { assessReadiness, readinessScorer } from '../lib/readiness';
+import { localDay, readinessAdvice, readinessTrend, weeklyAverage, WELLNESS_FIELDS, type WellnessEntry, type WellnessField } from '../lib/wellness';
 import {
   programStatus, suggestTarget, setsDone, loadStatus, ZONE_INFO, effectivePrescription, programProgress,
   emptyProgramDraft, emptyDraftRow, toDraft, draftToPayload,
@@ -44,6 +49,9 @@ import { useAthleteStore } from './athlete';
 import { useAiStore } from './ai';
 import type { PlannedWorkout } from '../lib/planned';
 import { alternativesFor, type Alternative } from '../lib/alternatives';
+import { pairingsFor, type Pairing } from '../lib/pairings';
+import { isHomeFriendly } from '../lib/exerciseMeta';
+import { groupByZone, zonesOf, type FamilyKey, type Zone } from '../lib/exerciseZones';
 import { hasSchedule, isTeamDay, kindOf, nextDayOf, weekdayOf, type Schedule } from '../lib/schedule';
 import { estimateRecovery, recoveryStatus, type RecoveryEstimate } from '../lib/recovery';
 import { dailyLine, eventLine, isMilestone, startTrigger } from '../lib/motivation';
@@ -315,6 +323,8 @@ export const useAppStore = defineStore('app', () => {
   const sortMode = ref<SortMode>('fav');
   const sortOpen = ref(false);
   const muscleFilters = ref<string[]>([]);
+  /** Nur Übungen ohne Sportgerät (Katalog und Auswahl gemeinsam). Bewusst nicht gespeichert: im Studio soll nichts unbemerkt fehlen. */
+  const homeOnly = ref(false);
 
   // Laufende Einheit
   const session = ref<Session>(EMPTY_SESSION());
@@ -443,12 +453,12 @@ export const useAppStore = defineStore('app', () => {
   // Kraft-Ziele lesen Historie, Katalog und API über diese Quelle (kein Store-Import im Ziel-Store -> kein Typ-Zirkel)
   goalsStore.connect(() => ({
     userId: user.value?.userId ?? null, online: online.value, allWorkouts: allWorkouts.value,
-    exercisesById: exercisesById.value, clockDate: clockDate.value, api: () => client,
+    exercisesById: exercisesById.value, clockDate: clockDate.value, api,
   }));
-  routinesStore.connect(() => ({ userId: user.value?.userId ?? null, online: online.value, clockDate: clockDate.value, api: () => client }));
-  athleteStore.connect(() => ({ userId: user.value?.userId ?? null, online: online.value, clockDate: clockDate.value, api: () => client }));
+  routinesStore.connect(() => ({ userId: user.value?.userId ?? null, online: online.value, clockDate: clockDate.value, api }));
+  athleteStore.connect(() => ({ userId: user.value?.userId ?? null, online: online.value, clockDate: clockDate.value, api }));
   plannedStore.connect(() => ({
-    userId: user.value?.userId ?? null, online: online.value, clockDate: clockDate.value, api: () => client,
+    userId: user.value?.userId ?? null, online: online.value, clockDate: clockDate.value, api,
     schedule: activeProgram.value ? { trainingDays: activeProgram.value.trainingDays ?? 0, matchDays: activeProgram.value.matchDays ?? 0 } : null,
     start: startPlannedSession,
   }));
@@ -544,6 +554,7 @@ export const useAppStore = defineStore('app', () => {
     let list = categoryExercises.value;
     if (q) list = searchExercises(q, list);
     if (muscleFilters.value.length) list = list.filter((e) => muscleFilters.value.includes(e.muscleGroup || 'Other'));
+    if (homeOnly.value) list = list.filter(isHomeFriendly);
 
     const fav = (e: Exercise) => (favorites.value.includes(e.id) ? 1 : 0);
     const used = (e: Exercise) => usage.value.get(`id:${e.id}`) ?? 0;
@@ -579,7 +590,7 @@ export const useAppStore = defineStore('app', () => {
   const keepPending = (e: unknown) => isNetworkError(e) || (isApiError(e) && e.isRetryable);
   // ---------- Wochenplan + Erholung ----------
   /** Wochenplan offline ändern: lokal sofort, Server beim nächsten Sync (PUT ist idempotent). */
-  const schedulePendingKey = () => (user.value ? `sprintlog:${user.value.userId}:schedulePending` : null);
+  const schedulePendingKey = () => keys.value?.schedulePending ?? null;
   const pendingSchedules = (): Record<number, Schedule> => { const k = schedulePendingKey(); return k ? readJson(k, {}) : {}; };
   const savePendingSchedules = (v: Record<number, Schedule>) => { const k = schedulePendingKey(); if (k) writeJson(k, v); };
   function applyPendingSchedules(list: TrainingProgram[]): TrainingProgram[] {
@@ -587,8 +598,9 @@ export const useAppStore = defineStore('app', () => {
     return list.map((x) => (p[x.id] ? { ...x, ...p[x.id] } : x));
   }
   async function pushPendingSchedules() {
+    const client = api(); // einmal: gilt nur für dieses Konto
     for (const [id, sch] of Object.entries(pendingSchedules())) {
-      try { await api().put(`/api/programs/${id}/schedule`, sch); } catch (e) { if (keepPending(e)) break; }
+      try { await client.put(`/api/programs/${id}/schedule`, sch); } catch (e) { if (keepPending(e)) break; }
       // Erst nach der Antwort neu lesen: eine neuere Änderung in der Zwischenzeit nicht überschreiben
       const now = pendingSchedules();
       if (JSON.stringify(now[Number(id)]) === JSON.stringify(sch)) { delete now[Number(id)]; savePendingSchedules(now); }
@@ -663,6 +675,7 @@ export const useAppStore = defineStore('app', () => {
       tomorrowKind: p && hasSchedule(p) ? kindOf(p, weekdayOf(tomorrow)) : null,
       loadZone: loadInfo.value.zone,
       readiness: readinessToday.value,
+      readinessLevel: readinessInfo.value?.level ?? null,
       recovery: recovery.value,
       daysSinceLast: last ? calendarDaysBetween(last, now) : null,
       // Doppeltag: erfasstes Mannschaftstraining "verbraucht" den eigenen Trainingstag nicht
@@ -701,14 +714,14 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  function prLine(set: { exerciseId: number; exerciseName?: string; weight?: number | null }): string {
+  function prLine(set: { exerciseId: number; exerciseName?: string; trackingType?: string; weight?: number | null }): string {
     const name = trExerciseName(set.exerciseId, set.exerciseName);
-    if (!settings.value.motivation || !(set.weight && set.weight > 0)) return t('set.toast.record', { name });
+    if (!settings.value.motivation || set.trackingType === TrackingType.Duration || !(set.weight && set.weight > 0)) return t('set.toast.record', { name });
     return eventLine('personalRecord', { exercise: name, weight: formatNumber(set.weight, 2) }) || t('set.toast.record', { name });
   }
 
   /** Zusammenfassung direkt nach dem Speichern: Motivation, Eckdaten, Erholung, nächstes Training. */
-  const summary = ref<{ line: string; recovery: RecoveryEstimate; at: string; sets: number; volume: number; minutes: number | null; rpe: number | null } | null>(null);
+  const summary = ref<{ /** Allererste Einheit dieses Kontos. */ first: boolean; line: string; recovery: RecoveryEstimate; at: string; sets: number; volume: number; minutes: number | null; rpe: number | null } | null>(null);
   function closeSummary() { summary.value = null; }
 
   // Ganze Sekunden: der 500-ms-Takt ändert den Wert nur einmal pro Sekunde (weniger Re-Renders)
@@ -740,6 +753,7 @@ export const useAppStore = defineStore('app', () => {
     if (!r || setModal.value.isWarmup) return false;
     if (modalType.value === TrackingType.WeightReps) return (r.maxWeight?.value ?? 0) > 0 && setModal.value.weight > r.maxWeight!.value;
     if (modalType.value === TrackingType.DistanceTime) return (r.topSpeed?.value ?? 0) > 0 && modalSpeed.value > r.topSpeed!.value;
+    if (modalType.value === TrackingType.Duration) return bestHold(r, setModal.value.weight) > 0 && setModal.value.time > bestHold(r, setModal.value.weight);
     return (r.longest?.value ?? 0) > 0 && setModal.value.time > r.longest!.value;
   });
 
@@ -804,12 +818,24 @@ export const useAppStore = defineStore('app', () => {
   // Auth
   // =====================================================================
   // Eine Instanz für die ganze App: gleichzeitige 401 teilen sich genau einen Refresh.
+  /** Zählt An- und Abmeldungen: Anfragen eines früheren Kontos erkennen sich daran als veraltet. */
+  let accountEpoch = 0;
+  /** In einem anderen Tab ist inzwischen ein anderes Konto angemeldet (Cookies und Speicher teilen sich alle Tabs). */
+  function otherTabSwitched(): boolean {
+    const id = user.value?.userId;
+    const stored = id ? readJson<AuthUser>(Keys.user)?.userId : null;
+    return !!stored && stored !== id;
+  }
+  // NaN ist auch sich selbst ungleich: Nach dem Wechsel im anderen Tab geht von hier keine Anfrage mehr raus
+  const account = () => (otherTabSwitched() ? NaN : accountEpoch);
   const client = createApi({
+    account,
     onUnauthorized: () => handleUnauthorized(),
     getLegacyToken: readLegacyToken,
     onLegacyTokenUsed: removeLegacyToken,
   });
-  function api(): Api { return client; }
+  /** Gilt für das jetzt angemeldete Konto; in Schleifen einmal vorher holen (siehe forAccount). */
+  function api(): Api { return forAccount(client, account); }
 
   async function submitAuth() {
     authError.value = '';
@@ -906,6 +932,7 @@ export const useAppStore = defineStore('app', () => {
   }
 
   function setAuth(newUser: AuthUser) {
+    accountEpoch += 1;
     user.value = newUser;
     writeJson(Keys.user, newUser);
   }
@@ -927,10 +954,11 @@ export const useAppStore = defineStore('app', () => {
   }
 
   async function logout() {
-    if (queue.value.length) {
+    const unsent = keys.value ? countUnsent(keys.value) : 0;
+    if (unsent) {
       const ok = await confirm({
         title: t('settings.confirm.unsyncedTitle'),
-        message: tn('settings.confirm.unsyncedMessage', queue.value.length),
+        message: tn('settings.confirm.unsyncedMessage', unsent),
         confirmText: t('settings.confirm.logout'),
       });
       if (!ok) return;
@@ -943,21 +971,17 @@ export const useAppStore = defineStore('app', () => {
   }
 
   function clearAuth() {
-    // Cache der Historie entfernen (geteilte Geräte); Queue + laufende Einheit bleiben für dieses Konto erhalten.
+    accountEpoch += 1;
+    // Kopien vom Gerät entfernen (geteilte Geräte); nicht Gesendetes + laufende Einheit bleiben für dieses Konto erhalten.
     const k = keys.value;
     if (k) {
       remove(k.history);
       remove(k.historyToken);
-      remove(k.exercises);
       remove(k.favorites);
       remove(k.programs);
-      remove(k.wellness);
-      remove(k.goals);
-      remove(k.routines);
-      remove(k.planned);
+      keepOnlyUnsent(k);
       remove(k.aiChat); // Gespräche mit dem KI-Coach sind privat (geteilte Geräte)
       remove(k.aiAnalysis);
-      remove(k.athlete);
       remove(k.aiMemory); // Gedächtnis des Coachs: Kopie auf dem Gerät (das Original bleibt im Konto)
     }
     goalsStore.clear();
@@ -970,6 +994,7 @@ export const useAppStore = defineStore('app', () => {
     remove(Keys.user);
     user.value = null;
     recoveryCodes.value = null;
+    wellness.value = [];
     exercises.value = [];
     history.value = [];
     favorites.value = [];
@@ -997,6 +1022,8 @@ export const useAppStore = defineStore('app', () => {
     timer.value = readJson<Timer>(k.timer, { endAt: null, duration: 0 });
     programs.value = readJson<TrainingProgram[]>(k.programs, []);
     templates.value = readJson<ProgramTemplate[]>(k.templates, []);
+    wellness.value = readJson<WellnessEntry[]>(k.wellness, []);
+    for (const store of [goalsStore, routinesStore, plannedStore, athleteStore]) store.hydrate();
     historyKnown.value = readJson<Workout[] | null>(k.history, null) !== null;
     migrateLegacyStorage();
     onboardingStore.hydrate();
@@ -1147,18 +1174,21 @@ export const useAppStore = defineStore('app', () => {
       const local = exercises.value.filter((e) => isLocalExerciseId(e.id));
       if (!local.length) return true;
       const mapping = new Map<number, number>();
+      const client = api();
+      const epoch = accountEpoch;
       for (const ex of local) {
         try {
-          const created = await api().post<Exercise>('/api/exercises', { name: ex.name, category: ex.category, muscleGroup: ex.muscleGroup || null, trackingType: ex.trackingType, isAssisted: !!ex.isAssisted, perSide: !!ex.perSide });
+          const created = await client.post<Exercise>('/api/exercises', { name: ex.name, category: ex.category, muscleGroup: ex.muscleGroup || null, trackingType: ex.trackingType, isAssisted: !!ex.isAssisted, perSide: !!ex.perSide });
           mapping.set(ex.id, created.id);
           exercises.value = exercises.value.map((e) => (e.id === ex.id ? created : e));
         } catch (e) {
+          if (epoch !== accountEpoch) return false; // abgemeldet: bleibt für das alte Konto auf dem Gerät
           if (isNetworkError(e)) { online.value = false; break; }
           // Name schon vergeben (z. B. auf einem anderen Gerät angelegt): die vorhandene Übung übernehmen
           const sameName = (list: readonly Exercise[]) => list.find((x) => !isLocalExerciseId(x.id) && x.name.toLowerCase() === ex.name.toLowerCase());
           let same = sameName(exercises.value);
           if (!same) {
-            try { same = sameName(await api().get<Exercise[]>('/api/exercises')); } catch { /* nächster Versuch beim nächsten Sync */ }
+            try { same = sameName(await client.get<Exercise[]>('/api/exercises')); } catch { /* nächster Versuch beim nächsten Sync */ }
           }
           if (same) {
             const match = same;
@@ -1167,7 +1197,7 @@ export const useAppStore = defineStore('app', () => {
           } else console.warn('[exercises] offline exercise rejected', e);
         }
       }
-      if (mapping.size) applyExerciseMapping(mapping);
+      if (mapping.size && epoch === accountEpoch) applyExerciseMapping(mapping);
       return !exercises.value.some((e) => isLocalExerciseId(e.id));
     })().finally(() => { pushingExercises = null; });
     return pushingExercises;
@@ -1262,6 +1292,7 @@ export const useAppStore = defineStore('app', () => {
     else if (pendingCount.value) void syncNow();
     // Ohne Ausstehendes senden die Stores nichts
     for (const store of [routinesStore, plannedStore, goalsStore, athleteStore, onboardingStore]) void store.pushPending();
+    void pushPendingWellness();
   }
 
   /**
@@ -1291,16 +1322,17 @@ export const useAppStore = defineStore('app', () => {
   // Favoriten / Übungsliste
   // =====================================================================
   /** Favoriten-Änderungen ohne Netz: lokal sofort, an den Server beim nächsten Sync (letzter Stand je Übung zählt). */
-  const favoritesPendingKey = () => (user.value ? `sprintlog:${user.value.userId}:favoritesPending` : null);
+  const favoritesPendingKey = () => keys.value?.favoritesPending ?? null;
   function pendingFavorites(): Record<number, 'add' | 'remove'> { const k = favoritesPendingKey(); return k ? readJson(k, {}) : {}; }
   function setPendingFavorites(v: Record<number, 'add' | 'remove'>) { const k = favoritesPendingKey(); if (k) writeJson(k, v); }
 
   async function pushPendingFavorites() {
+    const client = api(); // einmal: gilt nur für dieses Konto
     for (const [id, op] of Object.entries(pendingFavorites())) {
       if (isLocalExerciseId(Number(id))) continue;
       try {
-        if (op === 'remove') await api().del(`/api/favorites/${id}`);
-        else await api().post(`/api/favorites/${id}`);
+        if (op === 'remove') await client.del(`/api/favorites/${id}`);
+        else await client.post(`/api/favorites/${id}`);
       } catch (e) {
         if (keepPending(e)) break;
       }
@@ -1439,6 +1471,8 @@ export const useAppStore = defineStore('app', () => {
     } else {
       set.time = Math.max(0, num(m.time));
       if (!(set.time > 0)) return { error: t('set.errors.duration') };
+      set.weight = holdWeight(m) || null;
+      if ((set.weight ?? 0) > 1000) return { error: t('set.errors.weight') };
     }
     return { set };
   }
@@ -1637,7 +1671,10 @@ export const useAppStore = defineStore('app', () => {
       if (!((set.distance ?? 0) > 0) && !((set.time ?? 0) > 0)) return t('set.errors.distanceTime');
     } else if (set.trackingType === TrackingType.Cardio) {
       if (!((set.time ?? 0) > 0)) return t('cardio.error');
-    } else if (!((set.time ?? 0) > 0)) return t('set.errors.duration');
+    } else {
+      if (!((set.time ?? 0) > 0)) return t('set.errors.duration');
+      if ((set.weight ?? 0) > 1000) return t('set.errors.weight');
+    }
     return null;
   }
 
@@ -1652,7 +1689,7 @@ export const useAppStore = defineStore('app', () => {
       const speed = setSpeed({ distance: set.distance ?? 0, time: set.time ?? 0 });
       return (r.topSpeed?.value ?? 0) > 0 && speed > r.topSpeed!.value;
     }
-    return (r.longest?.value ?? 0) > 0 && (set.time ?? 0) > r.longest!.value;
+    return bestHold(r, set.weight) > 0 && (set.time ?? 0) > bestHold(r, set.weight);
   }
 
   /** ✓ im Geister-Satz: Satz mit den angezeigten Werten loggen. */
@@ -1672,7 +1709,7 @@ export const useAppStore = defineStore('app', () => {
       trackingType: type,
       muscleGroup: ex.muscleGroup,
       category: ex.category,
-      weight: type === TrackingType.WeightReps ? g.weight : null,
+      weight: type === TrackingType.WeightReps ? g.weight : type === TrackingType.Duration ? holdWeight(g) || null : null,
       reps: type === TrackingType.WeightReps ? Math.round(g.reps) : null,
       distance: type === TrackingType.DistanceTime || (type === TrackingType.Cardio && g.distance > 0) ? g.distance : null,
       time: type === TrackingType.WeightReps ? null : type === TrackingType.Cardio ? Math.round(g.time) : g.time,
@@ -1719,6 +1756,20 @@ export const useAppStore = defineStore('app', () => {
     holdTimer.value = { ...h, side: 2, firstSide: seconds, target: Math.max(1, Math.round(seconds)), startedAt: Date.now(), pausedAt: null, pausedMs: 0, lead: 5 };
   }
   function closeHoldTimer() { holdTimer.value = null; }
+  /** Abgebrochen (vielleicht aus Versehen): "Zurückholen" öffnet ihn pausiert an derselben Stelle. */
+  function cancelHold() {
+    const h = holdTimer.value;
+    if (!h) return;
+    const pausedAt = h.pausedAt ?? Date.now();
+    holdTimer.value = null;
+    // Mit Namen: sonst stehen bei geschlossener Pause + Planke zwei gleiche Meldungen übereinander
+    toast(t('timer.closedFor', { name: trExerciseName(exerciseFor(h.exerciseId)) }), 'info', { label: t('timer.restore'), run: () => { if (!holdTimer.value && user.value) holdTimer.value = { ...h, pausedAt }; } });
+  }
+  /** Zielzeit ändern (auch pausiert). */
+  function adjustHold(delta: number) {
+    const h = holdTimer.value;
+    if (h) holdTimer.value = { ...h, target: h.target + delta };
+  }
   /** Gehaltene Sekunden als Satz loggen (wie ✓, nur mit der gemessenen Zeit). */
   function logHold(id: number, seconds: number) {
     holdTimer.value = null;
@@ -1858,6 +1909,16 @@ export const useAppStore = defineStore('app', () => {
     replaceFor: null as number | null,
   });
 
+  /** "Was trainieren wir?" unter "Alle": gewählte Zonen und die aufgeklappte Familie. */
+  const pickerZones = ref<Zone[]>([]);
+  const pickerFamily = ref<string | null>(null);
+  function resetPickerZones(zones: Zone[]) { pickerZones.value = zones; pickerFamily.value = null; }
+  // Jedes Öffnen setzt ein neues Objekt: beim Ersetzen mit den Zonen der alten Übung starten, auf dem Platz mit "Platz"
+  watch(picker, (p) => {
+    const old = p.replaceFor != null ? exerciseFor(p.replaceFor) : null;
+    resetPickerZones(old ? zonesOf(old) : p.category === 'Football' ? ['field'] : []);
+  }, { flush: 'sync' });
+
   function openPicker() {
     void loadAllLocales(); // mehrsprachige Suche
     picker.value = { open: true, query: '', filter: records.value.size ? 'recent' : 'all', category: area.value, muscle: null, selected: [], replaceFor: null };
@@ -1933,8 +1994,9 @@ export const useAppStore = defineStore('app', () => {
     const p = picker.value;
     const inWorkout = new Set(workoutBlocks.value.map((b) => b.exercise.id));
     // Mit Suchbegriff: alle Kategorien durchsuchen (man weiß nicht immer, wo eine Übung einsortiert ist).
-    if (normalize(p.query)) return searchExercises(p.query, exercises.value).slice(0, 60).map((e) => ({ e, inWorkout: inWorkout.has(e.id) }));
-    let list = exercises.value.filter((e) => e.category === p.category);
+    const pool = homeOnly.value ? exercises.value.filter(isHomeFriendly) : exercises.value;
+    if (normalize(p.query)) return searchExercises(p.query, pool).slice(0, 60).map((e) => ({ e, inWorkout: inWorkout.has(e.id) }));
+    let list = pool.filter((e) => e.category === p.category);
     if (p.muscle) list = list.filter((e) => (e.muscleGroup || 'Other') === p.muscle);
     const last = (e: Exercise) => String(records.value.get(`id:${e.id}`)?.lastDate ?? '');
     if (p.filter === 'recent') list = list.filter((e) => last(e)).sort((a, b) => last(b).localeCompare(last(a)));
@@ -1942,6 +2004,31 @@ export const useAppStore = defineStore('app', () => {
     if (p.filter !== 'recent') list = [...list].sort((a, b) => trExerciseName(a).localeCompare(trExerciseName(b), intlLocale()));
     return list.map((e) => ({ e, inWorkout: inWorkout.has(e.id) }));
   });
+
+  function togglePickerZone(zone: Zone) {
+    const zones = pickerZones.value;
+    resetPickerZones(zones.includes(zone) ? zones.filter((z) => z !== zone) : [...zones, zone]);
+  }
+  /** Tab "Alle" ohne Suche: Zone -> Familie -> Variante. */
+  const pickerGroups = computed(() => {
+    const inWorkout = new Set(workoutBlocks.value.map((b) => b.exercise.id));
+    const picked = new Set(picker.value.selected);
+    const pool = homeOnly.value ? exercises.value.filter(isHomeFriendly) : exercises.value;
+    return groupByZone(pool, pickerZones.value, (a, b) => trExerciseName(a).localeCompare(trExerciseName(b), intlLocale())).map(({ zone, families }) => ({
+      zone,
+      families: families.map(({ key, items }: { key: FamilyKey; items: Exercise[] }) => ({
+        key, id: `${zone ?? 'own'}:${key}`,
+        items: items.map((e) => ({ e, inWorkout: inWorkout.has(e.id) })),
+        picked: items.filter((e) => picked.has(e.id)).length,
+      })),
+    }));
+  });
+
+  /** "Passt gut zu ...": was schon in der Einheit oder in der Auswahl steckt, wird nicht noch einmal vorgeschlagen. */
+  function pairingsOf(exercise: Exercise): Pairing[] {
+    const exclude = new Set([...workoutBlocks.value.map((b) => b.exercise.id), ...(picker.value.open ? picker.value.selected : [])]);
+    return pairingsFor(exercise, exercises.value, { exclude, used: (x) => usage.value.get(`id:${x}`) ?? 0 });
+  }
 
   /** "+" im Katalog: Übung als Block in die Einheit (startet sie bei Bedarf). */
   function addFromCatalog(ex: Exercise) {
@@ -2057,6 +2144,7 @@ export const useAppStore = defineStore('app', () => {
       const rpe = base.sessionRpe;
       const key = isMilestone(total) ? 'milestone' : (rpe ?? 0) >= 8.5 ? 'finishHard' : 'finish';
       summary.value = {
+        first: total === 1 && historyKnown.value,
         line: settings.value.motivation ? eventLine(key, { total }) : t('finish.toast.saved'),
         recovery: estimateRecovery(base.sets.map((x) => ({ ...x, ...muscleOf(x.exerciseId) })), {
           kind: base.workoutType, sessionRpe: rpe, durationMin: base.durationSeconds ? base.durationSeconds / 60 : null,
@@ -2396,39 +2484,60 @@ export const useAppStore = defineStore('app', () => {
   // Tägliches Befinden (Wellness) - lokal zuerst, dann PUT pro Tag
   // =====================================================================
   const wellness = ref<WellnessEntry[]>([]);
-  const checkIn = ref({ open: false, date: localDay(), sleep: 3, energy: 3, soreness: 3, mood: 3, sleepHours: null as number | null, note: '', busy: false });
+  const checkIn = ref({ open: false, date: localDay(), sleep: null as number | null, energy: null as number | null, soreness: null as number | null, mood: null as number | null, sleepHours: null as number | null, note: '', busy: false });
   const todayWellness = computed(() => wellness.value.find((w) => w.date === localDay(clockDate.value)) ?? null);
-  const readinessToday = computed(() => readiness(todayWellness.value));
-  const readinessWeek = computed(() => weeklyAverage(wellness.value, clockDate.value));
-  const readinessDays = computed(() => readinessTrend(wellness.value, 14, clockDate.value));
-  const readinessHint = computed(() => readinessAdvice(readinessToday.value, loadInfo.value.zone));
+  /** Wert, Einstufung gegen die eigene Norm und Gründe (lib/readiness.ts). */
+  const readinessInfo = computed(() => assessReadiness(wellness.value, nights.value, localDay(clockDate.value)));
+  const readinessToday = computed(() => readinessInfo.value?.value ?? null);
+  const rateReadiness = computed(() => readinessScorer(nights.value));
+  const readinessWeek = computed(() => weeklyAverage(wellness.value, clockDate.value, rateReadiness.value));
+  const readinessDays = computed(() => readinessTrend(wellness.value, 14, clockDate.value, rateReadiness.value));
+  const readinessHint = computed(() => readinessAdvice(readinessInfo.value?.level ?? null, loadInfo.value.zone));
+
+  /** Alle Nächte mit Schlafdauer (Uhr + Check-in), älteste zuerst. */
+  const nights = computed(() => sleepNights(athleteStore.daily, wellness.value));
 
   function persistWellness() { if (keys.value) writeJson(keys.value.wellness, wellness.value); }
 
+  const wellnessAcks = createAckLog();
   async function loadWellness() {
     if (!keys.value) return;
     wellness.value = readJson<WellnessEntry[]>(keys.value.wellness, []);
     if (!online.value) return;
     try {
       await pushPendingWellness();
-      const fresh = await api().get<WellnessEntry[]>('/api/wellness?days=56');
-      const pending = wellness.value.filter((w) => w.pending);
-      wellness.value = [...pending, ...fresh.filter((f) => !pending.some((p) => p.date === f.date))].sort((a, b) => b.date.localeCompare(a.date));
+      const newer = wellnessAcks.start();
+      const fresh = await api().get<WellnessEntry[]>('/api/wellness?days=1830');
+      wellness.value = mergeFresh(wellness.value, fresh, (w) => w.date, newer).sort((a, b) => b.date.localeCompare(a.date));
       persistWellness();
     } catch (e) {
       if (!isNetworkError(e)) console.warn('[wellness] load failed', e);
     }
   }
 
-  async function pushPendingWellness() {
+  let pushingWellness: Promise<void> | null = null;
+  /** Ausstehendes Befinden senden. Nie parallel: Sonst könnte ein älterer Wert nach dem neueren ankommen. */
+  async function pushPendingWellness(): Promise<void> {
+    while (pushingWellness) await pushingWellness;
+    if (!wellness.value.some((w) => w.pending)) return;
+    pushingWellness = sendWellness().finally(() => { pushingWellness = null; });
+    return pushingWellness;
+  }
+
+  async function sendWellness() {
+    const client = api(); // einmal: gilt nur für dieses Konto
     for (const entry of wellness.value.filter((w) => w.pending)) {
       const { date, pending: _pending, updatedAt: _updated, ...body } = entry;
       try {
-        await api().put(`/api/wellness/${date}`, body);
+        await client.put(`/api/wellness/${date}`, body);
+        wellnessAcks.ack(date);
         entry.pending = false;
       } catch (e) {
-        if (isNetworkError(e)) return;
-        throw e;
+        if (isNetworkError(e)) break;
+        if (isTemporaryError(e)) continue; // Server wacht auf oder ist überlastet: behalten, später erneut
+        // Dauerhaft abgelehnt: melden, aber die übrigen Tage nicht aufhalten
+        entry.pending = false;
+        toast(errorMessage(e), 'error');
       }
     }
     persistWellness();
@@ -2444,8 +2553,9 @@ export const useAppStore = defineStore('app', () => {
     const watchSleep = athleteStore.daily.find((d) => d.day === day)?.sleepMinutes;
     checkIn.value = {
       open: true, date: day, busy: false,
-      sleep: entry?.sleep ?? 3, energy: entry?.energy ?? 3, soreness: entry?.soreness ?? 3, mood: entry?.mood ?? 3,
-      sleepHours: entry?.sleepHours ?? (watchSleep ? Math.round((watchSleep / 60) * 2) / 2 : null), note: entry?.note ?? '',
+      // Neuer Tag: nichts vorbelegt - eine nicht angefasste Anfrage soll nicht als "mittel" zählen
+      sleep: entry?.sleep ?? null, energy: entry?.energy ?? null, soreness: entry?.soreness ?? null, mood: entry?.mood ?? null,
+      sleepHours: entry?.sleepHours ?? (watchSleep ? roundedWatchHours(watchSleep) : null), note: entry?.note ?? '',
     };
   }
 
@@ -2464,20 +2574,23 @@ export const useAppStore = defineStore('app', () => {
 
   function setWellnessValue(field: WellnessField, value: number) { checkIn.value[field] = value; }
 
+  /** Erst speichern, wenn alle vier Fragen beantwortet sind. */
+  const checkInReady = computed(() => WELLNESS_FIELDS.every((f) => checkIn.value[f] != null));
+
   async function saveCheckIn() {
     const c = checkIn.value;
+    const { sleep, energy, soreness, mood } = c;
+    if (sleep == null || energy == null || soreness == null || mood == null) return;
     const hours = c.sleepHours == null || (c.sleepHours as unknown) === '' ? null : Math.max(0, Math.min(24, Number(c.sleepHours)));
     const entry: WellnessEntry = {
-      date: c.date, sleep: c.sleep, energy: c.energy, soreness: c.soreness, mood: c.mood,
+      date: c.date, sleep, energy, soreness, mood,
       sleepHours: Number.isFinite(hours) ? hours : null, note: c.note.trim().slice(0, 200) || null, pending: true,
     };
     wellness.value = [entry, ...wellness.value.filter((w) => w.date !== entry.date)];
     persistWellness();
     c.open = false;
     toast(c.date === localDay(clockDate.value) ? t('wellness.toast.saved') : t('wellness.toast.savedFor', { date: formatDate(c.date, { weekday: 'short', day: 'numeric', month: 'short' }) }), 'success');
-    if (online.value) {
-      try { await pushPendingWellness(); } catch (e) { toast(errorMessage(e), 'error'); }
-    }
+    await pushPendingWellness();
   }
 
   const progressInPlan = computed(() => programProgress(activeProgram.value, allWorkouts.value, clockDate.value));
@@ -2776,7 +2889,10 @@ export const useAppStore = defineStore('app', () => {
   // =====================================================================
   // Pausentimer
   // =====================================================================
+  /** Meldung "Pause geschlossen": höchstens eine, und weg, sobald sie nicht mehr passt (neue Pause, Training beendet). */
+  let restToast = 0;
   function startTimer(seconds: number) {
+    ui.dismiss(restToast);
     timer.value = { endAt: Date.now() + seconds * 1000, duration: seconds };
     persistTimer();
   }
@@ -2787,8 +2903,21 @@ export const useAppStore = defineStore('app', () => {
     checkTimer();
   }
   function stopTimer() {
+    ui.dismiss(restToast);
     timer.value = { endAt: null, duration: 0 };
     persistTimer();
+  }
+  /** Pause vom Nutzer geschlossen: "Zurückholen" setzt das alte Ende wieder (die Pause lief ja weiter). */
+  function dismissTimer() {
+    const old = timer.value;
+    if (!old.endAt) return;
+    stopTimer();
+    restToast = toast(t('timer.restClosed'), 'info', { label: t('timer.restore'), run: () => {
+      if (timer.value.endAt || !user.value) return; // inzwischen läuft die nächste Pause
+      timer.value = old;
+      persistTimer();
+      checkTimer();
+    } });
   }
   // Vorlauf vor dem Pausen-Ende: Musik leiser, leise 3-2-1 (lib/signals.ts)
   const restSignal = createSignalScheduler();
@@ -2977,6 +3106,8 @@ export const useAppStore = defineStore('app', () => {
 
     window.addEventListener('online', () => { online.value = true; void refreshAll(); });
     window.addEventListener('offline', () => { online.value = false; });
+    // Anderes Konto in einem anderen Tab: neu laden, dieser Tab zeigt dann dasselbe Konto. Nicht Gesendetes bleibt beim alten.
+    window.addEventListener('storage', (e) => { if (e.key === Keys.user && otherTabSwitched()) window.location.reload(); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         now.value = Date.now();
@@ -3104,7 +3235,8 @@ export const useAppStore = defineStore('app', () => {
   });
 
   async function logoutEverywhere() {
-    const ok = await confirm({ title: t('security.confirm.title'), message: t('security.confirm.message'), confirmText: t('security.confirm.action'), danger: true });
+    const unsent = keys.value ? countUnsent(keys.value) : 0;
+    const ok = await confirm({ title: t('security.confirm.title'), message: unsent ? `${t('security.confirm.message')} ${tn('settings.confirm.unsyncedMessage', unsent)}` : t('security.confirm.message'), confirmText: t('security.confirm.action'), danger: true });
     if (!ok) return;
     try {
       await api().post('/api/auth/logout-all');
@@ -3132,13 +3264,13 @@ export const useAppStore = defineStore('app', () => {
     isAuthenticated, keys, exercisesById, allWorkouts, records, prInfo, usage, clockDate,
     calendarFocus, openCalendarDay, activeProgram, otherPrograms, programInfo, nextPlanKicker, loadInfo, loadZone, planTargets, planProgress, exerciseGroups,
     planWeek, isDeloadNow, currentPrescription, templateFilter, filteredTemplates,
-    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, matchLoggedToday, setWorkoutHealth, logWatchSession, wellness, checkIn, todayWellness, readinessToday, readinessWeek, readinessDays, readinessHint,
-    loadWellness, openCheckIn, setWellnessValue, saveCheckIn, checkInDays, missedYesterday, progressInPlan,
+    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, matchLoggedToday, setWorkoutHealth, logWatchSession, wellness, nights, checkIn, todayWellness, readinessInfo, readinessToday, readinessWeek, readinessDays, readinessHint, checkInReady,
+    loadWellness, pushPendingWellness, openCheckIn, setWellnessValue, saveCheckIn, checkInDays, missedYesterday, progressInPlan,
     pendingCount, failedCount, syncState,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,
     sessionActive, hasSets, isEditing, finishLoad, sessionElapsed, sessionGroups, sessionSummary,
     workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerMuscles, searchExercises,
-    exerciseInfo, openExerciseInfo, closeExerciseInfo, holdTimer, startHold, closeHoldTimer, logHold,
+    exerciseInfo, openExerciseInfo, closeExerciseInfo, holdTimer, startHold, closeHoldTimer, cancelHold, adjustHold, logHold,
     lastLogged, rpePrompt, completeBlock, reopenBlock, setSetRpe, dismissRpePrompt, deleteSessionSet,
     setSchedule, todayPlan, recovery, sessionRecovery, startLine, summary, closeSummary, coach, planBuilder, planChoices, newcomer, historyKnown, openPlanBuilder, startPlanChoice,
     addExercises, removeBlock, moveBlock, reorderBlock, openReplace, replaceBlock, replaceSuggestions, setGhostValue, stepGhost, toggleGhostWarmup, quickLog, openPicker, togglePicked, addFromCatalog, confirmPicker, startWorkout, exerciseFor,
@@ -3148,6 +3280,7 @@ export const useAppStore = defineStore('app', () => {
     weekly, kpis, muscleSplit, recentPRs, filteredHistory, visibleHistory,
     progressOptions, progressRecord, progressMetrics, progressMetric, progressSeries, progressDelta,
     recordList, heatmap, selectedDayWorkouts, activeDaysLast30,
+    homeOnly, pickerZones, pickerFamily, pickerGroups, togglePickerZone, pairingsOf,
     // Aktionen
     init, api, submitAuth, toggleAuthMode, setAuthMode, loadAuthOptions, fieldError, logout, clearAuth, refreshAll,
     openSecurity, changePassword, saveEmail, regenerateRecoveryCodes, logoutEverywhere, dismissRecoveryCodes,
@@ -3158,7 +3291,7 @@ export const useAppStore = defineStore('app', () => {
     dayLabel, programNameForDay, startProgramDay, openPlanTarget, startTemplate, activateProgram, stopProgram, deleteProgram,
     openProgramEditor, addDay, removeDay, addExerciseRow, removeExerciseRow, moveExerciseRow, rowType, saveProgram,
     openCustomModal, saveCustomExercise, deleteCustomExercise,
-    startTimer, adjustTimer, stopTimer, openProgress, setBadges,
+    startTimer, adjustTimer, stopTimer, dismissTimer, openProgress, setBadges,
     openSettings, exportData, confirmDeleteAccount, applyUpdate, closeTopLayer,
   };
 });
@@ -3222,11 +3355,11 @@ export function recordHeadline(r: ExerciseRecord): string {
       return r.maxWeight ? `${formatNumber(r.maxWeight.value, 2)} ${t('units.kg')}` : '--';
   }
 }
-export function prValue(event: { field: string; value: number }): string {
+export function prValue(event: { field: string; value: number; weight?: number }): string {
   switch (event.field) {
     case 'topSpeed': return `${formatNumber(msToKmh(event.value))} ${t('units.kmh')}`;
     case 'maxDistance': return `${formatNumber(event.value)} ${t('units.m')}`;
-    case 'longest': return formatSeconds(event.value);
+    case 'longest': return (event.weight ? `${formatNumber(event.weight, 2)} ${t('units.kg')} · ` : '') + formatSeconds(event.value);
     case 'minAssist': return `−${formatNumber(event.value)} ${t('units.kg')}`;
     default: return `${formatNumber(event.value)} ${t('units.kg')}`;
   }

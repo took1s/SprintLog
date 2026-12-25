@@ -60,12 +60,17 @@ export const userKeys = (userId: number) => ({
   aiMemory: `${PREFIX}:${userId}:aiMemory`,
   fitnessTests: `${PREFIX}:${userId}:fitnessTests`,
   daily: `${PREFIX}:${userId}:daily`,
+  protein: `${PREFIX}:${userId}:protein`,
   testDay: `${PREFIX}:${userId}:testDay`,
   /** Womit der Nutzer trainiert (Kopie + noch nicht gesendet). */
   sport: `${PREFIX}:${userId}:sport`,
   /** 'pending' = gerade registriert, die Start-Fragen stehen noch aus. */
   onboarding: `${PREFIX}:${userId}:onboarding`,
+  /** Schon gesehene Ein-Satz-Hinweise (nur bei neuen Konten vorhanden). */
+  hints: `${PREFIX}:${userId}:hints`,
   routinePlayer: `${PREFIX}:${userId}:routinePlayer`,
+  favoritesPending: `${PREFIX}:${userId}:favoritesPending`,
+  schedulePending: `${PREFIX}:${userId}:schedulePending`,
 });
 export type UserKeys = ReturnType<typeof userKeys>;
 

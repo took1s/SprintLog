@@ -141,6 +141,69 @@ public class RoutineTests
         Assert.Equal(12, Assert.Single(await AllAsync(user)).DoneDates.Count);
     }
 
+    private static object Pain(object[]? pain, object[]? changes) => new
+    {
+        title = "Reha", kind = "rehab", days = 127, startDate = InDays(-3), endDate = InDays(10), steps = new[] { new { name = "Brücke" } }, pain, painChanges = changes,
+    };
+
+    private static async Task<Dictionary<string, int>> PutPainAsync(TestUser user, string id, object body)
+    {
+        var r = await HttpAssert.JsonAsync<RoutineResponse>(HttpStatusCode.OK, await user.Client.PutAsJsonAsync($"/api/routines/{id}", body));
+        return r.Pain.ToDictionary(p => p.Day.ToString("yyyy-MM-dd"), p => p.Level);
+    }
+
+    [Fact]
+    public async Task Stale_second_device_neither_erases_nor_restores_pain_values()
+    {
+        var user = await _factory.CreateUserAsync();
+        var (older, yesterday) = (InDays(-2), InDays(-1));
+        await PutPainAsync(user, "rt-pain0101", Pain([new { day = older, level = 6 }], null));
+        await PutPainAsync(user, "rt-pain0101", Pain([new { day = yesterday, level = 4 }], [new { day = yesterday, level = (int?)4 }, new { day = older, level = (int?)null }]));
+        // Gerät B kennt nur den alten Stand und trägt heute ein
+        var pain = await PutPainAsync(user, "rt-pain0101", Pain([new { day = older, level = 6 }, new { day = Today, level = 2 }], [new { day = Today, level = (int?)2 }]));
+        Assert.Equal(new Dictionary<string, int> { [yesterday] = 4, [Today] = 2 }, pain);
+        // Nur ein Haken: nichts an den Werten ändert sich
+        Assert.Equal(pain, await PutPainAsync(user, "rt-pain0101", Pain([], [])));
+        // Ältere App ohne painChanges: kann ergänzen und ändern, aber nicht löschen
+        pain = await PutPainAsync(user, "rt-pain0101", Pain([new { day = Today, level = 3 }], null));
+        Assert.Equal(new Dictionary<string, int> { [yesterday] = 4, [Today] = 3 }, pain);
+    }
+
+    [Fact]
+    public async Task New_routine_takes_all_pain_values_and_invalid_changes_are_rejected()
+    {
+        var user = await _factory.CreateUserAsync();
+        var pain = await PutPainAsync(user, "rt-pain0102", Pain([new { day = InDays(-1), level = 5 }], []));
+        Assert.Equal(5, pain[InDays(-1)]);
+        foreach (var bad in new object[] { new { day = Today, level = 11 }, new { day = InDays(5), level = 1 } })
+            Assert.Contains("painChanges", await HttpAssert.ValidationFieldsAsync(await user.Client.PutAsJsonAsync("/api/routines/rt-pain0102", Pain([], [bad]))));
+    }
+
+    [Fact]
+    public async Task Tick_from_a_stale_device_keeps_the_newer_texts()
+    {
+        var user = await _factory.CreateUserAsync();
+        object Body(string title, int days, int timesPerDay, string step, string[] times, bool? contentChanged, object[] changes) => new
+        {
+            title, kind = "mobility", days, timesPerDay, times, startDate = InDays(-3), endDate = InDays(10),
+            steps = new[] { new { name = step } }, doneChanges = changes, contentChanged,
+        };
+        const string url = "/api/routines/rt-content1";
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, await user.Client.PutAsJsonAsync(url, Body("Alt", 127, 1, "Alt", ["08:00"], true, [])));
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, await user.Client.PutAsJsonAsync(url, Body("Neu", 31, 3, "Neu", ["07:00", "12:00", "20:00"], true, [Change(Today, 0, 2)])));
+
+        // Gerät B kennt nur den alten Text (1x am Tag) und hakt gestern ab
+        var r = await HttpAssert.JsonAsync<RoutineResponse>(HttpStatusCode.OK,
+            await user.Client.PutAsJsonAsync(url, Body("Alt", 127, 1, "Alt", ["08:00"], false, [Change(InDays(-1), 0, 1)])));
+        Assert.Equal(("Neu", 31, 3, "Neu"), (r.Title, r.Days, r.TimesPerDay, r.Steps.Single().Name));
+        Assert.Equal(new[] { "07:00", "12:00", "20:00" }, r.Times);
+        Assert.Equal(3, r.DoneDates.Count);
+
+        // Ältere App ohne contentChanged: wie bisher gilt der letzte Stand
+        r = await HttpAssert.JsonAsync<RoutineResponse>(HttpStatusCode.OK, await user.Client.PutAsJsonAsync(url, Body("Älter", 127, 3, "Neu", ["07:00"], null, [])));
+        Assert.Equal("Älter", r.Title);
+    }
+
     [Fact]
     public async Task Invalid_tick_changes_are_rejected()
     {

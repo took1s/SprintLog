@@ -6,6 +6,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { isNative } from '../lib/native';
+import { lazyPlugin } from '../lib/nativePlugin';
 import { readJson, writeJson } from '../lib/storage';
 import type { Workout, WorkoutHealth } from '../types';
 import { useAppStore } from './app';
@@ -50,8 +51,7 @@ export function buildReport(days: readonly HealthDay[], workouts: readonly Watch
 export const isFieldWorkout = (w: WatchWorkout): boolean =>
   (w.activity === 'soccer' || w.activity === 'running' || w.activity === 'other') && w.durationSeconds >= 20 * 60;
 
-let plugin: Promise<HealthPlugin> | null = null;
-const native = () => (plugin ??= import('@capacitor/core').then((m) => m.registerPlugin<HealthPlugin>('Health')));
+const native = lazyPlugin<HealthPlugin>('Health');
 const PREFS = 'sprintlog:health';
 /** Höchstens alle 30 Minuten automatisch abgleichen. */
 const AUTO_EVERY = 30 * 60_000;
@@ -91,13 +91,13 @@ export const useHealthStore = defineStore('health', () => {
 
   async function detect() {
     if (!isNative()) { available.value = false; return; }
-    try { available.value = (await (await native()).isAvailable()).available; } catch { available.value = false; }
+    try { available.value = (await (await native()).plugin.isAvailable()).available; } catch { available.value = false; }
   }
 
   async function connect(): Promise<boolean> {
     error.value = null;
     try {
-      await (await native()).requestAuthorization();
+      await (await native()).plugin.requestAuthorization();
       connected.value = true;
       persist();
       await sync();
@@ -120,14 +120,15 @@ export const useHealthStore = defineStore('health', () => {
     busy.value = true;
     error.value = null;
     try {
-      const h = await native();
+      const { plugin: h } = await native();
       const athlete = useAthleteStore();
       const { days, sources } = await h.dailySummaries({ days: 14 });
       for (const d of days) {
         const cur = athlete.daily.find((x) => x.day === d.day);
         const patch = { sleepMinutes: d.sleepMinutes ?? null, restingHr: d.restingHr ?? null, hrv: d.hrv ?? null, steps: d.steps ?? null };
-        // Nur senden, wenn sich etwas geändert hat (kein Sync-Rauschen)
-        if (!cur || (Object.keys(patch) as (keyof typeof patch)[]).some((k) => (cur[k] ?? null) !== patch[k])) athlete.setDaily(d.day, patch);
+        // Nur senden, was sich geändert hat (kein Sync-Rauschen, Werte anderer Geräte bleiben stehen)
+        const changed = Object.fromEntries((Object.keys(patch) as (keyof typeof patch)[]).filter((k) => (cur?.[k] ?? null) !== patch[k]).map((k) => [k, patch[k]]));
+        if (Object.keys(changed).length) athlete.setDaily(d.day, changed);
       }
       const app = useAppStore();
       const { workouts } = await h.workouts({ days: 14 });

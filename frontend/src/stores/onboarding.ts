@@ -8,11 +8,16 @@ import { isTemporaryError } from '../lib/clientSync';
 import { answersFor, firstAnswers, isSport, stepsFor, type OnboardingStep, type Sport } from '../lib/onboarding';
 import { readJson, remove, userKeys, writeJson } from '../lib/storage';
 import { useAppStore } from './app';
+import { useHintsStore } from './hints';
+import { useTourStore } from './tour';
 
 interface StoredSport { value: Sport | null; pending: boolean }
 
 /** Vor der Anmeldung im neuen Konto aufrufen: hydrate() öffnet danach die Fragen. */
-export const markNewcomer = (userId: number) => writeJson(userKeys(userId).onboarding, 'pending');
+export function markNewcomer(userId: number) {
+  writeJson(userKeys(userId).onboarding, 'pending');
+  writeJson(userKeys(userId).hints, []);
+}
 
 export const useOnboardingStore = defineStore('onboarding', () => {
   const app = () => useAppStore();
@@ -38,6 +43,7 @@ export const useOnboardingStore = defineStore('onboarding', () => {
     pending.value = !!s.pending && sport.value !== null;
     open.value = readJson<string | null>(k.onboarding, null) === 'pending';
     step.value = 'sport';
+    useHintsStore().hydrate();
     if (open.value) app().planBuilder.answers = answersFor(sport.value, firstAnswers());
   }
 
@@ -87,6 +93,7 @@ export const useOnboardingStore = defineStore('onboarding', () => {
   function finish() {
     const k = keys();
     if (k) remove(k.onboarding);
+    if (open.value) useTourStore().start(); // der Coach zeigt gleich, wo alles ist (abbrechbar, wiederholbar in den Einstellungen)
     open.value = false;
   }
 
@@ -96,6 +103,7 @@ export const useOnboardingStore = defineStore('onboarding', () => {
     pending.value = false;
     open.value = false;
     step.value = 'sport';
+    useHintsStore().clear();
   }
 
   return { sport, pending, football, open, step, steps, hydrate, load, pushPending, setSport, go, finish, clear };

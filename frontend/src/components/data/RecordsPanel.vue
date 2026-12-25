@@ -3,7 +3,7 @@ import { t, tn } from '@/i18n';
 import { exerciseName } from '@/i18n/content';
 import { storeToRefs } from 'pinia';
 import { useAppStore, recordHeadline } from '@/stores/app';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatSeconds } from '@/lib/format';
 
 const app = useAppStore();
 const { recordList } = storeToRefs(app);
@@ -26,12 +26,16 @@ const { openProgress } = app;
                   <span v-if="r.trackingType === 'Cardio' && r.maxPower">{{ formatNumber(r.maxPower.value, 0) }} {{ t('units.w') }}</span>
                   <span v-if="r.trackingType === 'Cardio' && r.maxDistance">{{ formatNumber(r.maxDistance.value / 1000, 2) }} {{ t('units.km') }}</span>
                   <span v-if="r.maxVolume">{{ t('records.bestSet', { value: formatNumber(r.maxVolume.value, 0) }) }}</span>
+                  <!-- Halten mit Zusatzgewicht: Bestzeit je Gewicht -->
+                  <template v-if="r.trackingType === 'Duration' && r.holds.some((h) => h.weight > 0)">
+                      <span v-for="h in r.holds" :key="h.weight" class="whitespace-nowrap" data-test="hold-record">{{ h.weight ? `${formatNumber(h.weight, 2)} ${t('units.kg')}` : t('records.noWeight') }}: {{ formatSeconds(h.value) }}</span>
+                  </template>
                   <span v-if="r.maxDistance && r.trackingType === 'DistanceTime'">{{ t('records.maxDistance', { value: formatNumber(r.maxDistance.value) }) }}</span>
               </div>
           </div>
           <div class="ml-3 text-right">
               <div class="font-mono text-sm font-black text-yellow-400">{{ recordHeadline(r) }}</div>
-              <div class="font-mono text-tiny text-slate-500">{{ formatDate((r.minAssist || r.maxWeight || r.topSpeed || r.longest || r.maxDistance || {}).date || r.lastDate, { day: '2-digit', month: 'short', year: '2-digit' }) }}</div>
+              <div class="font-mono text-tiny text-slate-500">{{ formatDate((r.minAssist || (r.trackingType === 'Duration' ? r.longest : r.maxWeight) || r.topSpeed || r.longest || r.maxDistance || {}).date || r.lastDate, { day: '2-digit', month: 'short', year: '2-digit' }) }}</div>
           </div>
       </button>
   </div>

@@ -175,9 +175,10 @@ export const useAiStore = defineStore('ai', () => {
    * geändert, höchstens eine Einheit des Tageskontingents). Erfolg setzt den Sync-Status wieder auf online.
    */
   async function aiPost<T>(path: string, body: unknown): Promise<T> {
+    const api = app.api(); // einmal: eine Wiederholung darf nicht an ein anderes Konto gehen
     for (let attempt = 0; ; attempt++) {
       try {
-        const res = await app.api().post<T>(path, body);
+        const res = await api.post<T>(path, body);
         app.online = navigator.onLine !== false; // wie markOnline(): echter Netzverlust hat Vorrang
         return res;
       } catch (e) {
@@ -229,6 +230,7 @@ export const useAiStore = defineStore('ai', () => {
       recovery: app.recovery.map((r) => ({ region: r.region, percent: r.percent, readyAt: r.readyAt })),
       load: { zone: app.loadInfo.zone, ratio: app.loadInfo.ratio, acute: app.loadInfo.acute, chronic: app.loadInfo.chronic },
       readiness: app.readinessToday,
+      readinessNorm: app.readinessInfo?.norm ?? null,
       wellness: app.wellness,
       workouts: app.allWorkouts,
       exerciseName: (s) => (s.exerciseId != null ? app.exercisesById.get(s.exerciseId)?.name : null) ?? s.exerciseName ?? s.name ?? 'Exercise',

@@ -6,7 +6,8 @@ import { de } from '../src/i18n/de';
 import { ru } from '../src/i18n/ru';
 import { detectLocale, loadAllLocales, locale, setLocale, t, tn } from '../src/i18n';
 import { exerciseName, programName } from '../src/i18n/content';
-import { missingTechnique } from '../src/i18n/technique';
+import { missingTechnique, techniqueTranslations } from '../src/i18n/technique';
+import { TECHNIQUE } from '../src/lib/figure';
 import { formatNumber } from '../src/lib/format';
 
 beforeAll(() => loadAllLocales());
@@ -42,6 +43,11 @@ for (const [name, catalog] of [['de', de], ['ru', ru]] as const) {
     assert.deepEqual(missingTechnique(name), []);
   });
 }
+
+test('muscle names of every motion are translated', () => {
+  const same = Object.entries(TECHNIQUE).flatMap(([key, { muscles }]) => muscles.filter((m, i) => techniqueTranslations.ru![key].muscles[i] === m));
+  assert.deepEqual([...new Set(same)], []);
+});
 
 test('Russian plural forms (1 / 2 / 5 / 21 / 11)', () => {
   setLocale('ru');

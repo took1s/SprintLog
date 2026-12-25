@@ -38,7 +38,7 @@ const templates = JSON.parse(readFileSync(join(root, 'SprintLog.Api', 'Data', 'p
 // Gleiche Content-Security-Policy wie die echte API -> E2E-Tests finden CSP-Verstöße (Konsolenfehler).
 const CSP = JSON.parse(readFileSync(join(root, 'SprintLog.Api', 'appsettings.json'), 'utf8')).Security.ContentSecurityPolicy;
 
-const db = { users: [], wellness: [], goals: [], routines: [], planned: [], tests: [], daily: [], exercises: [...seed], workouts: [], deleted: [], favorites: [], programs: [], refresh: [], codes: [], links: [], outbox: [], nextExerciseId: 1000, nextWorkoutId: 1, nextUserId: 1, nextProgramId: 1, nextDayId: 1, nextPxId: 1 };
+const db = { users: [], wellness: [], goals: [], routines: [], planned: [], tests: [], daily: [], protein: [], exercises: [...seed], workouts: [], deleted: [], favorites: [], programs: [], refresh: [], codes: [], links: [], outbox: [], nextExerciseId: 1000, nextWorkoutId: 1, nextUserId: 1, nextProgramId: 1, nextDayId: 1, nextPxId: 1 };
 
 /** Haken zusammenführen wie der Server (RoutineInput.MergeDone). */
 function mergeDone(stored, body, perDay, created) {
@@ -747,12 +747,28 @@ async function handleApi(req, res, url) {
     const body = await readBody(req);
     if (body.weightKg != null && (body.weightKg < 30 || body.weightKg > 250)) return problem(res, 400, 'Validation failed', { weightKg: ['Weight must be between 30 and 250 kg.'] });
     const fields = ['weightKg', 'proteinG', 'sleepMinutes', 'restingHr', 'hrv', 'steps'];
-    db.daily = db.daily.filter((d) => !(d.userId === user.id && d.day === m[1]));
+    // Wie der Server: nur die gemeldeten Felder ersetzen (ohne changed, ältere App: alle)
+    const old = db.daily.find((d) => d.userId === user.id && d.day === m[1]);
+    if (body.changed) for (const f of fields) if (!body.changed.includes(f)) body[f] = old?.[f] ?? null;
+    db.daily = db.daily.filter((d) => d !== old);
     if (fields.every((f) => body[f] == null)) { res.writeHead(204); return res.end(); }
     const d = { userId: user.id, day: m[1], ...Object.fromEntries(fields.map((f) => [f, body[f] ?? null])), updatedAt: new Date().toISOString() };
     db.daily.push(d);
     const { userId, ...rest } = d;
     return json(res, 200, rest);
+  }
+  if (method === 'GET' && path === '/api/protein') return json(res, 200, db.protein.filter((p) => p.userId === user.id).map(({ userId, ...rest }) => rest));
+  if ((m = path.match(/^\/api\/protein\/([A-Za-z0-9_-]{8,64})$/))) {
+    const own = (p) => p.userId === user.id && p.clientId === m[1];
+    if (method === 'DELETE') { db.protein = db.protein.filter((p) => !own(p)); res.writeHead(204); return res.end(); }
+    if (method === 'PUT') {
+      const { day, grams, food = null, time = null } = await readBody(req);
+      if (!Number.isInteger(grams) || grams < 1 || grams > 600) return problem(res, 400, 'Validation failed', { grams: ['Protein must be between 1 and 600 g.'] });
+      const entry = { clientId: m[1], day, grams, food, time, updatedAt: new Date().toISOString() };
+      const i = db.protein.findIndex(own);
+      if (i < 0) db.protein.push({ userId: user.id, ...entry }); else db.protein[i] = { userId: user.id, ...entry };
+      return json(res, 200, entry);
+    }
   }
   if ((m = path.match(/^\/api\/workouts\/(\d+)\/health$/)) && method === 'PUT') {
     const w = db.workouts.find((x) => x.userId === user.id && x.id === Number(m[1]));
@@ -778,10 +794,13 @@ async function handleApi(req, res, url) {
     if (Object.keys(errors).length) return problem(res, 400, 'One or more validation errors occurred.', errors);
     const now = new Date().toISOString();
     const old = db.routines.find((r) => r.userId === user.id && r.clientId === m[1]);
+    // Nur abgehakt (contentChanged = false): Texte, Tage und Zeiten bleiben wie gespeichert
+    if (old && body.contentChanged === false) for (const k of ['title', 'kind', 'days', 'startDate', 'endDate', 'reason', 'steps', 'timesPerDay', 'times']) body[k] = old[k];
     const perDay = Math.max(1, Math.min(6, body.timesPerDay ?? 1));
     // Wie der Server: Zeiten sortiert/eindeutig/gekürzt; fehlen times/pain (ältere App), bleibt das Gespeicherte
     const times = [...new Set((body.times ?? old?.times ?? []).filter(isTime))].sort().slice(0, perDay);
-    const painMap = new Map((body.pain ?? old?.pain ?? []).map((x) => [x.day, x.level]));
+    const painMap = new Map((old?.pain ?? []).map((x) => [x.day, x.level]));
+    for (const { day, level } of (old && body.painChanges) || (body.pain ?? [])) if (level == null) painMap.delete(day); else painMap.set(day, level);
     const pain = [...painMap].map(([day, level]) => ({ day, level })).sort((a, b) => a.day.localeCompare(b.day));
     const routine = {
       userId: user.id, clientId: m[1], title: body.title.trim(), kind: body.kind, days: body.days, startDate: body.startDate, endDate: body.endDate ?? null,
@@ -1021,10 +1040,12 @@ function seedDemo() {
   // Tageswerte: Gewicht 8 Wochen leicht fallend, Eiweiß und Apple-Health-Werte der letzten Tage
   for (let d = -55; d <= 0; d++) {
     const row = { userId: user.id, day: dayKey(d), weightKg: d % 2 === 0 ? Math.round((76.2 - d * 0.025 + Math.sin(d) * 0.4) * 10) / 10 : null,
-      proteinG: d > -10 && d < 0 ? 95 + ((d * 37) % 50 + 50) % 55 : null, sleepMinutes: d > -14 ? 420 + ((d * 53) % 70 + 70) % 70 : null,
+      proteinG: d > -10 && d < 0 ? 95 + ((d * 37) % 50 + 50) % 55 : null, sleepMinutes: 390 + ((d * 53) % 100 + 100) % 100,
       restingHr: d > -14 ? 52 + ((d * 7) % 4 + 4) % 4 : null, hrv: d > -14 ? 62 + ((d * 11) % 14 + 14) % 14 : null, steps: d > -14 ? 7000 + ((d * 997) % 5000 + 5000) % 5000 : null, updatedAt: created };
     if (Object.entries(row).some(([k, v]) => !['userId', 'day', 'updatedAt'].includes(k) && v != null)) db.daily.push(row);
   }
+  [['quark', 30, '08:10'], ['chicken', 45, '12:40'], [null, 22, '15:05']]
+    .forEach(([food, grams, time], i) => db.protein.push({ userId: user.id, clientId: `pe-demo000${i}`, day: dayKey(0), grams, food, time, updatedAt: created }));
   // Zusatz-Einheiten: eine vom Coach in 2 Tagen, eine erledigte letzte Woche
   db.planned.push(
     { userId: user.id, clientId: 'pl-demo-speed', date: dayKey(2), title: 'Speed & agility', category: 'Football', notes: 'Fresh legs, full recovery between sprints.', source: 'coach', status: 'planned', workoutClientId: null,

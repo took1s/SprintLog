@@ -16,6 +16,8 @@ import { techniqueFor } from '@/lib/figure';
 import { countdownTick, createWakeLock, playRestAlarm, unlockAudio } from '@/lib/feedback';
 import { createSignalScheduler } from '@/lib/signals';
 import { isNative, setKeepAwake, tap as haptic } from '@/lib/native';
+import { canAdjust, TIMER_STEP } from '@/lib/timerAdjust';
+import { useUiStore } from '@/stores/ui';
 import ExerciseFigure from './ExerciseFigure.vue';
 import PainScale from './PainScale.vue';
 
@@ -40,6 +42,8 @@ const round = ref(1);
 const startDay = ref(today.value);
 /** Fortgesetzt an gespeicherter Stelle (Hinweis oben). */
 const resumed = ref(false);
+/** Stand für "Zurückholen" direkt nach dem Schließen. */
+let reopen: { id: string; index: number; left: number | null; round: number; day: string } | null = null;
 
 /** "Утро" / "Подход 2" - Name des Durchgangs (nur bei mehrmals täglich). */
 function roundName(k: number): string {
@@ -52,7 +56,7 @@ const roundLabel = computed(() => (r.value && r.value.timesPerDay > 1 && round.v
 /** Nach dem Abschluss: was als Nächstes kommt. */
 const nextInfo = computed(() => {
   const rr = r.value;
-  if (!rr || !finished.value || rr.timesPerDay <= 1) return '';
+  if (!rr || !finished.value || rr.timesPerDay <= 1 || startDay.value !== today.value) return '';
   const n = nextRound(rr, today.value, clockTime(app.clockDate));
   if (!n) return t('routines.player.allToday');
   return n.time ? t('routines.player.nextRound', { slot: roundName(n.k), time: n.time }) : t('routines.player.nextRoundNoTime', { slot: roundName(n.k) });
@@ -72,7 +76,7 @@ const left = computed(() => {
 });
 const leftSeconds = computed(() => Math.ceil(left.value / 1000));
 const RING = 2 * Math.PI * 88;
-const ringOffset = computed(() => (timed.value ? RING * (1 - left.value / (phase.value!.seconds! * 1000)) : 0));
+const ringOffset = computed(() => (timed.value ? RING * (1 - Math.min(1, left.value / (phase.value!.seconds! * 1000))) : 0));
 const progress = computed(() => (phases.value.length ? Math.round((index.value / phases.value.length) * 100) : 0));
 const motion = computed(() => (step.value?.exerciseId != null ? techniqueFor(app.exerciseFor(step.value.exerciseId)).motion : null));
 const totalMinutes = computed(() => Math.max(1, Math.round(timedSeconds(phases.value) / 60)));
@@ -105,7 +109,7 @@ function remember() {
   if (!rr || finished.value || round.value > rr.timesPerDay) return;
   // Ganz am Anfang gibt es nichts zu sichern (Öffnen und gleich Schließen soll keinen "Fortsetzen"-Stand erzeugen)
   if (index.value === 0) { if (routines.saved?.clientId === rr.clientId) routines.saveProgress(null); return; }
-  routines.saveProgress({ clientId: rr.clientId, day: startDay.value, round: round.value, index: index.value, left: timed.value ? left.value : null, phases: phases.value.length });
+  routines.saveProgress({ clientId: rr.clientId, day: startDay.value, round: round.value, index: index.value, left: timed.value ? left.value : null, phases: phases.value.length, at: Date.now() });
 }
 
 function planSignal() {
@@ -139,7 +143,7 @@ function togglePause() {
 }
 
 function addTime(seconds: number) {
-  if (!timed.value) return;
+  if (!timed.value || !canAdjust(left.value / 1000, seconds)) return;
   if (paused.value) pausedLeft.value! += seconds * 1000;
   else if (endAt.value) endAt.value += seconds * 1000;
   planSignal();
@@ -182,11 +186,23 @@ watch(playerId, (id) => {
   if (!id || !r.value) { signal.plan(null, { sound: false, duck: false, countdown: false }); void keepAwake(false); return; }
   unlockAudio();
   phases.value = buildPhases(r.value.steps);
-  startDay.value = today.value;
-  round.value = doneCount(r.value, startDay.value) + 1;
+  const back = reopen;
+  reopen = null;
+  if (back?.id === id && back.index < phases.value.length) {
+    // Gerade geschlossen und zurückgeholt: genau dieser Stand, auch im ersten Schritt oder über Mitternacht
+    startDay.value = back.day;
+    round.value = back.round;
+    resumed.value = false;
+    startPhase(back.index, back.left);
+    ticker = window.setInterval(loop, 200);
+    void keepAwake(true);
+    return;
+  }
   // Angefangener Durchgang: an derselben Stelle weiter (Timer pausiert, damit man sich bereit machen kann)
   const saved = routines.progressFor(r.value.clientId);
   resumed.value = !!saved && saved.phases === phases.value.length && saved.index > 0;
+  startDay.value = resumed.value && saved ? saved.day : today.value;
+  round.value = doneCount(r.value, startDay.value) + 1;
   if (resumed.value && saved) startPhase(Math.min(saved.index, phases.value.length - 1), saved.left);
   else startPhase(0);
   ticker = window.setInterval(loop, 200);
@@ -200,7 +216,14 @@ const askPain = computed(() => finished.value && !!r.value && tracksPain(r.value
 function pickPain(n: number) { if (r.value) routines.setPain(r.value.clientId, n, startDay.value); haptic(); }
 
 function close() {
-  if (!finished.value) {
+  if (!finished.value && r.value) {
+    const id = r.value.clientId;
+    const state = { id, index: index.value, left: timed.value ? left.value : null, round: round.value, day: startDay.value };
+    useUiStore().toast(t('timer.closed'), 'info', { label: t('timer.restore'), run: () => {
+      if (playerId.value || !routines.byId(id)) return;
+      reopen = state;
+      routines.openPlayer(id);
+    } });
     // Mitten drin: nichts abhaken, Stand sichern - beim nächsten Öffnen geht es hier weiter
     remember();
     signal.plan(null, { sound: false, duck: false, countdown: false });
@@ -211,7 +234,12 @@ function close() {
 /** Durchgang von vorn (gespeicherten Stand verwerfen). */
 function restart() {
   resumed.value = false;
-  if (r.value && routines.saved?.clientId === r.value.clientId) routines.saveProgress(null);
+  if (r.value) {
+    if (routines.saved?.clientId === r.value.clientId) routines.saveProgress(null);
+    // Von vorn ist ein neuer Durchgang: Er zählt für heute, auch wenn der alte von gestern war
+    startDay.value = today.value;
+    round.value = doneCount(r.value, startDay.value) + 1;
+  }
   startPhase(0);
 }
 
@@ -251,7 +279,7 @@ const clock = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).
                   <span class="finish-burst"><i v-for="n in 12" :key="n"></i></span>
               </span>
               <h2 class="display mt-5 text-3xl text-white" data-test="player-finish-title">{{ roundName(round) ? t('routines.player.roundDone', { slot: roundName(round) }) : t('routines.player.finishTitle') }}</h2>
-              <p v-if="marked && r.timesPerDay > 1" class="mt-2 text-sm text-slate-300">{{ t('routines.player.finishText', { done: marked.done, total: marked.total }) }}</p>
+              <p v-if="marked && r.timesPerDay > 1" class="mt-2 text-sm text-slate-300">{{ t(startDay === today ? 'routines.player.finishText' : 'routines.player.finishTextYesterday', { done: marked.done, total: marked.total }) }}</p>
               <p v-if="nextInfo" class="mt-1 text-sm font-bold text-accent" data-test="player-next-round">{{ nextInfo }}</p>
               <div v-if="askPain" class="mt-6 w-full max-w-sm text-left">
                   <p class="text-xs font-bold text-white">{{ t('routines.pain.question') }}</p>
@@ -263,7 +291,7 @@ const clock = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).
           <!-- Laufende Phase -->
           <div v-else-if="phase && step" class="flex flex-1 flex-col items-center overflow-y-auto px-6 pb-4 pt-4 text-center">
               <p v-if="resumed && index > 0" class="mb-3 flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] text-slate-300" data-test="player-resumed">
-                  {{ t('routines.player.resumed') }}
+                  {{ t(startDay === today ? 'routines.player.resumed' : 'routines.player.resumedYesterday') }}
                   <button type="button" class="font-bold text-accent" data-test="player-restart" @click="restart">{{ t('routines.player.restart') }}</button>
               </p>
               <p class="player-kind" :class="`is-${phase.kind}`" aria-live="polite" data-test="player-kind">{{ kindLabel }}<template v-if="phase.side && phase.kind !== 'rest'"> · {{ sideLabel(phase) }}</template></p>
@@ -302,7 +330,13 @@ const clock = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).
               <button type="button" class="player-ctl" :aria-label="t('routines.player.skip')" data-test="player-skip" @click="next">
                   <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>
               </button>
-              <button v-if="timed" type="button" class="col-span-3 justify-self-center text-xs font-bold text-slate-400 hover:text-white" data-test="player-plus" @click="addTime(15)">{{ t('routines.player.plus') }}</button>
+              <!-- Immer reserviert: sonst springt die Steuerung zwischen Schritten mit und ohne Timer -->
+              <div class="col-span-3 grid min-h-[2.75rem] grid-cols-2 gap-3">
+                  <template v-if="timed">
+                      <button v-for="d in [-TIMER_STEP, TIMER_STEP]" :key="d" type="button" class="player-adjust" :disabled="!canAdjust(left / 1000, d)" :aria-label="d < 0 ? t('timer.minus') : t('timer.plus')"
+                              :data-test="d < 0 ? 'player-minus' : 'player-plus'" @click="addTime(d)">{{ d < 0 ? t('timer.minusShort') : t('timer.plusShort') }}</button>
+                  </template>
+              </div>
           </footer>
       </div>
   </transition>

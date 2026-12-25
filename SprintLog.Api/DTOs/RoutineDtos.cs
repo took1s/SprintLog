@@ -7,12 +7,15 @@ public record RoutineStepDto(string? Name, string? Dose = null, int? ExerciseId 
 
 public record RoutinePainDto(DateOnly Day, int Level);
 
+/// <summary>Auf einem Gerät geänderter Schmerzwert; null = entfernt.</summary>
+public record RoutinePainChange(DateOnly Day, int? Level);
+
 /// <summary>Auf einem Gerät geänderter Tag: von der zuletzt bestätigten Anzahl Durchgänge auf die neue.</summary>
 public record RoutineDoneChange(DateOnly Day, int From, int To);
 
 public record RoutineInput(string? Title, string? Kind, int Days, DateOnly StartDate, DateOnly? EndDate, string? Reason, List<RoutineStepDto>? Steps,
     List<DateOnly>? DoneDates = null, string? Source = null, int TimesPerDay = 1, List<string>? Times = null, List<RoutinePainDto>? Pain = null,
-    List<RoutineDoneChange>? DoneChanges = null)
+    List<RoutineDoneChange>? DoneChanges = null, List<RoutinePainChange>? PainChanges = null, bool? ContentChanged = null)
 {
     /// <summary>Uhrzeit "HH:mm" (24 h).</summary>
     public static bool IsTime(string? s) =>
@@ -43,6 +46,22 @@ public record RoutineInput(string? Title, string? Kind, int Days, DateOnly Start
             .OrderByDescending(d => d).Take(Routine.MaxDoneEntries).OrderBy(d => d).ToList();
     }
 
+    /// <summary>
+    /// Schmerzwerte zusammenführen statt ersetzen: Es zählen nur die gemeldeten Änderungen, je Tag gilt der zuletzt gesendete Wert.
+    /// Ältere App ohne PainChanges: Werte kommen dazu oder ändern sich, gelöscht wird nichts (wäre von einem alten Stand nicht zu unterscheiden).
+    /// </summary>
+    public List<RoutinePain> MergePain(IEnumerable<RoutinePain>? stored)
+    {
+        var levels = (stored ?? []).GroupBy(p => p.Day).ToDictionary(g => g.Key, g => g.Last().Level);
+        foreach (var c in PainChanges ?? (Pain ?? []).Select(p => new RoutinePainChange(p.Day, p.Level)).ToList())
+        {
+            if (c.Level is { } level) levels[c.Day] = level;
+            else levels.Remove(c.Day);
+        }
+        return levels.OrderByDescending(x => x.Key).Take(Routine.MaxPainEntries).OrderBy(x => x.Key)
+            .Select(x => new RoutinePain { Day = x.Key, Level = x.Value }).ToList();
+    }
+
     public static readonly IReadOnlySet<string> Kinds = new HashSet<string> { "mobility", "rehab", "prevention", "activation", "recovery", "other" };
 
     public ValidationErrors Validate(DateOnly today)
@@ -66,6 +85,8 @@ public record RoutineInput(string? Title, string? Kind, int Days, DateOnly Start
             .AddIf(Source is not (null or "user" or "coach"), "source", "Unknown source.")
             .AddIf(Times is { Count: > Routine.MaxTimesPerDay } || Times?.Any(x => !IsTime(x)) == true, "times", "Times must be HH:mm, at most one per round.")
             .AddIf(Pain is { Count: > Routine.MaxPainEntries }, "pain", "Too many pain entries.")
+            .AddIf(PainChanges is { Count: > Routine.MaxPainEntries }, "painChanges", "Too many pain entries.")
+            .AddIf(PainChanges?.Any(x => x.Level is < 0 or > 10 || x.Day > today.AddDays(1)) == true, "painChanges", "Pain is 0 to 10 and not in the future.")
             .AddIf(Pain?.Any(x => x.Level is < 0 or > 10 || x.Day > today.AddDays(1)) == true, "pain", "Pain is 0 to 10 and not in the future.");
     }
 }
