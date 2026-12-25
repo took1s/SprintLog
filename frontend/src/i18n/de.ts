@@ -1318,6 +1318,8 @@ export const de: Messages = {
     empty: 'Training starten',
     nextPlanDay: 'Als Nächstes im Plan',
     planToday: 'Heute laut Plan',
+    planRest: 'Laut Plan wäre Training',
+    planRestHint: 'Heute besser ausruhen und die Einheit an einem anderen Tag nachholen.',
     planTomorrow: 'Morgen laut Plan',
     planOn: '{date} laut Plan',
     repeat: 'Letztes wiederholen',

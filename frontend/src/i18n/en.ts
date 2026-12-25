@@ -1317,6 +1317,8 @@ export const en = {
     empty: 'Start workout',
     nextPlanDay: 'Next in your plan',
     planToday: 'Today in your plan',
+    planRest: 'Your plan had a workout',
+    planRestHint: 'Better rest today and do this one on another day.',
     planTomorrow: 'Tomorrow in your plan',
     planOn: '{date} in your plan',
     repeat: 'Repeat last',
