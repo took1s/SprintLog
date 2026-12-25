@@ -588,6 +588,7 @@ export const ru: Messages = {
     mistakes: 'Частые ошибки',
     feel: 'Что должен чувствовать',
     firstWeight: 'Для первого раза',
+    slow: 'Медленно',
     yourNumbers: 'Твои показатели',
     last: 'В прошлый раз',
     sessions: 'Тренировок',

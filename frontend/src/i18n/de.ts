@@ -582,6 +582,7 @@ export const de: Messages = {
     mistakes: 'Häufige Fehler',
     feel: 'Das solltest du spüren',
     firstWeight: 'Beim ersten Mal',
+    slow: 'Langsam',
     yourNumbers: 'Deine Werte',
     last: 'Zuletzt',
     sessions: 'Einheiten',

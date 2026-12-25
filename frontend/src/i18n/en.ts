@@ -581,6 +581,7 @@ export const en = {
     mistakes: 'Common mistakes',
     feel: 'What you should feel',
     firstWeight: 'First time',
+    slow: 'Slow',
     yourNumbers: 'Your numbers',
     last: 'Last time',
     sessions: 'Sessions',
