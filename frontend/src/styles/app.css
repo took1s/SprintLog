@@ -12,8 +12,11 @@
 @tailwind utilities;
 
 @layer base {
-  /* Platz der Tab-Leiste unten: über dem Home-Indikator, auf dem Desktop mit etwas Luft */
-  :root { --tabbar-bottom: max(10px, calc(env(safe-area-inset-bottom) - 8px)); --tabbar-space: calc(var(--tabbar-bottom) + 4.25rem); }
+  /* Rahmen: Kopf 52px und Tab-Leiste 56px stehen fest, der Inhalt läuft darunter durch. Über dem Home-Indikator reicht etwas weniger als die volle Sicherheitszone. */
+  :root {
+    --header-h: 3.25rem; --tabbar-h: 3.5rem; --tabbar-bottom: max(0px, calc(env(safe-area-inset-bottom) - 12px)); --tabbar-space: calc(var(--tabbar-bottom) + var(--tabbar-h) + 0.5rem);
+    scroll-padding: calc(env(safe-area-inset-top) + var(--header-h) + 0.75rem) 0 var(--tabbar-space);
+  }
 
   /* Auch der Wurzel-Hintergrund in Themenfarbe: Lücken beim Ein-/Ausblenden der Tastatur oder beim Zurückscrollen bleiben dunkel statt weiß */
   html { -webkit-text-size-adjust: 100%; background-color: rgb(var(--c-bg)); }
@@ -182,14 +185,25 @@
   .chip-active { background: rgb(var(--c-sel)); border-color: rgb(var(--sel-ring)); color: rgb(var(--c-on-sel)); }
   .chip-idle { @apply glass-panel text-slate-400 hover:text-white; }
 
-  /* Kopf: großer Titel des Bereichs (wie iOS) */
-  .app-header { position: relative; display: flex; min-height: 3rem; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 1rem; }
-  .app-title { min-width: 0; overflow: hidden; padding: 0.1em 0; /* Unterlängen ("Training") nicht abschneiden */ text-overflow: ellipsis; white-space: nowrap; font-size: clamp(1.4rem, 8vw, 2rem); color: rgb(var(--c-fg)); }
-  /* Lange Bereichsnamen ("Тренировка") neben Coach und Einstellungen: kleiner statt abgeschnitten */
-  .app-title.is-long { font-size: clamp(1.1rem, 6.2vw, 2rem); }
+  /* Glas der beiden festen Leisten. Nur hier: viele verschwommene Flächen lassen Safari auf dem iPhone abstürzen */
+  .bar-glass { background: rgb(var(--c-glass)); }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .bar-glass { background: rgb(var(--c-glass) / 0.87); -webkit-backdrop-filter: blur(22px) saturate(1.7); backdrop-filter: blur(22px) saturate(1.7); }
+    @media (prefers-reduced-transparency: reduce) { .bar-glass { background: rgb(var(--c-glass)); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+  }
+
+  /* Kopf: fest, Name des Bereichs links, Coach und Einstellungen rechts */
+  .app-header { position: fixed; left: 0; right: 0; top: 0; z-index: 30; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); box-shadow: inset 0 -1px rgb(var(--c-fg) / 0.12); }
+  /* Vom Home-Bildschirm geöffnet schreibt iOS Uhrzeit und Akku immer weiß: im Hellen liegt dahinter ein dunkler Verlauf (Kontrast: tests/frame.test.ts) */
+  .app-header::before { content: ''; position: absolute; inset: 0 0 auto; height: calc(env(safe-area-inset-top) * 1.3); pointer-events: none; opacity: 0; background: linear-gradient(rgb(var(--c-status)) 48%, transparent); }
+  @media (display-mode: standalone) { [data-scheme='light'] .app-header::before { opacity: 1; } }
+  .app-header-row { @apply relative mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 sm:px-8; height: var(--header-h); }
+  .app-title { min-width: 0; overflow: hidden; padding: 0.1em 0; /* Unterlängen ("Training") nicht abschneiden */ text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 700; line-height: 1.2; color: rgb(var(--c-fg)); transition: transform 0.2s var(--ease-out); }
+  .app-title.is-date { font-size: clamp(12px, 3.85vw, 18px); } /* "Donnerstag, 25. September" passt auch auf 320px */
+  .app-title::first-letter { text-transform: uppercase; }
   .header-btn {
     display: flex; height: 2.75rem; width: 2.75rem; align-items: center; justify-content: center; border-radius: 9999px;
-    color: rgb(var(--c-fg-2)); background: rgb(var(--c-fg) / 0.06); transition: color 0.15s ease, transform 0.12s ease;
+    color: rgb(var(--c-fg-2)); transition: color 0.15s ease, transform 0.12s ease;
   }
   .header-btn:hover { color: rgb(var(--c-fg)); }
   .header-btn:active { transform: scale(0.94); }
@@ -198,44 +212,53 @@
     display: flex; min-height: 2.75rem; min-width: 1.5rem; align-items: center; justify-content: center; gap: 6px; border-radius: 9999px; padding: 0 6px;
     font-size: 11px; font-weight: 700; text-transform: var(--label-case); letter-spacing: var(--label-tracking);
   }
-  /* Liegt im Abstand unter dem Kopf: der Inhalt springt nicht, wenn der Status wechselt */
-  .sync-text { position: absolute; left: 0; top: calc(100% - 4px); line-height: 1rem; white-space: nowrap; }
+  /* Zweite Zeile im Kopf unter dem Namen: der Inhalt springt nicht, wenn der Status wechselt */
+  .sync-text { @apply absolute left-4 sm:left-8; bottom: 5px; line-height: 14px; white-space: nowrap; letter-spacing: 0; }
+  .app-header.has-status .app-title { transform: translateY(-8px); }
   .sync-pill.is-green { color: rgb(var(--c-success-text)); }
   .sync-pill.is-blue { color: rgb(var(--c-accent-text)); }
   .sync-pill.is-orange { color: rgb(var(--c-warn-text)); }
   .sync-pill.is-red { color: rgb(var(--c-danger-text)); }
 
-  /* Haupt-Tabs: schwebende Leiste unten (Daumenbereich), Marker gleitet mit */
+  /* Haupt-Tabs: feste Glasleiste über die ganze Breite (Daumenbereich) */
   .tabbar-wrap {
-    position: fixed; left: 0; right: 0; z-index: 40; display: flex; justify-content: center; pointer-events: none;
-    bottom: var(--tabbar-bottom); padding: 0 16px;
-    transition: transform 0.25s var(--ease-out), opacity 0.2s ease;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 0 env(safe-area-inset-right) var(--tabbar-bottom) env(safe-area-inset-left);
+    box-shadow: inset 0 1px rgb(var(--c-fg) / 0.12); transition: transform 0.25s var(--ease-out), opacity 0.2s ease;
   }
-  .tabbar-wrap.is-hidden { transform: translateY(140%); opacity: 0; }
-  .tabbar {
-    position: relative; display: flex; width: 100%; max-width: 26rem; padding: 5px; pointer-events: auto;
-    border-radius: 9999px; background: rgb(var(--c-surface-2)); /* deckend: sonst scheint Text durch die Beschriftung */
-    border: var(--border-w) solid rgb(var(--c-fg) / 0.08);
-    box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.45), 0 1px 0 rgb(var(--c-fg) / 0.04) inset;
-  }
+  .tabbar-wrap.is-hidden { transform: translateY(100%); opacity: 0; }
+  .tabbar { @apply relative mx-auto flex max-w-3xl; height: var(--tabbar-h); padding: 0 4px; }
   .tab-btn {
-    position: relative; display: flex; flex: 1; min-height: 3.25rem; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    border-radius: 9999px; color: rgb(var(--c-subtle)); transition: color 0.2s ease;
+    position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: rgb(var(--c-fg-2)); transition: color 0.2s ease;
   }
   .tab-btn:hover { color: rgb(var(--c-fg)); }
-  .tab-icon { height: 22px; width: 22px; transition: transform 0.24s var(--ease-out); }
+  .tab-icon { height: 24px; width: 24px; transition: transform 0.24s var(--ease-out); }
   .tab-label { font-size: 11px; font-weight: 600; line-height: 1.1; letter-spacing: var(--label-tracking); text-transform: var(--btn-case); }
   /* Schmale iPhones: "Тренировка" ohne Sperrung, sonst ragt das Wort in den Nachbarn */
   @media (max-width: 400px) { .tab-label { letter-spacing: 0; font-size: clamp(9.5px, 2.8vw, 11px); } }
+  /* Marker nur beim Halten und Ziehen: zeigt, welcher Bereich beim Loslassen gewählt wird */
   .tab-indicator {
-    position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 4); border-radius: 9999px;
-    background: rgb(var(--c-fg) / 0.08);
-    transition: transform 0.22s var(--ease-out);
+    position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: var(--r-lg); opacity: 0;
+    background: rgb(var(--c-fg) / 0.1); transition: transform 0.22s var(--ease-out), opacity 0.15s ease;
   }
+  .is-scrubbing .tab-indicator { opacity: 1; }
   .tab-active, .tab-active:hover { color: rgb(var(--c-accent-text)); }
   /* Laufende Einheit: Punkt am Bereich Training */
   .tab-live { position: absolute; top: 5px; left: calc(50% + 11px); height: 7px; width: 7px; border-radius: 9999px; background: rgb(var(--c-accent-text)); }
   .tab-active .tab-icon { transform: translateY(-1px); }
+
+  /* Rahmen: farbiger Kopfbereich mit dem Wichtigsten, darunter ein gemeinsames Blatt bis zum Seitenende. Abstände nur 8/16/24/32.
+     Die Flächen gehen über die ganze Breite und unter dem Glas weiter; das eigene isolate hält sie hinter dem Text. */
+  .page { padding-top: calc(var(--header-h) + 1.5rem); }
+  .frame { display: flex; min-height: calc(100vh - env(safe-area-inset-top) - var(--header-h) - 1.5rem); margin-bottom: -10rem; flex-direction: column; }
+  @supports (height: 1svh) { .frame { min-height: calc(100svh - env(safe-area-inset-top) - var(--header-h) - 1.5rem); } }
+  .frame-top, .frame-sheet { position: relative; isolation: isolate; }
+  .frame-top { padding-bottom: 1.5rem; }
+  .frame-sheet { flex: 1; padding: 1.5rem 0 calc(var(--tabbar-space) + 1.5rem); }
+  .frame-sheet.has-session { padding-bottom: calc(var(--tabbar-space) + 7rem); }
+  .frame-top::before, .frame-sheet::before { content: ''; position: absolute; left: 50%; z-index: -1; width: 100vw; margin-left: -50vw; pointer-events: none; }
+  .frame-top::before { top: calc(-1 * (env(safe-area-inset-top) + var(--header-h) + 1.5rem)); bottom: -2rem; background: linear-gradient(rgb(var(--c-top)), rgb(var(--c-bg))); }
+  .frame-sheet::before { top: 0; bottom: 0; border-radius: 28px 28px 0 0; background: rgb(var(--c-sheet)); box-shadow: 0 -1px rgb(var(--c-fg) / 0.1), 0 -16px 40px rgb(0 0 0 / 0.12); }
 
   .subtab { @apply whitespace-nowrap px-2 py-2 text-xs font-bold caps text-slate-500 transition-all hover:text-slate-300; letter-spacing: var(--label-tracking); }
   .subtab-active { @apply border-b-2 text-accent; border-color: rgb(var(--c-accent-text)); }
@@ -522,11 +545,6 @@
 /* ---------- «Главная»: Überschrift auf dem Himmel, darunter der Boden mit Hauptaktion, Ringen und Woche ----------
    Keine Karten. Mit Himmel (sky/redmoon) reicht der Hintergrund über die ganze Breite und unter die Statusleiste;
    die übrigen Themes zeigen denselben Aufbau auf ihrem schlichten Hintergrund. */
-.app-header.is-home { z-index: 1; margin-bottom: 0.5rem; }
-.app-header.is-home:has(.sync-text) { margin-bottom: 1rem; } /* "Offline" / "nicht gesendet" steht unter dem Datum - Abstand zur Überschrift */
-.today-date { min-width: 0; font-size: 15px; line-height: 1.25; color: rgb(var(--c-fg-2)); }
-.today-date > span { display: block; }
-.today-date > span::first-letter { text-transform: uppercase; }
 .today-hero { position: relative; }
 .home-sky { position: relative; }
 .home-sky-text { position: relative; }
@@ -596,16 +614,10 @@
 .home-ground[data-theme]::before { top: 0; bottom: -10rem; min-height: 24rem; background: linear-gradient(rgb(var(--c-ground)), rgb(var(--c-ground-2)) 20rem); }
 .home-ground[data-theme] > * { position: relative; }
 :is([data-theme='sky'], [data-theme='redmoon']).is-home, :is([data-theme='sky'], [data-theme='redmoon']).is-home body { background-color: rgb(var(--c-ground-2)); }
-:is([data-theme='sky'], [data-theme='redmoon']) :is(.today-date, .today-text, .today-md, .app-header.is-home .sync-pill, .app-header.is-home .header-btn) { color: rgb(var(--c-fg)); } /* auf dem Himmel nur die stärkste Farbe: Kontrast geprüft in tests/sky.test.ts */
+:is([data-theme='sky'], [data-theme='redmoon']) :is(.today-text, .today-md) { color: rgb(var(--c-fg)); } /* auf dem Himmel nur die stärkste Farbe: Kontrast geprüft in tests/sky.test.ts */
 
 /* Szene (SkyScene.vue). Bewegt wird nur der Nebel: zwei Flächen per transform, also ohne Neuzeichnen */
 .sky-scene { top: calc(-1 * var(--sky-over)); bottom: 0; overflow: hidden; background: linear-gradient(var(--sky-1) var(--sky-over), var(--sky-2) calc(100% - var(--sky-band)), var(--sky-3) calc(100% - 40px)); }
-/* Vom Home-Bildschirm geöffnet schreibt iOS die Uhrzeit immer weiß: am Tag ist der Himmel unter der Statusleiste tiefer blau */
-.sky-scene[data-light='true']::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--sky-over) - 4.5rem + 12px); opacity: 0;
-  background: linear-gradient(rgb(var(--c-sky-top)) calc(100% - 28px), transparent);
-}
-@media (display-mode: standalone) { .sky-scene[data-light='true']::before { opacity: 1; } }
 .sky-band { position: absolute; left: 0; right: 0; bottom: 0; height: var(--sky-band); }
 .sky-fill { position: absolute; inset: 0; height: 100%; width: 100%; }
 .sky-land { position: absolute; left: 0; right: 0; bottom: 0; height: 90px; width: 100%; overflow: visible; }
@@ -639,7 +651,8 @@
 
 /* ---------- «Тренировка» vor dem Start: Hantelscheibe = Startknopf (TrainingStart.vue) ---------- */
 /* Füllt die Höhe bis zur Tab-Leiste: der freie Platz liegt um die Scheibe, Symbole und Suche rücken zum Daumen */
-@supports (height: 1svh) { .training-start { display: flex; min-height: calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 196px); margin-bottom: -3.5rem; flex-direction: column; } }
+.training-top { display: flex; flex: 1; flex-direction: column; }
+.frame-sheet.is-low { flex: none; padding-bottom: calc(var(--tabbar-space) + 1rem); }
 .plate {
   --plate: 240px; flex-shrink: 0;
   position: relative; display: block; height: var(--plate); width: var(--plate); margin: auto; border-radius: 9999px; color: rgb(var(--c-plate-text));
@@ -651,7 +664,7 @@
   transition: transform 0.15s ease;
 }
 /* So groß, dass Symbole und Suche ohne Scrollen über die Tab-Leiste passen */
-@supports (height: 1svh) { .plate { --plate: clamp(176px, calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 456px), 286px); } }
+@supports (height: 1svh) { .plate { --plate: clamp(176px, calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 484px), 286px); } }
 .plate:active { transform: scale(0.97); }
 .plate-hub {
   position: absolute; inset: 30%; display: flex; align-items: center; justify-content: center; border-radius: 9999px;
@@ -951,8 +964,8 @@
 /* ---------- Theme "Neon Striker" (eigene Gestaltung): Speedlines, Mittelkreis, ein Schuss pro Sitzung ---------- */
 /* Überschriften leicht schräg = Tempo (Oswald hat keinen Kursivschnitt; Skew statt synthetischer Kursive) */
 [data-theme='striker'] .display { transform: skewX(-6deg); transform-origin: left bottom; }
-/* Tab-Leiste deckender, damit die Speedlines nicht durch die Beschriftungen laufen */
-[data-theme='striker'] .tabbar { background: rgb(var(--c-surface)); }
+/* Saison- und Striker-Deko liegt fest hinter der Seite: der Kopfbereich lässt sie durch, das Blatt nicht */
+:is([data-theme='striker'], [data-theme='halloween']) .frame-top::before { background: none; }
 .st-decor { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .st-speed {
   position: absolute; top: 0; right: 0; width: min(100vw, 520px); aspect-ratio: 1 / 1; background-color: rgb(var(--c-accent) / 0.13);

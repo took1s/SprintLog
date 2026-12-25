@@ -8,7 +8,7 @@ const luminance = (c: Rgb) => {
 };
 const contrast = (a: Rgb, b: Rgb) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p) as [number, number]; return (x + 0.05) / (y + 0.05); };
 /** Schriftfarben wie in themes.css: --c-fg von sky hell / sky dunkel. */
-const INK: Rgb = [8, 18, 48];
+const INK: Rgb = [10, 18, 38];
 const WHITE: Rgb = [243, 247, 255];
 
 test('Sonnenzeiten: kurzer Tag im Dezember, langer im Juni, Tag und Nacht gleich im März', () => {

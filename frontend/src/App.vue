@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted, reactive, watch, watchEffect } from 'vue';
+import { computed, defineAsyncComponent, onMounted, reactive, watch, watchEffect } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useAppStore } from '@/stores/app';
 import ToastStack from '@/components/ToastStack.vue';
@@ -103,6 +103,11 @@ watchEffect(() => {
 
 onMounted(() => { void app.init(); });
 
+/** Angemeldet und geladen: feste Leisten und der gemeinsame Rahmen (sonst Anmeldung oder Ladeanzeige). */
+const framed = computed(() => !booting.value && isAuthenticated.value && authMode.value !== 'reset');
+// Die Anmeldung ist länger als der Bildschirm: danach nicht auf halber Höhe unter der festen Leiste ankommen
+watch(framed, (on) => { if (on) window.scrollTo(0, 0); }, { flush: 'post' });
+
 // Erinnerungen: nach der Anmeldung planen, beim Abmelden löschen (enthalten Namen der Routinen)
 const reminders = useRemindersStore();
 // iPhone-Widget: Schnappschuss der nächsten Tage aktuell halten bzw. leeren
@@ -129,7 +134,7 @@ watch(() => reminders.focus, (f) => {
 </script>
 
 <template>
-  <div class="relative mx-auto w-full px-4 pt-4 sm:px-8 sm:pt-8" :class="isAuthenticated ? 'max-w-3xl pb-40' : 'max-w-5xl pb-8'">
+  <div class="relative mx-auto w-full px-4 sm:px-8" :class="framed ? 'page max-w-3xl pb-40' : 'max-w-5xl pb-8 pt-4 sm:pt-8'">
     <div class="bg-orb-1"></div>
     <div class="bg-orb-2"></div>
     <HalloweenDecor v-if="appearance.theme === 'halloween'" />
@@ -152,7 +157,7 @@ watch(() => reminders.focus, (f) => {
         <WorkoutView v-if="sessionActive" />
         <TrainingStart v-else />
       </section>
-      <PlanView v-else-if="tab === 'Plan'" :class="{ 'pb-28': app.sessionActive }" />
+      <PlanView v-else-if="tab === 'Plan'" />
       <DataView v-else-if="tab === 'Data'" />
 
       <SessionBar />

@@ -31,11 +31,11 @@ const FIRST_DEFAULT_THEME: ThemeName = 'pitch';
 
 /** Vorschaufarben für die Auswahl in den Einstellungen (gleich wie in themes.css: Hintergrund, Karte, Akzent). */
 export const THEME_SWATCHES: Record<ThemeName, Record<'light' | 'dark', [string, string, string]>> = {
-  sky: { dark: ['#060d24', '#101c40', '#f3f7ff'], light: ['#e9f1fb', '#ffffff', '#0a1638'] },
-  redmoon: { dark: ['#080305', '#1e0c11', '#ff4a3f'], light: ['#080305', '#1e0c11', '#ff4a3f'] },
+  sky: { dark: ['#071130', '#101c40', '#78adff'], light: ['#e6ecf4', '#ffffff', '#1a47c4'] },
+  redmoon: { dark: ['#120508', '#1e0c11', '#ff4a3f'], light: ['#120508', '#1e0c11', '#ff4a3f'] },
   matchday: { dark: ['#0b0c0c', '#181919', '#c8f248'], light: ['#f2f2ee', '#ffffff', '#c8f248'] },
   pitch: { dark: ['#0e1311', '#161d1a', '#c6ff3d'], light: ['#f1f4ed', '#ffffff', '#c6ff3d'] },
-  clean: { dark: ['#11110f', '#1c1b18', '#ff6a33'], light: ['#f6f5f2', '#ffffff', '#e84810'] },
+  clean: { dark: ['#11110f', '#1c1b18', '#ff6a33'], light: ['#f6f5f2', '#ffffff', '#cc3a08'] },
   midnight: { dark: ['#090b14', '#131727', '#7c8cff'], light: ['#f3f4fb', '#ffffff', '#4f46e5'] },
   mono: { dark: ['#080808', '#121212', '#ff3328'], light: ['#f2f2f0', '#ffffff', '#d60600'] },
   striker: { dark: ['#060a18', '#0c1328', '#2e8cff'], light: ['#f0f5fc', '#ffffff', '#146ef5'] },

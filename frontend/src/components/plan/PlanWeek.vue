@@ -114,7 +114,9 @@ const noPlan = computed(() => !activeProgram.value && selected.value.isToday && 
 </script>
 
 <template>
-  <div data-test="plan-week">
+  <div class="frame" data-test="plan-week">
+    <div class="frame-top">
+      <slot name="hint" />
       <p v-if="weekLine" class="pw-line" data-test="plan-week-line">{{ weekLine }}<template v-if="isDeloadNow"> · <span data-test="deload-badge">{{ t('plan.deloadWeek') }}</span></template></p>
 
       <div class="pw-bars" :class="{ 'is-empty': days.every((d) => !d.events.length) }" role="group" :aria-label="`${t('week.aria')}. ${t('plan.week.barHint')}`">
@@ -130,7 +132,9 @@ const noPlan = computed(() => !activeProgram.value && selected.value.isToday && 
           </button>
       </div>
 
-      <div class="pw-detail" aria-live="polite" data-test="plan-day">
+    </div>
+    <div class="frame-sheet" :class="{ 'has-session': app.sessionActive }">
+      <div aria-live="polite" data-test="plan-day">
           <template v-if="noPlan">
               <h2 class="pw-title display">{{ t('plan.week.noPlanTitle') }}</h2>
               <p class="pw-sub">{{ t('plan.week.noPlanText') }}</p>
@@ -153,6 +157,8 @@ const noPlan = computed(() => !activeProgram.value && selected.value.isToday && 
           </article>
           <button v-if="!activeProgram && selected.isToday && !noPlan" type="button" class="pw-quiet" data-test="open-builder" @click="app.openPlanBuilder()">{{ t('coach.buildPlan') }}</button>
       </div>
+      <slot />
+    </div>
   </div>
 </template>
 
@@ -177,7 +183,6 @@ const noPlan = computed(() => !activeProgram.value && selected.value.isToday && 
 .pw-day.is-today .pw-name { font-weight: 700; color: rgb(var(--c-fg)); }
 .pw-day.is-selected .pw-name { font-weight: 700; color: rgb(var(--c-fg)); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 
-.pw-detail { margin-top: 1.25rem; }
 .pw-event + .pw-event { margin-top: 1.5rem; }
 .pw-title { font-size: 1.875rem; line-height: 1.1; color: rgb(var(--c-fg)); overflow-wrap: break-word; hyphens: auto; text-wrap: balance; }
 .pw-title.is-second { font-size: 1.25rem; }
