@@ -35,7 +35,7 @@ page() { node .github/scripts/android_page.mjs "$1"; }
 if ! page wait; then
   adb exec-out screencap -p > "$OUT/light.png"
   page errors || true
-  adb logcat -d | grep -iE "Capacitor|chromium|AndroidRuntime|sprintlog" | tail -60 || true
+  adb logcat -d | grep -iE "Capacitor|chromium|AndroidRuntime|sprintlog" | grep -v AppsFilter | tail -60 || true
   echo "::error::Die Oberfläche ist auf dem Emulator nicht erschienen"; exit 1
 fi
 adb exec-out screencap -p > "$OUT/light.png"
