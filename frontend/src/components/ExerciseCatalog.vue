@@ -6,7 +6,7 @@ import { useAppStore, sortOptions } from '@/stores/app';
 import { vLongPress } from '@/lib/gestures';
 
 const app = useAppStore();
-const { availableMuscleGroups, exercises, favorites, filteredExercises, loadingExercises, muscleFilters, search, sortLabel, sortMode, sortOpen } = storeToRefs(app);
+const { availableMuscleGroups, exercises, favorites, filteredExercises, homeOnly, loadingExercises, muscleFilters, search, sortLabel, sortMode, sortOpen } = storeToRefs(app);
 const { addFromCatalog, lastSetLabel, openCustomModal, openExerciseInfo, openSetModal, selectSort, toggleFavorite, toggleMuscleFilter } = app;
 </script>
 
@@ -44,6 +44,7 @@ const { addFromCatalog, lastSetLabel, openCustomModal, openExerciseInfo, openSet
   <!-- Muskelgruppen: eine wischbare Zeile statt vier umbrechender -->
   <div class="catalog-filters no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:-mx-8 sm:px-8" role="group" :aria-label="t('catalog.title')">
       <button @click="muscleFilters = []" class="chip flex-shrink-0" :class="muscleFilters.length === 0 ? 'chip-active' : 'chip-idle'" :aria-pressed="muscleFilters.length === 0">{{ t('common.all') }}</button>
+      <button @click="homeOnly = !homeOnly" class="chip flex-shrink-0" :class="homeOnly ? 'chip-active' : 'chip-idle'" :aria-pressed="homeOnly" data-test="catalog-home">{{ t('homeFilter.label') }}</button>
       <button v-for="m in availableMuscleGroups" :key="m" @click="toggleMuscleFilter(m)" class="chip flex-shrink-0" :class="muscleFilters.includes(m) ? 'chip-active' : 'chip-idle'" :aria-pressed="muscleFilters.includes(m)">{{ muscleName(m) }}</button>
   </div>
 
@@ -73,6 +74,11 @@ const { addFromCatalog, lastSetLabel, openCustomModal, openExerciseInfo, openSet
               <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
           </button>
       </div>
+
+      <p v-if="homeOnly && !filteredExercises.length" class="px-4 py-8 text-center text-sm text-slate-500">
+          {{ t('homeFilter.empty') }}
+          <button type="button" @click="homeOnly = false" class="mx-auto mt-2 block min-h-[2.75rem] px-4 font-bold text-accent">{{ t('homeFilter.off') }}</button>
+      </p>
 
       <button @click="openCustomModal()" class="catalog-row w-full text-left text-accent">
           <span class="catalog-add flex-shrink-0" aria-hidden="true"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></span>

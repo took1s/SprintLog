@@ -49,6 +49,9 @@ import { useAthleteStore } from './athlete';
 import { useAiStore } from './ai';
 import type { PlannedWorkout } from '../lib/planned';
 import { alternativesFor, type Alternative } from '../lib/alternatives';
+import { pairingsFor, type Pairing } from '../lib/pairings';
+import { isHomeFriendly } from '../lib/exerciseMeta';
+import { groupByZone, zonesOf, type FamilyKey, type Zone } from '../lib/exerciseZones';
 import { hasSchedule, isTeamDay, kindOf, nextDayOf, weekdayOf, type Schedule } from '../lib/schedule';
 import { estimateRecovery, recoveryStatus, type RecoveryEstimate } from '../lib/recovery';
 import { dailyLine, eventLine, isMilestone, startTrigger } from '../lib/motivation';
@@ -320,6 +323,8 @@ export const useAppStore = defineStore('app', () => {
   const sortMode = ref<SortMode>('fav');
   const sortOpen = ref(false);
   const muscleFilters = ref<string[]>([]);
+  /** Nur Übungen ohne Sportgerät (Katalog und Auswahl gemeinsam). Bewusst nicht gespeichert: im Studio soll nichts unbemerkt fehlen. */
+  const homeOnly = ref(false);
 
   // Laufende Einheit
   const session = ref<Session>(EMPTY_SESSION());
@@ -549,6 +554,7 @@ export const useAppStore = defineStore('app', () => {
     let list = categoryExercises.value;
     if (q) list = searchExercises(q, list);
     if (muscleFilters.value.length) list = list.filter((e) => muscleFilters.value.includes(e.muscleGroup || 'Other'));
+    if (homeOnly.value) list = list.filter(isHomeFriendly);
 
     const fav = (e: Exercise) => (favorites.value.includes(e.id) ? 1 : 0);
     const used = (e: Exercise) => usage.value.get(`id:${e.id}`) ?? 0;
@@ -1899,19 +1905,21 @@ export const useAppStore = defineStore('app', () => {
   // ---------- Übungsauswahl ----------
   const picker = ref({
     open: false, query: '', filter: 'recent' as PickerFilter, category: 'Gym' as 'Gym' | 'Football', muscle: null as string | null, selected: [] as number[],
+    /** "Was trainieren wir?" unter "Alle": gewählte Zonen und die aufgeklappte Familie. */
+    zones: [] as Zone[], family: null as string | null,
     /** Ersetzen-Modus: diese Übung wird gegen die gewählte getauscht (ein Tipp genügt). */
     replaceFor: null as number | null,
   });
 
   function openPicker() {
     void loadAllLocales(); // mehrsprachige Suche
-    picker.value = { open: true, query: '', filter: records.value.size ? 'recent' : 'all', category: area.value, muscle: null, selected: [], replaceFor: null };
+    picker.value = { open: true, query: '', filter: records.value.size ? 'recent' : 'all', category: area.value, muscle: null, zones: area.value === 'Football' ? ['field'] : [], family: null, selected: [], replaceFor: null };
   }
   /** "Ersetzen" im Block-Menü: z. B. kein Ball da -> passende Alternative wählen. */
   function openReplace(id: number) {
     void loadAllLocales();
     const ex = exerciseFor(id);
-    picker.value = { open: true, query: '', filter: 'all', category: ex?.category === 'Football' ? 'Football' : 'Gym', muscle: null, selected: [], replaceFor: id };
+    picker.value = { open: true, query: '', filter: 'all', category: ex?.category === 'Football' ? 'Football' : 'Gym', muscle: null, zones: ex ? zonesOf(ex) : [], family: null, selected: [], replaceFor: id };
   }
   /** Vorschläge im Ersetzen-Modus. */
   const replaceSuggestions = computed<Alternative[]>(() => {
@@ -1978,8 +1986,9 @@ export const useAppStore = defineStore('app', () => {
     const p = picker.value;
     const inWorkout = new Set(workoutBlocks.value.map((b) => b.exercise.id));
     // Mit Suchbegriff: alle Kategorien durchsuchen (man weiß nicht immer, wo eine Übung einsortiert ist).
-    if (normalize(p.query)) return searchExercises(p.query, exercises.value).slice(0, 60).map((e) => ({ e, inWorkout: inWorkout.has(e.id) }));
-    let list = exercises.value.filter((e) => e.category === p.category);
+    const pool = homeOnly.value ? exercises.value.filter(isHomeFriendly) : exercises.value;
+    if (normalize(p.query)) return searchExercises(p.query, pool).slice(0, 60).map((e) => ({ e, inWorkout: inWorkout.has(e.id) }));
+    let list = pool.filter((e) => e.category === p.category);
     if (p.muscle) list = list.filter((e) => (e.muscleGroup || 'Other') === p.muscle);
     const last = (e: Exercise) => String(records.value.get(`id:${e.id}`)?.lastDate ?? '');
     if (p.filter === 'recent') list = list.filter((e) => last(e)).sort((a, b) => last(b).localeCompare(last(a)));
@@ -1987,6 +1996,32 @@ export const useAppStore = defineStore('app', () => {
     if (p.filter !== 'recent') list = [...list].sort((a, b) => trExerciseName(a).localeCompare(trExerciseName(b), intlLocale()));
     return list.map((e) => ({ e, inWorkout: inWorkout.has(e.id) }));
   });
+
+  function togglePickerZone(zone: Zone) {
+    const { zones } = picker.value;
+    picker.value.zones = zones.includes(zone) ? zones.filter((z) => z !== zone) : [...zones, zone];
+    picker.value.family = null;
+  }
+  /** Tab "Alle" ohne Suche: Zone -> Familie -> Variante. */
+  const pickerGroups = computed(() => {
+    const inWorkout = new Set(workoutBlocks.value.map((b) => b.exercise.id));
+    const picked = new Set(picker.value.selected);
+    const pool = homeOnly.value ? exercises.value.filter(isHomeFriendly) : exercises.value;
+    return groupByZone(pool, picker.value.zones, (a, b) => trExerciseName(a).localeCompare(trExerciseName(b), intlLocale())).map(({ zone, families }) => ({
+      zone,
+      families: families.map(({ key, items }: { key: FamilyKey; items: Exercise[] }) => ({
+        key, id: `${zone ?? 'own'}:${key}`,
+        items: items.map((e) => ({ e, inWorkout: inWorkout.has(e.id) })),
+        picked: items.filter((e) => picked.has(e.id)).length,
+      })),
+    }));
+  });
+
+  /** "Passt gut zu ...": was schon in der Einheit oder in der Auswahl steckt, wird nicht noch einmal vorgeschlagen. */
+  function pairingsOf(exercise: Exercise): Pairing[] {
+    const exclude = new Set([...workoutBlocks.value.map((b) => b.exercise.id), ...(picker.value.open ? picker.value.selected : [])]);
+    return pairingsFor(exercise, exercises.value, { exclude, used: (x) => usage.value.get(`id:${x}`) ?? 0 });
+  }
 
   /** "+" im Katalog: Übung als Block in die Einheit (startet sie bei Bedarf). */
   function addFromCatalog(ex: Exercise) {
@@ -3210,7 +3245,7 @@ export const useAppStore = defineStore('app', () => {
     user, authMode, authForm, authBusy, authError, authFields, authNotice, authOptions, resetToken, recoveryCodes, booting, security,
     online, syncing, updateWorker,
     exercises, history, favorites, queue, loadingExercises, loadingHistory, programs, templates, loadingPrograms, programEditor, expandedDay,
-    tab, area, openTraining, dataTab, search, sortMode, sortOpen, muscleFilters,
+    tab, area, openTraining, dataTab, search, sortMode, sortOpen, muscleFilters, homeOnly,
     session, showReview, finishModal, setModal, customModal,
     gyms, mainGym, currentGym, sessionGym, addGym, removeGym, makeMainGym, setSessionGym, gymRecords, recordKeyFor,
     noteSheetFor, openNoteSheet, closeNoteSheet, setExerciseNote, liveSessionForAi, applyWorkoutChange, switchHoldSide, updateExerciseFlags,
@@ -3226,7 +3261,7 @@ export const useAppStore = defineStore('app', () => {
     pendingCount, failedCount, syncState,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,
     sessionActive, hasSets, isEditing, finishLoad, sessionElapsed, sessionGroups, sessionSummary,
-    workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerMuscles, searchExercises,
+    workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerGroups, togglePickerZone, pairingsOf, pickerMuscles, searchExercises,
     exerciseInfo, openExerciseInfo, closeExerciseInfo, holdTimer, startHold, closeHoldTimer, cancelHold, adjustHold, logHold,
     lastLogged, rpePrompt, completeBlock, reopenBlock, setSetRpe, dismissRpePrompt, deleteSessionSet,
     setSchedule, todayPlan, recovery, sessionRecovery, startLine, summary, closeSummary, coach, planBuilder, planChoices, newcomer, historyKnown, openPlanBuilder, startPlanChoice,

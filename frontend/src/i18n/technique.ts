@@ -3,6 +3,7 @@
 
 import type { Technique } from '../lib/figure';
 import { TECHNIQUE } from '../lib/figure';
+import { EXTRA_TECHNIQUE } from '../lib/figureTechnique';
 
 type Lang = 'de' | 'ru';
 
@@ -265,7 +266,7 @@ const CUES: Record<Lang, Record<string, string[]>> = {
 function build(lang: Lang): Record<string, Technique> {
   const out: Record<string, Technique> = {};
   for (const [key, original] of Object.entries(TECHNIQUE)) {
-    const cues = CUES[lang][key];
+    const cues = CUES[lang][key] ?? EXTRA_TECHNIQUE[key]?.[lang];
     if (!cues) continue; // fehlt -> Englisch (Fallback in content.ts)
     out[key] = { muscles: original.muscles.map((m) => MUSCLES[lang][m] ?? m), cues };
   }
@@ -278,4 +279,4 @@ export const techniqueTranslations: Partial<Record<'en' | Lang, Record<string, T
 };
 
 /** Für Tests: Bewegungen ohne Übersetzung. */
-export const missingTechnique = (lang: Lang): string[] => Object.keys(TECHNIQUE).filter((k) => !CUES[lang][k]);
+export const missingTechnique = (lang: Lang): string[] => Object.keys(TECHNIQUE).filter((k) => !CUES[lang][k] && EXTRA_TECHNIQUE[k]?.[lang].length !== TECHNIQUE[k].cues.length);

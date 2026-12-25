@@ -3188,6 +3188,699 @@ namespace SprintLog.Api.Migrations
                             Name = "Assisted Nordic Hamstring Curl",
                             PerSide = false,
                             TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 265,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Sit-up",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 266,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Chest",
+                            Name = "Knee Push-ups",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 267,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Reverse Crunch",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 268,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Flutter Kicks",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 269,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Heel Taps",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 270,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Toe Touches",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 271,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Seated Knee Tucks",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 272,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "L-Sit",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 273,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Boat Hold",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 274,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Dragon Flag",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 275,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "High Plank",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 276,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Reverse Plank",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 277,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Shoulder Taps",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 278,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Up-Down Plank",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 279,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Side Plank Hip Lifts",
+                            PerSide = true,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 280,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Bear Plank",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 281,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Bear Crawl",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 282,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Crab Walk",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 283,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Inchworm",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 284,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Chest",
+                            Name = "Incline Push-ups",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 285,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Chest",
+                            Name = "Wall Push-ups",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 286,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Shoulders",
+                            Name = "Pike Push-ups",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 287,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Explosive",
+                            Name = "Clap Push-ups",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 288,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Chest",
+                            Name = "Hindu Push-ups",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 289,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Chest",
+                            Name = "Spiderman Push-ups",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 290,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Shoulders",
+                            Name = "Scapular Push-ups",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 291,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Arms",
+                            Name = "Bodyweight Triceps Extension",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 292,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Shoulders",
+                            Name = "Wall Handstand Hold",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 293,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Core",
+                            Name = "Hanging Knee Raises",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 294,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Back",
+                            Name = "Dead Hang",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 295,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Back",
+                            Name = "Scapular Pull-ups",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 296,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Back",
+                            Name = "Negative Pull-ups",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 297,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Back",
+                            Name = "Muscle-ups",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 298,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Back",
+                            Name = "Prone Y-T-W Raise",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 299,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Back",
+                            Name = "Swimmers",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 300,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Legs",
+                            Name = "Pistol Squats",
+                            PerSide = true,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 301,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Legs",
+                            Name = "Curtsy Lunges",
+                            PerSide = true,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 302,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Explosive",
+                            Name = "Jumping Lunges",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 303,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Legs",
+                            Name = "Cossack Squats",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 304,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Legs",
+                            Name = "Sumo Squats",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 305,
+                            Category = "Football",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Mobility",
+                            Name = "Deep Squat Hold",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 306,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Legs",
+                            Name = "Step-Downs",
+                            PerSide = true,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 307,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Legs",
+                            Name = "Donkey Kicks",
+                            PerSide = true,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 308,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Legs",
+                            Name = "Fire Hydrants",
+                            PerSide = true,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 309,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Legs",
+                            Name = "Clamshells",
+                            PerSide = true,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 310,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Legs",
+                            Name = "Side-Lying Leg Raises",
+                            PerSide = true,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 311,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Legs",
+                            Name = "Glute Bridge March",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 312,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Legs",
+                            Name = "Feet-Elevated Glute Bridge",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 313,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Legs",
+                            Name = "Sliding Leg Curl",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 314,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Explosive",
+                            Name = "Tuck Jumps",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 315,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Explosive",
+                            Name = "Star Jumps",
+                            PerSide = false,
+                            TrackingType = "WeightReps"
+                        },
+                        new
+                        {
+                            Id = 316,
+                            Category = "Football",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Agility",
+                            Name = "Lateral Line Hops",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 317,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Cardio",
+                            Name = "High Knees",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 318,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Cardio",
+                            Name = "Butt Kicks",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 319,
+                            Category = "Gym",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Cardio",
+                            Name = "Shadow Boxing",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 320,
+                            Category = "Football",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Mobility",
+                            Name = "Downward Dog",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 321,
+                            Category = "Football",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Mobility",
+                            Name = "Cobra Stretch",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 322,
+                            Category = "Football",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Mobility",
+                            Name = "Child's Pose",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 323,
+                            Category = "Football",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Mobility",
+                            Name = "Pigeon Stretch",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 324,
+                            Category = "Football",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Mobility",
+                            Name = "Standing Quad Stretch",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 325,
+                            Category = "Football",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Mobility",
+                            Name = "Wall Calf Stretch",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 326,
+                            Category = "Football",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Mobility",
+                            Name = "Butterfly Stretch",
+                            PerSide = false,
+                            TrackingType = "Duration"
+                        },
+                        new
+                        {
+                            Id = 327,
+                            Category = "Football",
+                            CreatedByCoach = false,
+                            IsAssisted = false,
+                            MuscleGroup = "Mobility",
+                            Name = "Arm Circles",
+                            PerSide = false,
+                            TrackingType = "Duration"
                         });
                 });
 

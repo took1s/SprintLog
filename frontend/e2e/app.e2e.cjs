@@ -627,6 +627,84 @@ test('flaky gym network: a failed send without any offline event is shown and ca
   await context.close();
 });
 
+test('exercise filter at home: only exercises without equipment, also while searching, can be switched off', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `home_${Date.now()}`);
+  await page.click('[data-test=start-empty]');
+  await page.click('[data-test=picker-home]');
+  // Suche: Liegestütze bleiben, Langhantel fällt weg, der Filter bleibt sichtbar
+  await page.fill('[data-test=picker-search]', 'push-ups');
+  await page.waitForSelector('[data-pick="46"]');
+  await page.fill('[data-test=picker-search]', 'barbell bench');
+  await page.waitForSelector('[data-test=picker-home-off]');
+  assert.equal(await page.locator('[data-pick]').count(), 0);
+  assert.equal(await page.getAttribute('[data-test=picker-home]', 'aria-pressed'), 'true');
+  await page.click('[data-test=picker-home-off]');
+  await page.waitForSelector('[data-pick]');
+  // Info-Seite nennt Gerät und Muskeln
+  await page.fill('[data-test=picker-search]', 'close-grip bench');
+  await page.click('[data-info="78"]');
+  assert.match(await page.innerText('[data-meta=equipment]'), /Barbell/);
+  assert.match(await page.innerText('[data-meta=primary]'), /Triceps/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('exercise choice by zone: several zones -> family -> variant, search and favorites stay one tap away', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `zones_${Date.now()}`);
+  await page.click('[data-test=start-empty]');
+  await page.click('[data-zone=chest]');
+  await page.click('[data-zone=back]');
+  assert.equal(await page.locator('[data-family=squat]').count(), 0, 'legs are not shown');
+  await page.click('[data-family=flatPress]');
+  await page.click('[data-pick="30"]');
+  // Eine andere Familie aufklappen schließt die erste, die Auswahl bleibt und wird gezählt
+  await page.click('[data-family=row]');
+  assert.equal(await page.locator('[data-pick="30"]').count(), 0);
+  await page.click('[data-pick="38"]');
+  assert.match(await page.innerText('[data-family=flatPress]'), /\b1\b/);
+  // Suche und Favoriten mit einem Tipp
+  await page.fill('[data-test=picker-search]', 'plank');
+  await page.waitForSelector('[data-pick="47"]');
+  await page.fill('[data-test=picker-search]', '');
+  await page.click('[role=tab]:has-text("Favorites")');
+  assert.equal(await page.locator('[data-zone]').count(), 0);
+  await page.click('[data-test=picker-add]:has-text("Add 2 exercises")');
+  await page.waitForSelector('[data-block="30"]');
+  await page.waitForSelector('[data-block="38"]');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('goes well with: reason, details and adding, from the picker and from the running workout', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `pairs_${Date.now()}`);
+  await page.click('[data-test=start-empty]');
+  await page.fill('[data-test=picker-search]', 'bench press');
+  await page.click('[data-info="1"]');
+  const first = page.locator('[data-test=info-pairings] li').first();
+  assert.match(await first.innerText(), /Row[\s\S]*Opposite muscles/);
+  const id = await first.locator('[data-pair]').getAttribute('data-pair');
+  // In der Auswahl: "+" merkt vor, der Vorschlag verschwindet aus der Liste
+  await first.locator('[data-pair-add]').click();
+  await page.waitForSelector(`[data-pair="${id}"]`, { state: 'detached' });
+  await page.click('[data-test=exercise-info] button:has-text("Select")');
+  await page.click('[data-test=picker-add]:has-text("Add 2 exercises")');
+  await page.waitForSelector(`[data-block="${id}"]`);
+  // In der laufenden Einheit: "+" hängt die Übung direkt an, schon Vorhandenes wird nicht vorgeschlagen
+  await page.waitForSelector('[data-test=exercise-info]', { state: 'detached' });
+  await page.click('[data-block="1"] button[aria-haspopup=dialog]');
+  await page.click('[data-test=block-sheet] [role=menuitem] >> nth=0');
+  await page.waitForSelector('[data-test=info-pairings]');
+  assert.equal(await page.locator(`[data-pair="${id}"]`).count(), 0);
+  const next = await page.locator('[data-pair]').first().getAttribute('data-pair');
+  await page.click(`[data-pair-add="${next}"]`);
+  await page.waitForSelector(`[data-block="${next}"]`, { state: 'attached' });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('one tap per set: add exercises, ghost rows are prefilled, repeat last workout reuses every set', async () => {
   const { page, errors, context } = await newPage();
   const token = await register(page, `tap_${Date.now()}`);
