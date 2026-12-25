@@ -79,6 +79,7 @@ jobs:
       # Ein Backup, das nie zurückgespielt wurde, ist nur eine Hoffnung: verschlüsselte Datei entschlüsseln,
       # in eine leere PostgreSQL 17 einspielen und die Zeilenzahlen mit der Quelle vergleichen.
       - name: Restore test
+        id: restore
         if: steps.check.outputs.ready == 'true'
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
@@ -106,10 +107,12 @@ jobs:
           fi
           echo "::notice title=Restore test OK::$tables Tabellen, $rows Zeilen wiederhergestellt, Schema-Stand $last"
 
+      # Auch nach einem fehlgeschlagenen Restore-Test speichern: eine ungeprüfte Kopie ist besser als keine.
+      # Der Lauf bleibt rot, und der Name des Artefakts zeigt, dass die Kopie nicht geprüft ist.
       - uses: actions/upload-artifact@v7
-        if: steps.check.outputs.ready == 'true'
+        if: ${{ !cancelled() && steps.encrypt.outcome == 'success' }}
         with:
-          name: sprintlog-db-backup
+          name: sprintlog-db-backup${{ steps.restore.outcome != 'success' && '-ungeprueft' || '' }}
           path: out/*.gpg
           retention-days: 30
           if-no-files-found: error
