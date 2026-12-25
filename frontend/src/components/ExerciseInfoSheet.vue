@@ -15,6 +15,7 @@ import { howtoFor } from '@/i18n/howto';
 import { formatNumber } from '@/lib/format';
 import { etaLabel, goalTargetLabel, prescriptionLabel } from '@/lib/goalText';
 import ExerciseFigure from '@/components/ExerciseFigure.vue';
+import ExerciseVideoLink from '@/components/ExerciseVideoLink.vue';
 import { vSheetDrag } from '@/lib/gestures';
 
 const app = useAppStore();
@@ -116,9 +117,12 @@ function goal() {
                   <div v-if="technique.motion || technique.technique" class="overflow-hidden rounded-2xl border border-white/5 bg-black/30">
                       <div v-if="technique.motion" class="fx-stage pb-3 text-center">
                           <ExerciseFigure :motion="technique.motion" :slow="slow" class="block h-48 w-full" />
-                          <button v-if="canSlow" type="button" @click="slow = !slow" :aria-pressed="slow" data-test="info-slow"
-                                  class="mt-1 min-h-[2.75rem] rounded-xl border px-5 text-sm font-bold"
-                                  :class="slow ? 'border-accent/40 bg-accent/15 text-accent' : 'border-white/10 bg-white/5 text-slate-200'">{{ t('info.slow') }}</button>
+                          <div class="mt-1 flex flex-wrap items-center justify-center gap-2 px-3">
+                              <button v-if="canSlow" type="button" @click="slow = !slow" :aria-pressed="slow" data-test="info-slow"
+                                      class="min-h-[2.75rem] rounded-xl border px-4 text-sm font-bold"
+                                      :class="slow ? 'border-accent/40 bg-accent/15 text-accent' : 'border-white/10 bg-white/5 text-slate-200'">{{ t('info.slow') }}</button>
+                              <ExerciseVideoLink :exercise="ex" />
+                          </div>
                       </div>
                       <div v-if="technique.technique" class="p-4">
                           <div v-if="!meta.some((row) => row.key === 'primary')" class="mb-3 flex flex-wrap gap-1">
@@ -161,6 +165,7 @@ function goal() {
                       </div>
                   </div>
                   <p v-else-if="!ex.description" class="rounded-2xl border border-dashed border-white/10 px-4 py-5 text-center text-sm text-slate-500">{{ t('info.noTechnique') }}</p>
+                  <div v-if="!technique.motion" class="mt-3 text-center"><ExerciseVideoLink :exercise="ex" /></div>
 
                   <!-- Gerät und Muskeln -->
                   <dl v-if="meta.length" class="mt-4 space-y-2 text-sm" data-test="info-meta">
