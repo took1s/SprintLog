@@ -88,7 +88,7 @@ export const en = {
     connected: 'Connected',
     disconnected: 'No connection - data is stored on this device',
   },
-  nav: { home: 'Home', training: 'Training', gym: 'Gym', field: 'Field', plan: 'Plan', data: 'Data', settings: 'Settings', main: 'Main sections', coach: 'Coach' },
+  nav: { home: 'Home', training: 'Training', gym: 'Gym', field: 'Field', plan: 'Plan', data: 'Data', settings: 'Settings', main: 'Main sections' },
   update: { available: 'A new version of SprintLog is available.', reload: 'Reload' },
   auth: {
     hero: {
@@ -458,7 +458,7 @@ export const en = {
     distanceLabel: 'Distance',
     distanceThisWeek: 'distance this week',
     last12: 'Last 12 weeks',
-    weeklyMetric: { volume: 'Vol', sessions: 'Sessions', distance: 'Dist', load: 'Load' },
+    weeklyMetric: { volume: 'Volume', sessions: 'Sessions', distance: 'Distance', load: 'Load' },
     weeklyChart: 'Weekly totals chart',
     muscleSplit: 'Muscle split',
     muscleInfo: 'Sets per group · last 30 days · {days} active days',
