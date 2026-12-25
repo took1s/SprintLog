@@ -1861,7 +1861,7 @@ test('Tabs: hold and slide across the main bar; data pages: swipe right and back
   await touch.close();
 });
 
-test('Data on an iPhone with a notch: while scrolling, no content shows through the tab bar, on every page', async () => {
+test('frame on an iPhone with a notch: both bars stay put, their text stays readable over scrolled content, first text starts 24px below the header', async () => {
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, locale: 'en-US' });
   const page = await context.newPage();
   const errors = [];
@@ -1871,28 +1871,70 @@ test('Data on an iPhone with a notch: while scrolling, no content shows through 
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: NOTCH, bottom: 34 } });
   await register(page, `notch_${Date.now()}`);
   assert.equal(await page.evaluate(() => getComputedStyle(document.body).paddingTop), `${NOTCH}px`, 'the notch is simulated');
-  await page.click('[data-test=main-tabs] [role=tab] >> nth=3');
-  await page.waitForSelector('[data-test=data-tiles]');
-  const see = [];
-  for (const section of await page.$$eval('[data-section]', (all) => all.map((b) => b.dataset.section))) {
-    await openData(page, section);
-    // Auch kurze Seiten (neues Konto) sollen sich scrollen lassen
-    await page.evaluate(() => { document.querySelector('[data-test=data-page]').style.minHeight = '1600px'; });
-    await page.waitForTimeout(400); // Nachladen der Seite
-    for (let y = 10; y <= 130; y += 20) {
-      await page.evaluate((to) => window.scrollTo(0, to), y);
-      await page.waitForTimeout(60);
-      const nav = await page.locator('[data-test=main-tabs]').boundingBox();
-      const clip = { x: Math.ceil(nav.x + nav.height / 2), y: Math.ceil(nav.y) + 1, width: Math.floor(nav.width - nav.height), height: Math.floor(nav.height) - 3 }; // ohne die runden Enden
-      const withContent = await page.screenshot({ clip });
-      await page.evaluate(() => { document.querySelector('[data-test=data-page]').style.visibility = 'hidden'; });
-      const without = await page.screenshot({ clip });
-      await page.evaluate(() => { document.querySelector('[data-test=data-page]').style.visibility = ''; });
-      if (!withContent.equals(without)) see.push(`${section} +${y}px`);
+  const labContext = await browser.newContext();
+  const lab = await labContext.newPage(); // rechnet die Bildpunkte aus, ohne die CSP der App
+  const box = async (sel) => page.locator(sel).boundingBox();
+  const header = await box('.app-header');
+  const nav = await box('.tabbar-wrap');
+  assert.equal(header.y, 0, 'glass reaches the top edge');
+  assert.equal(Math.round(nav.y + nav.height), 852, 'glass reaches the bottom edge');
+  assert.equal(nav.width, 393, 'full width');
+
+  // Schlechtester Bildpunkt hinter den Beschriftungen gegen die Schriftfarbe (Leiste ohne ihren Inhalt fotografiert)
+  const worst = async (bar, text) => {
+    // Die Schrift blendet beim Tab-Wechsel 0,2 s um (Start ist dunkel, die anderen Tabs hell): erst danach messen
+    const color = await page.evaluate(async (sel) => {
+      const el = document.querySelector(sel);
+      await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})));
+      return getComputedStyle(el).color;
+    }, text);
+    const row = await box(bar);
+    await page.evaluate((sel) => { document.querySelector(sel).style.visibility = 'hidden'; }, bar);
+    const png = (await page.screenshot({ clip: { x: 0, y: row.y + 2, width: 393, height: row.height - 4 } })).toString('base64');
+    await page.evaluate((sel) => { document.querySelector(sel).style.visibility = ''; }, bar);
+    return lab.evaluate(async ([data, css]) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+      c.drawImage(img, 0, 0);
+      const px = c.getImageData(0, 0, img.width, img.height).data;
+      const lum = (r, g, b) => { const [x, y, z] = [r, g, b].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
+      const t = lum(...css.match(/[\d.]+/g).slice(0, 3).map(Number));
+      let min = 21;
+      for (let i = 0; i < px.length; i += 4) { const l = lum(px[i], px[i + 1], px[i + 2]); min = Math.min(min, (Math.max(l, t) + 0.05) / (Math.min(l, t) + 0.05)); }
+      return min;
+    }, [png, color]);
+  };
+  const bad = [];
+  for (const [theme, scheme] of [['sky', 'dark'], ['sky', 'light'], ['redmoon', 'dark'], ['matchday', 'light']]) {
+    await page.evaluate(([t, s]) => localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: t, scheme: s, v: 3 })), [theme, scheme]);
+    await page.reload();
+    await page.waitForSelector('[data-test=start-panel]');
+    for (const [i, first] of ['.home-sky-text', '.frame-top > *', '.frame-top > *', '.frame-top > *'].entries()) {
+      await page.locator('[data-test=main-tabs] [role=tab]').nth(i).tap();
+      await page.waitForSelector(first);
+      const at = await page.evaluate(() => window.scrollY);
+      if (at) bad.push(`${theme} ${scheme} tab ${i}: opens scrolled by ${at}px`);
+      const gap = (await page.locator(first).first().boundingBox()).y - (header.y + header.height);
+      if (Math.abs(gap - 24) > 1) bad.push(`${theme} ${scheme} tab ${i}: first text ${gap}px below the header`);
+      // Auch kurze Seiten (neues Konto) sollen sich scrollen lassen
+      await page.evaluate(() => { document.querySelector('.page').style.minHeight = '1800px'; });
+      for (const y of [30, 90, 150, 210]) {
+        await page.evaluate((to) => window.scrollTo(0, to), y);
+        await page.waitForTimeout(60);
+        assert.deepEqual([await box('.app-header'), await box('.tabbar-wrap')], [header, nav], 'the bars do not scroll');
+        for (const [bar, text] of [['.tabbar', '.tab-btn:not(.tab-active)'], ['.tabbar', '.tab-active'], ['.app-header-row', '.app-title']]) {
+          const c = await worst(bar, text);
+          if (c < 4.5) bad.push(`${theme} ${scheme} tab ${i} +${y}px ${text}: ${c.toFixed(2)}`);
+        }
+      }
+      await page.evaluate(() => { document.querySelector('.page').style.minHeight = ''; window.scrollTo(0, 0); });
     }
   }
-  assert.deepEqual(see, [], 'cards show through');
+  assert.deepEqual(bad, []);
   assert.deepEqual(errors, []);
+  await labContext.close();
   await context.close();
 });
 

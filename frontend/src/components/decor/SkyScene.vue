@@ -42,7 +42,7 @@ const MASTS = [{ x: '10%', y: 34, flip: 1 }, { x: '90%', y: 14, flip: -1 }] as c
 </script>
 
 <template>
-  <div class="sky-scene" :class="{ 'is-paused': !visible }" :style="zone" :data-mode="mode" :data-light="sky.light" aria-hidden="true" data-test="sky-scene">
+  <div class="sky-scene" :class="{ 'is-paused': !visible }" :style="zone" :data-mode="mode" aria-hidden="true" data-test="sky-scene">
       <div class="sky-band">
           <svg class="sky-fill" :style="{ opacity: sky.stars }"><circle v-for="(s, i) in STARS" :key="i" :cx="`${s[0]}%`" :cy="`${s[1]}%`" :r="s[2]" :opacity="s[3]" class="sky-white" /></svg>
 

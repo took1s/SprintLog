@@ -106,10 +106,7 @@ useSwipeNav(content, (dir) => { if (dir < 0) back(); });
       </template>
     </div>
 
-    <template v-else>
-      <CoachHint id="data" />
-      <DataTiles @open="dataPage = $event" />
-    </template>
+    <DataTiles v-else @open="dataPage = $event"><CoachHint id="data" /></DataTiles>
     <ObsidianModal />
   </section>
 </template>

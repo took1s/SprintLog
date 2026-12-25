@@ -87,7 +87,7 @@ async function closeCatalog() {
 </script>
 
 <template>
-  <section ref="root" :class="catalogOpen ? 'mb-6' : 'training-start'" data-test="training-start">
+  <section ref="root" :class="catalogOpen ? 'mb-6' : 'frame'" data-test="training-start">
       <template v-if="catalogOpen">
           <div class="mb-3 flex items-center gap-1">
               <button type="button" class="-ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center text-white" :aria-label="t('onboarding.back')" data-back data-test="catalog-back" @click="closeCatalog">
@@ -105,10 +105,11 @@ async function closeCatalog() {
       </template>
 
       <template v-else>
+        <div class="frame-top training-top">
           <h1 class="today-title display" :class="headingSize(heading)" data-test="training-title">{{ heading }}</h1>
           <p v-if="details" class="today-text" data-test="training-details">{{ details }}</p>
 
-          <div class="flex flex-1 py-5">
+          <div class="flex flex-1 pt-6">
               <button type="button" class="plate" :class="{ 'is-quiet': quiet }" :aria-label="plateLabel" data-test="plate" @click="begin">
                   <span v-if="count" class="plate-text is-top">{{ tn('units.exercises', count) }}</span>
                   <span class="plate-hub">{{ t('start.begin') }}</span>
@@ -116,6 +117,8 @@ async function closeCatalog() {
               </button>
           </div>
 
+        </div>
+        <div class="frame-sheet is-low">
           <div class="quick-row">
               <button v-if="lastWorkout" type="button" class="quick" :aria-label="`${t('start.repeat')}: ${lastWhen}, ${lastSummary}`" data-test="start-repeat" @click="repeatWorkout(lastWorkout)">
                   <AppIcon name="repeat" class="quick-icon" /><span>{{ t('start.quick.repeat') }}</span><small>{{ lastWhen }}</small>
@@ -139,6 +142,7 @@ async function closeCatalog() {
               <AppIcon name="search" class="h-6 w-6 flex-shrink-0" />{{ t('start.find') }}
           </button>
           <CoachHint v-if="football" id="field" class="mt-4 !mb-0" />
+        </div>
       </template>
   </section>
 </template>

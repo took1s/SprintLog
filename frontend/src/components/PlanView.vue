@@ -22,7 +22,7 @@ import PlanProgram from '@/components/plan/PlanProgram.vue';
 import PlanWeek from '@/components/plan/PlanWeek.vue';
 
 const app = useAppStore();
-const { activeProgram, checkIn, loadZone, loadingPrograms, otherPrograms, readinessToday } = storeToRefs(app);
+const { activeProgram, checkIn, loadZone, loadingPrograms, otherPrograms, readinessToday, sessionActive } = storeToRefs(app);
 const { views: goals } = storeToRefs(useGoalsStore());
 const { next: extras } = storeToRefs(usePlannedStore());
 const routines = useRoutinesStore();
@@ -77,7 +77,7 @@ watch(() => otherPrograms.value.length, (n) => { if (!n && page.value === 'own')
           <div class="h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent"></div>
       </div>
 
-      <div v-else-if="page" class="plan-page" :data-page="page" data-test="plan-page">
+      <div v-else-if="page" class="plan-page" :class="{ 'pb-28': sessionActive }" :data-page="page" data-test="plan-page">
           <button ref="back" type="button" class="plan-back" data-back data-test="plan-back" @click="close">
               <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 6l-6 6 6 6"/></svg>
               {{ t('plan.week.back') }}
@@ -85,9 +85,8 @@ watch(() => otherPrograms.value.length, (n) => { if (!n && page.value === 'own')
           <component :is="PAGES[page]" />
       </div>
 
-      <template v-else>
-          <CoachHint id="plan" />
-          <PlanWeek @library="open('library')" />
+      <PlanWeek v-else @library="open('library')">
+          <template #hint><CoachHint id="plan" /></template>
           <ul class="plan-rows" data-test="plan-rows">
               <li v-for="r in rows" :key="r.id">
                   <button type="button" class="plan-row" :data-plan-row="r.id" @click="open(r.id)">
@@ -97,7 +96,7 @@ watch(() => otherPrograms.value.length, (n) => { if (!n && page.value === 'own')
                   </button>
               </li>
           </ul>
-      </template>
+      </PlanWeek>
   </section>
 </template>
 

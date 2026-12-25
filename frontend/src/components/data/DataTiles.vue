@@ -120,7 +120,9 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <div data-test="data-tiles">
+  <div class="frame" data-test="data-tiles">
+    <div class="frame-top">
+      <slot />
       <button type="button" class="dt-tile is-wide" data-section="progress" @click="emit('open', 'progress')">
           <span class="dt-label">{{ t('data.pages.progress') }}</span>
           <template v-if="weeks">
@@ -132,6 +134,8 @@ const rows = computed(() => {
           <span v-else class="dt-note">{{ noWorkouts }}</span>
       </button>
 
+    </div>
+    <div class="frame-sheet">
       <div class="dt-grid" :class="{ 'is-odd': tiles.length % 2 }">
           <button v-for="x in tiles" :key="x.id" type="button" class="dt-tile" :data-section="x.id" @click="emit('open', x.id)">
               <span class="dt-label">{{ x.label }}</span>
@@ -150,13 +154,14 @@ const rows = computed(() => {
               </button>
           </li>
       </ul>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .dt-tile { display: flex; min-width: 0; width: 100%; min-height: 4.5rem; flex-direction: column; align-items: stretch; text-align: left; border-radius: var(--r-md); -webkit-tap-highlight-color: transparent; }
 .dt-tile:focus-visible, .dt-row:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 4px; }
-.dt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 1.5rem; margin-top: 1.75rem; }
+.dt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 1.5rem; }
 .is-odd > :last-child { grid-column: 1 / -1; }
 .dt-label { font-size: 15px; line-height: 1.35; color: rgb(var(--c-fg-2)); }
 .dt-figure { margin-top: 1px; color: rgb(var(--c-fg-2)); }
@@ -171,7 +176,7 @@ const rows = computed(() => {
 .dt-grid .dt-note { margin-bottom: 0.5rem; }
 .dt-line polyline { fill: none; stroke: rgb(var(--c-fg)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 
-.dt-rows { margin-top: 2.25rem; border-top: 1px solid rgb(var(--c-fg) / 0.14); }
+.dt-rows { margin-top: 2rem; border-top: 1px solid rgb(var(--c-fg) / 0.14); }
 .dt-row { display: flex; min-height: 3.25rem; width: 100%; align-items: center; gap: 0.75rem; padding: 0.625rem 0; border-bottom: 1px solid rgb(var(--c-fg) / 0.14); text-align: left; color: rgb(var(--c-muted)); }
 .dt-row-label { max-width: 65%; flex-shrink: 0; font-size: 16px; font-weight: 600; line-height: 1.3; color: rgb(var(--c-fg)); }
 .dt-row-value { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 1.35; text-align: right; color: rgb(var(--c-fg-2)); }
