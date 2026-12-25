@@ -198,16 +198,19 @@ export function useSwipeNav(el: Ref<HTMLElement | null>, onSwipe: (dir: -1 | 1) 
   const unbind = () => {
     if (!bound) return;
     bound.removeEventListener('pointerdown', down);
-    bound.removeEventListener('pointerup', up);
-    bound.removeEventListener('pointercancel', cancel);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', cancel);
+    start = null;
     bound = null;
   };
   watch(el, (node) => {
     unbind();
     if (!node) return;
     node.addEventListener('pointerdown', down);
-    node.addEventListener('pointerup', up);
-    node.addEventListener('pointercancel', cancel);
+    // Am Fenster: wechselt der Abschnitt mitten in der Geste, kommt das Loslassen nicht mehr hier an - und
+    // `start` bliebe stehen und würde jedes weitere Wischen sperren.
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
     bound = node;
   }, { immediate: true, flush: 'post' });
   onBeforeUnmount(unbind);
