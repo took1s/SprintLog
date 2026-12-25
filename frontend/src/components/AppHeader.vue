@@ -9,7 +9,7 @@ import { useAppStore } from '@/stores/app';
 import { useAiStore } from '@/stores/ai';
 import { tap } from '@/lib/native';
 import { useScrub } from '@/lib/scrub';
-import { appearance, isSky } from '@/lib/theme';
+import { pictures } from '@/lib/picture';
 import AppIcon from '@/components/AppIcon.vue';
 
 const app = useAppStore();
@@ -32,13 +32,13 @@ const small = computed(() => home.value || (tab.value === 'Training' && !session
 /** Über dem Bild ist das Glas klarer - nur solange dort nichts als das Bild liegt, sonst wäre der Name schlecht lesbar. */
 const overPicture = ref(false);
 function checkPicture() {
-  const text = home.value && isSky(appearance.value.theme) ? document.querySelector('.home-text') : null;
+  const text = pictures.value ? document.querySelector('.pic-text') : null;
   overPicture.value = !!text && !!header.value && text.getBoundingClientRect().top > header.value.offsetHeight;
 }
 const header = useTemplateRef<HTMLElement>('header');
 onMounted(() => { checkPicture(); window.addEventListener('scroll', checkPicture, { passive: true }); window.addEventListener('resize', checkPicture); });
 onBeforeUnmount(() => { window.removeEventListener('scroll', checkPicture); window.removeEventListener('resize', checkPicture); });
-watch([tab, () => appearance.value.theme], checkPicture, { flush: 'post' });
+watch([tab, pictures], checkPicture, { flush: 'post' });
 function select(key: (typeof TABS)[number]['key']) {
   if (tab.value === key) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } // erneut antippen = nach oben (wie iOS)
   tap();

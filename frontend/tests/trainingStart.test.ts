@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// «Тренировка» vor dem Start: die Hantelscheibe startet genau die Einheit, die auch «Главная» anbietet.
+// «Тренировка» vor dem Start: «Начать» startet genau die Einheit, die auch «Главная» anbietet.
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
@@ -7,6 +7,7 @@ import { useAppStore } from '../src/stores/app';
 import { usePlannedStore } from '../src/stores/planned';
 import { useOnboardingStore } from '../src/stores/onboarding';
 import { usualMinutes } from '../src/lib/workout';
+import { appearance } from '../src/lib/theme';
 import TodayHero from '../src/components/workout/TodayHero.vue';
 import TrainingStart from '../src/components/workout/TrainingStart.vue';
 import type { TrainingProgram, Workout } from '../src/types';
@@ -29,7 +30,7 @@ function open({ now = at(FRIDAY), history = weeks(), programs = [plan()] as Trai
   app.programs = programs;
   app.historyKnown = known;
   const w = mount(TrainingStart, { global: { stubs: { ExerciseCatalog: true } } });
-  return { app, w, title: () => w.get('h1').text(), plate: () => w.get('[data-test=plate]'), details: () => w.find('[data-test=training-details]') };
+  return { app, w, title: () => w.get('h1').text(), start: () => w.get('[data-test=start-session]'), details: () => w.find('[data-test=training-details]') };
 }
 
 beforeEach(() => {
@@ -39,14 +40,14 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); })); // alles hier muss ohne Netz gehen
 });
 
-describe('the plate', () => {
+describe('the start button', () => {
   test('plan day today: name, number of exercises, one tap starts it offline', async () => {
-    const { app, title, plate } = open();
+    const { app, w, title, start } = open();
     expect(title()).toBe('Pull day');
-    expect(plate().text()).toContain('2 exercises');
-    expect(plate().classes()).not.toContain('is-quiet');
+    expect(w.get('[data-test=training-facts]').text()).toBe('2 exercises');
+    expect(start().classes()).not.toContain('is-quiet');
     expect(mount(TodayHero).get('h1').text()).toBe('Pull day'); // «Главная» sagt dasselbe
-    await plate().trigger('click');
+    await start().trigger('click');
     await flushPromises();
     expect(app.session.plan?.dayId).toBe(5);
   });
@@ -61,35 +62,57 @@ describe('the plate', () => {
   });
 
   test('minutes only when this day was trained before', () => {
-    expect(open().w.find('[data-test=plate-minutes]').exists()).toBe(false);
+    expect(open().w.get('[data-test=training-facts]').text()).not.toContain('min');
     setActivePinia(createPinia());
     const history = [workout(at(18), { programDayId: 5, durationSeconds: 53 * 60 }), ...weeks()];
-    expect(open({ history }).w.get('[data-test=plate-minutes]').text()).toBe('~55 min');
+    expect(open({ history }).w.get('[data-test=training-facts]').text()).toBe('2 exercises · ~55 min');
+  });
+
+  test('last result of the first exercise that was done before; a tap opens its progress', async () => {
+    expect(open().w.find('[data-test=last-result]').exists()).toBe(false); // noch nie gemacht: nichts erfinden
+    setActivePinia(createPinia());
+    const warmup = { ...set(2, 'Row'), weight: 20, isWarmup: true } as Workout['sets'][number];
+    const { app, w } = open({ history: [workout(at(18), { sets: [set(2, 'Row'), warmup] }), workout(at(11), { sets: [{ ...set(2, 'Row'), weight: 55 } as Workout['sets'][number]] })] });
+    const last = w.get('[data-test=last-result]');
+    expect(last.text()).toContain('60 kg × 5');
+    await last.trigger('click');
+    expect([app.tab, app.dataPage, app.progress.key]).toEqual(['Data', 'progress', 'id:2']);
+  });
+
+  test('picture follows the main muscle group; only for the looks with pictures', async () => {
+    const { app, w } = open();
+    app.exercises = [{ id: 1, name: 'Squat', category: 'Gym', muscleGroup: 'Legs', trackingType: 'WeightReps' }, { id: 2, name: 'Row', category: 'Gym', muscleGroup: 'Legs', trackingType: 'WeightReps' }];
+    await flushPromises();
+    expect(w.get('[data-test=page-picture]').attributes('data-picture')).toBe('legs');
+    appearance.value = { theme: 'matchday', scheme: 'dark' };
+    await flushPromises();
+    expect(w.find('[data-test=page-picture]').exists()).toBe(false);
+    appearance.value = { theme: 'sky', scheme: 'auto' };
   });
 
   test('rest day: the next plan day can be started, but quietly and with the reason', async () => {
-    const { app, title, plate, details } = open({ now: at(FRIDAY - 1), history: [] });
+    const { app, title, start, details } = open({ now: at(FRIDAY - 1), history: [] });
     expect(title()).toBe('Pull day');
-    expect(plate().classes()).toContain('is-quiet');
+    expect(start().classes()).toContain('is-quiet');
     expect(details().text()).toContain('Tomorrow in your plan');
-    await plate().trigger('click');
+    await start().trigger('click');
     await flushPromises();
     expect(app.session.plan?.dayId).toBe(5);
   });
 
   test('midnight: tomorrow becomes today without reopening', async () => {
-    const { app, plate } = open({ now: at(FRIDAY - 1, 23, 59), history: [] });
-    expect(plate().classes()).toContain('is-quiet');
+    const { app, start } = open({ now: at(FRIDAY - 1, 23, 59), history: [] });
+    expect(start().classes()).toContain('is-quiet');
     app.clock = at(FRIDAY, 0, 1).getTime();
     await flushPromises();
-    expect(plate().classes()).not.toContain('is-quiet');
+    expect(start().classes()).not.toContain('is-quiet');
   });
 
-  test('no plan: the plate opens the exercise picker, no second button for the same thing', async () => {
-    const { app, w, title, plate } = open({ programs: [] });
+  test('no plan: the start button opens the exercise picker, no second button for the same thing', async () => {
+    const { app, w, title, start } = open({ programs: [] });
     expect(title()).toBe('Ready to train?');
     expect(w.find('[data-test=start-empty]').exists()).toBe(false);
-    await plate().trigger('click');
+    await start().trigger('click');
     expect(app.picker.open).toBe(true);
     expect(app.sessionActive).toBe(false);
   });
@@ -100,13 +123,13 @@ describe('the plate', () => {
     expect(w.find('[data-test=start-repeat]').exists()).toBe(false);
   });
 
-  test('a workout that replaces the plan day is what the plate starts', async () => {
-    const { title, plate } = open();
+  test('a workout that replaces the plan day is what the start button starts', async () => {
+    const { title, start } = open();
     const planned = usePlannedStore();
     planned.items = [{ clientId: 'pl-1', date: '2026-12-25', title: 'Hotel workout', category: 'Gym', source: 'coach', status: 'planned', replacesPlan: true, exercises: [{ exerciseId: 1, sets: 3 }] }] as never;
     await flushPromises();
     expect(title()).toBe('Hotel workout');
-    await plate().trigger('click');
+    await start().trigger('click');
     await flushPromises();
     expect(useAppStore().session.plan?.plannedId).toBe('pl-1');
   });
@@ -158,12 +181,12 @@ describe('catalog', () => {
     expect(w.findComponent({ name: 'ExerciseCatalog' }).exists()).toBe(false);
     await w.get('[data-test=open-catalog]').trigger('click');
     expect(w.findComponent({ name: 'ExerciseCatalog' }).exists()).toBe(true);
-    expect(w.find('[data-test=plate]').exists()).toBe(false);
+    expect(w.find('[data-test=start-session]').exists()).toBe(false);
     await w.get('[data-area=Football]').trigger('click');
     expect(app.area).toBe('Football');
     app.search = 'sprint';
     await w.get('[data-test=catalog-back]').trigger('click');
-    expect(w.find('[data-test=plate]').exists()).toBe(true);
+    expect(w.find('[data-test=start-session]').exists()).toBe(true);
     expect(app.search).toBe('');
   });
 });

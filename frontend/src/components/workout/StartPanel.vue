@@ -13,7 +13,7 @@ import WeekReportCard from '@/components/WeekReportCard.vue';
 import { useAppStore } from '@/stores/app';
 import CoachNote from './CoachNote.vue';
 import HomeNumbers from './HomeNumbers.vue';
-import HomePicture from '@/components/decor/HomePicture.vue';
+import PagePicture from '@/components/decor/PagePicture.vue';
 import TodayHero from './TodayHero.vue';
 import TodayTodo from './TodayTodo.vue';
 
@@ -25,7 +25,7 @@ const app = useAppStore();
   <section class="start-panel relative" :class="{ 'hw-card': appearance.theme === 'halloween', 'st-card': appearance.theme === 'striker' }" data-test="start-panel">
       <HalloweenSpider v-if="appearance.theme === 'halloween'" />
       <TodayHero>
-          <template #backdrop><HomePicture v-if="isSky(appearance.theme)" /></template>
+          <template #backdrop><PagePicture v-if="isSky(appearance.theme)" name="home" /></template>
           <template v-if="!app.newcomer" #default>
               <WeekStrip />
               <HomeNumbers />
