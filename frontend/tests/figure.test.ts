@@ -139,3 +139,25 @@ test('hands and feet that carry the body stay where they are', () => {
     }
   }
 });
+
+test('the figure does what the guide text says', () => {
+  const worst = (key: string, f: (s: ReturnType<typeof at>) => number) => Math.max(...PHASES.map((p) => f(at(key, p))));
+  // Butterfly, Face Pull: Hände und Ellbogen bleiben auf Schulterhöhe, statt nach unten zu klappen
+  assert.ok(worst('fly', (s) => s.handN[1] - s.shoulder[1]) < 8, 'fly: hands drop');
+  assert.ok(worst('facePull', (s) => s.elbowN[1] - s.shoulder[1]) < 4, 'face pull: elbows drop');
+  assert.ok(at('facePull', 0.5).handN[1] < at('facePull', 0.5).shoulder[1] - 10, 'face pull: hands end at the face');
+  // Rumänisches Kreuzheben: Stange bleibt nah am Bein (waagerechter Abstand auf Höhe der Hand)
+  const legX = (s: ReturnType<typeof at>) => {
+    const [a, b] = s.handN[1] < s.kneeN[1] ? [s.hip, s.kneeN] : [s.kneeN, s.ankleN];
+    return a[0] + ((b[0] - a[0]) * (s.handN[1] - a[1])) / (b[1] - a[1]);
+  };
+  assert.ok(worst('rdl', (s) => Math.abs(s.handN[0] - legX(s))) < 20, 'rdl: bar drifts away from the legs');
+  // Kabelrudern: Oberkörper schaukelt nicht
+  const lean = PHASES.map((p) => at('cableRow', p)).map((s) => s.shoulder[0] - s.hip[0]);
+  assert.ok(Math.max(...lean) - Math.min(...lean) < 10, 'cable row: torso rocks');
+  // Trizepsdrücken: Unterarme starten nur knapp über Ellbogenhöhe
+  assert.ok(worst('pushdown', (s) => s.elbowN[1] - s.handN[1]) < 12, 'pushdown: starts too high');
+  // Wadenheben: Fersen sinken unter die Stufenkante. Kurzhanteldrücken: im Sitzen
+  assert.ok(at('calfRaise', 0).ankleN[1] > at('calfRaise', 0).toeN[1] + 3, 'calf raise: no stretch at the bottom');
+  assert.ok(at('dbPress', 0).kneeN[1] - at('dbPress', 0).hip[1] < 8, 'dumbbell press: must be seated');
+});
