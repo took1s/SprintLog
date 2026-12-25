@@ -6,6 +6,8 @@ import { storeToRefs } from 'pinia';
 import { t, tn, intlLocale } from '@/i18n';
 import { goalName, levelName, templateText } from '@/i18n/content';
 import { useAppStore } from '@/stores/app';
+import { useOnboardingStore } from '@/stores/onboarding';
+import { focusesFor } from '@/lib/onboarding';
 import { deviceOnline, useAiStore } from '@/stores/ai';
 import { exerciseName } from '@/i18n/content';
 import { WEEKDAYS } from '@/lib/schedule';
@@ -16,7 +18,8 @@ const app = useAppStore();
 const { online, planBuilder, planChoices } = storeToRefs(app);
 const { startPlanChoice } = app;
 
-const FOCUSES: PlanFocus[] = ['football', 'speed', 'strength', 'muscle', 'rehab'];
+const { football, sport } = storeToRefs(useOnboardingStore());
+const focuses = computed<PlanFocus[]>(() => focusesFor(sport.value));
 const LEVELS: PlanLevel[] = ['Beginner', 'Intermediate', 'Advanced'];
 const DAYS = [2, 3, 4, 5] as const;
 // 1.1.2024 war ein Montag
@@ -67,7 +70,7 @@ watch(() => !!aiPlan.value.result, (has, had) => {
                   <fieldset class="mb-5">
                       <legend class="label-xs mb-2">{{ t('builder.focus') }}</legend>
                       <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="t('builder.focus')">
-                          <button v-for="f in FOCUSES" :key="f" type="button" role="radio" :aria-checked="a.focus === f" @click="a.focus = f" :class="chip(a.focus === f)" :data-focus="f">{{ t(`builder.focuses.${f}`) }}</button>
+                          <button v-for="f in focuses" :key="f" type="button" role="radio" :aria-checked="a.focus === f" @click="a.focus = f" :class="chip(a.focus === f)" :data-focus="f">{{ t(`builder.focuses.${f}`) }}</button>
                       </div>
                   </fieldset>
 
@@ -80,7 +83,7 @@ watch(() => !!aiPlan.value.result, (has, had) => {
                       </div>
                   </fieldset>
 
-                  <fieldset class="mb-5">
+                  <fieldset v-if="football" class="mb-5">
                       <legend class="label-xs mb-2">{{ t('builder.matchDay') }}</legend>
                       <!-- 7 Tage in einer Reihe, "kein Spiel" als eigene Zeile: 8 Spalten wären < 44 px breit und "KEIN SPIEL" passt nicht hinein -->
                       <div class="grid grid-cols-7 gap-1.5" role="radiogroup" :aria-label="t('builder.matchDay')">

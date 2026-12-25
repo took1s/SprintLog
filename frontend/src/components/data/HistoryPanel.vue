@@ -5,6 +5,7 @@
 // Suche über Übungen, Gegner, Notizen und Studio; Filter mit Anzahl.
 import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
+import { useOnboardingStore } from '@/stores/onboarding';
 import { intlLocale, t, tn } from '@/i18n';
 import { exerciseName, categoryName } from '@/i18n/content';
 import { useAppStore, rpeText, sessionRpeLabel, setLabel, workoutStats } from '@/stores/app';
@@ -15,6 +16,9 @@ import type { TeamFocus, TeamParticipation, Workout } from '@/types';
 import type { Position } from '@/lib/fitnessTests';
 
 const FILTERS = ['all', 'Gym', 'Football', 'Team', 'Match', 'Hybrid'] as const;
+const { football } = storeToRefs(useOnboardingStore());
+/** Ohne Fußball nur die Arten, die es im Verlauf wirklich gibt - alte Spiele bleiben auffindbar. */
+const filters = computed(() => (football.value ? FILTERS : FILTERS.filter((f) => f === 'all' || f === 'Gym' || app.allWorkouts.some((w) => w.workoutType === f))));
 const app = useAppStore();
 const { allWorkouts, failedCount, filteredHistory, historyFilter, historyLimit, pendingCount, settings, syncing } = storeToRefs(app);
 const { deleteWorkout, editWorkout, openObsidian, programNameForDay, repeatWorkout, retryEntry, setBadges, syncNow } = app;
@@ -97,7 +101,7 @@ const kmh = (v: number) => v.toLocaleString(intlLocale(), { maximumFractionDigit
               <button v-if="query" type="button" class="-mr-1 h-8 w-8 flex-shrink-0 rounded-lg text-slate-400 hover:text-white" :aria-label="t('common.clear')" @click="query = ''">✕</button>
           </label>
           <div class="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="radiogroup" :aria-label="t('history.filter')">
-              <button v-for="f in FILTERS" :key="f" type="button" role="radio" :aria-checked="historyFilter === f" class="hist-chip" :class="[historyFilter === f ? 'is-on' : '', f !== 'all' ? `is-${type({ workoutType: f } as Workout)}` : '']" :data-filter="f" @click="setFilter(f)">
+              <button v-for="f in filters" :key="f" type="button" role="radio" :aria-checked="historyFilter === f" class="hist-chip" :class="[historyFilter === f ? 'is-on' : '', f !== 'all' ? `is-${type({ workoutType: f } as Workout)}` : '']" :data-filter="f" @click="setFilter(f)">
                   <i v-if="f !== 'all'" class="hist-chip-dot" aria-hidden="true"></i>
                   {{ f === 'all' ? t('common.all') : categoryName(f) }}
                   <span class="font-mono opacity-60">{{ counts[f] ?? 0 }}</span>

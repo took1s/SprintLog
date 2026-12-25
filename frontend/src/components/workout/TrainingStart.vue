@@ -1,17 +1,21 @@
 <script setup lang="ts">
 // Bereich Training ohne laufende Einheit: Umschalter Gym/Platz und die Wege in eine Einheit.
 // Was heute dran ist (Plan-Tag, Coach), steht auf dem Startbildschirm - hier geht es nur ums Loslegen.
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { t } from '@/i18n';
 import { exerciseName } from '@/i18n/content';
 import { useAppStore, MATCH, type TrainingArea } from '@/stores/app';
+import { useOnboardingStore } from '@/stores/onboarding';
 import { formatRelative } from '@/lib/format';
 import AppIcon from '@/components/AppIcon.vue';
 import TeamIcon from '@/components/TeamIcon.vue';
 
 const app = useAppStore();
 const { allWorkouts, area, clockDate, exercisesById, teamLoggedToday, todayPlan } = storeToRefs(app);
+const { football } = storeToRefs(useOnboardingStore());
+// Ohne Fußball gibt es keinen Umschalter - dann darf auch kein "Platz" hängen bleiben
+watch([football, area], () => { if (!football.value) area.value = 'Gym'; }, { immediate: true });
 const { openMatchModal, openTeamModal, repeatWorkout, startWorkout } = app;
 
 const AREAS = [{ key: 'Gym', label: 'nav.gym', icon: 'gym' }, { key: 'Football', label: 'nav.field', icon: 'field' }] as const satisfies readonly { key: TrainingArea; label: string; icon: string }[];
@@ -19,7 +23,7 @@ const AREAS = [{ key: 'Gym', label: 'nav.gym', icon: 'gym' }, { key: 'Football',
 /** Server-Sätze tragen keine Kategorie - sie kommt aus dem Katalog. */
 const categoryOf = (s: { exerciseId?: number | null; category?: string }) => (s.exerciseId != null ? exercisesById.value.get(s.exerciseId)?.category : undefined) ?? s.category ?? 'Gym';
 const lastWorkout = computed(() => allWorkouts.value
-  .filter((w) => w.workoutType !== MATCH && (w.sets ?? []).some((s) => categoryOf(s) === area.value))
+  .filter((w) => w.workoutType !== MATCH && (w.sets ?? []).some((s) => !football.value || categoryOf(s) === area.value))
   .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] ?? null);
 const lastSummary = computed(() => {
   const w = lastWorkout.value;
@@ -32,7 +36,7 @@ const teamOpen = computed(() => !!todayPlan.value?.team && !teamLoggedToday.valu
 
 <template>
   <section class="mb-6" data-test="training-start">
-      <div class="mb-4 flex gap-1 rounded-2xl bg-white/5 p-1" role="radiogroup" :aria-label="t('start.area')" data-test="area-switch">
+      <div v-if="football" class="mb-4 flex gap-1 rounded-2xl bg-white/5 p-1" role="radiogroup" :aria-label="t('start.area')" data-test="area-switch">
           <button v-for="a in AREAS" :key="a.key" type="button" role="radio" :aria-checked="area === a.key" :data-area="a.key" @click="area = a.key"
                   class="flex min-h-[2.75rem] flex-1 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-colors" :class="area === a.key ? 'bg-surface text-white shadow-sm' : 'text-slate-400'">
               <AppIcon :name="a.icon" class="h-5 w-5" />{{ t(a.label) }}
@@ -51,7 +55,7 @@ const teamOpen = computed(() => !!todayPlan.value?.team && !teamLoggedToday.valu
       </button>
 
       <!-- Platz: Spiel und Mannschaftstraining ohne Sätze erfassen (zählen über Minuten × sRPE in die Last) -->
-      <div v-if="area === 'Football'" class="mt-3 grid grid-cols-2 gap-3">
+      <div v-if="football && area === 'Football'" class="mt-3 grid grid-cols-2 gap-3">
           <button type="button" @click="openMatchModal()" data-test="log-match"
                   class="glass-panel flex min-w-0 flex-col items-start rounded-2xl px-4 py-4 text-left transition-colors hover:border-accent/60">
               <span class="display text-lg leading-tight text-white">{{ t('match.log') }}</span>

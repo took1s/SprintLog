@@ -11,11 +11,17 @@ import { appearance, activeScheme, inSeason, setScheme, setTheme, SCHEMES, THEME
 import { APP_ICON_CHOICES, appIconChoice, appIconNative, resolveAppIcon, setAppIcon, type AppIconChoice } from '@/lib/appIcon';
 import { isNative } from '@/lib/native';
 import { useAiStore, type POSITIONS } from '@/stores/ai';
+import { useOnboardingStore } from '@/stores/onboarding';
+import { SPORTS } from '@/lib/onboarding';
 import { useRemindersStore } from '@/stores/reminders';
 import type { ReminderPrefs } from '@/lib/reminders';
 import { vSheetDrag } from '@/lib/gestures';
 type Position = (typeof POSITIONS)[number];
 const ai = useAiStore();
+const onboarding = useOnboardingStore();
+const shownSport = computed(() => onboarding.sport ?? 'football');
+/** Der Plan enthält noch Spiel- oder Team-Tage: nichts still ändern, nur darauf hinweisen. */
+const leftoverDays = computed(() => !!((useAppStore().activeProgram?.matchDays ?? 0) | (useAppStore().activeProgram?.teamDays ?? 0)));
 
 const app = useAppStore();
 const { deleteAccount, online, pendingCount, profile, settings, settingsOpen, syncing, user } = storeToRefs(app);
@@ -65,6 +71,13 @@ const setRowTime = (row: ReminderRow, value: string) => { if (value) reminders.u
                   </span>
                   <span class="text-slate-400" aria-hidden="true">›</span>
               </button>
+
+              <h4 class="label-xs mb-3 text-accent">{{ t('settings.sport.title') }}</h4>
+              <div class="mb-2 flex gap-1 rounded-xl bg-white/5 p-1" role="radiogroup" :aria-label="t('settings.sport.title')" data-test="settings-sport">
+                  <button v-for="s in SPORTS" :key="s" type="button" role="radio" :aria-checked="shownSport === s" :data-sport-option="s" @click="onboarding.setSport(s)"
+                          class="min-h-[2.75rem] flex-1 rounded-lg py-2 text-xs font-bold transition-colors" :class="shownSport === s ? 'bg-surface text-white shadow-sm' : 'text-slate-400'">{{ t(`onboarding.sports.${s}.name`) }}</button>
+              </div>
+              <p class="mb-6 text-xs leading-relaxed text-slate-400" data-test="settings-sport-hint">{{ onboarding.football ? t('settings.sport.football') : leftoverDays ? t('settings.sport.leftover') : t('settings.sport.solo') }}</p>
 
               <h4 class="label-xs mb-3 text-accent">{{ t('appearance.title') }}</h4>
               <div class="mb-3 grid grid-cols-2 gap-2" role="radiogroup" :aria-label="t('appearance.theme')">

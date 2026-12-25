@@ -48,6 +48,7 @@ import { hasSchedule, isTeamDay, kindOf, nextDayOf, weekdayOf, type Schedule } f
 import { estimateRecovery, recoveryStatus, type RecoveryEstimate } from '../lib/recovery';
 import { dailyLine, eventLine, isMilestone, startTrigger } from '../lib/motivation';
 import { coachToday, regionsOf } from '../lib/coach';
+import { answersFor } from '../lib/onboarding';
 import { markNewcomer, useOnboardingStore } from './onboarding';
 import { recommendPlans, scheduleFor, type PlanAnswers } from '../lib/planBuilder';
 import { regionOf } from '../lib/recovery';
@@ -476,7 +477,8 @@ export const useAppStore = defineStore('app', () => {
   }
   const templateFilter = ref<'all' | 'Football' | 'Gym'>('all');
   const filteredTemplates = computed(() =>
-    templateFilter.value === 'all' ? templates.value : templates.value.filter((tpl) => (tpl.category ?? 'Gym') === templateFilter.value));
+    !onboardingStore.football ? templates.value.filter((tpl) => tpl.category !== 'Football')
+    : templateFilter.value === 'all' ? templates.value : templates.value.filter((tpl) => (tpl.category ?? 'Gym') === templateFilter.value));
   const loadInfo = computed(() => loadStatus(allWorkouts.value, clockDate.value));
   const loadZone = computed(() => {
     const zone = loadInfo.value.zone;
@@ -680,7 +682,8 @@ export const useAppStore = defineStore('app', () => {
   const planChoices = computed(() => recommendPlans(templates.value, planBuilder.value.answers));
   function openPlanBuilder() {
     const a = planBuilder.value.answers;
-    planBuilder.value = { open: true, answers: { ...a, focus: activeProgram.value?.goal === 'Rehab' ? 'rehab' : a.focus }, busy: false };
+    const answers = answersFor(onboardingStore.sport, { ...a, focus: activeProgram.value?.goal === 'Rehab' ? 'rehab' : a.focus });
+    planBuilder.value = { open: true, answers, busy: false };
   }
   async function startPlanChoice(template: ProgramTemplate) {
     const b = planBuilder.value;

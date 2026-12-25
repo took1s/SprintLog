@@ -429,6 +429,29 @@ test('newcomer without a plan: skipping leaves one clear button on Home', async 
   await context.close();
 });
 
+test('football can be switched off and on in the settings: pitch and matches disappear, nothing is deleted', async () => {
+  const { page, errors, context } = await newPage();
+  const username = `sport_${Date.now()}`;
+  const token = await register(page, username);
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  await page.waitForSelector('[data-test=area-switch]');
+  await page.click('button[aria-label=Settings]');
+  await page.click('[data-sport-option=gym]');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-test=area-switch]', { state: 'detached' });
+  assert.equal((await waitFor(async () => { const p = await api('GET', '/api/profile/athlete', token); return p.sport ? p : null; })).sport, 'gym');
+  await page.reload();
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  await page.waitForSelector('[data-test=start-empty]');
+  assert.equal(await page.locator('[data-test=area-switch]').count(), 0);
+  await page.click('button[aria-label=Settings]');
+  await page.click('[data-sport-option=football]');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-test=area-switch]');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('match without sets is saved, edited and counted; daily check-in is stored', async () => {
   const { page, errors, context } = await newPage();
   const token = await register(page, `match_${Date.now()}`);

@@ -277,6 +277,24 @@ public class AiTests
     }
 
     [Fact]
+    public async Task Coach_talks_like_a_personal_trainer_when_the_athlete_does_not_play_football()
+    {
+        var user = await _factory.CreateUserAsync();
+        _factory.Ai.Reply = (_, _) => AiResponse.FromText("ok");
+        await user.Client.PutAsJsonAsync("/api/profile/athlete", new { position = "winger" });
+        await user.Client.PostAsJsonAsync("/api/ai/ask", new { question = "Hi" });
+        await user.Client.PutAsJsonAsync("/api/profile/athlete/sport", new { sport = "gym" });
+        await user.Client.PostAsJsonAsync("/api/ai/ask", new { question = "Hi" });
+
+        var systems = _factory.Ai.Requests.Select(r => r.System).ToList();
+        Assert.Contains("performance staff of a professional football club", systems[0]);
+        Assert.Contains("Position: winger", systems[0]);
+        Assert.DoesNotContain("professional football club", systems[^1]);
+        Assert.Contains("does NOT play football", systems[^1]);
+        Assert.DoesNotContain("Position: winger", systems[^1]);
+    }
+
+    [Fact]
     public async Task Athlete_profile_round_trip_and_validation()
     {
         var user = await _factory.CreateUserAsync();

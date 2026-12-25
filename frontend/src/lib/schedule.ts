@@ -33,14 +33,14 @@ export function kindOf(s: Partial<Schedule> | null | undefined, weekday: number)
   return 'rest';
 }
 
-/** Tag im Wochenplan umschalten: Ruhe -> Training -> Spiel -> Ruhe. */
-export function cycleDay(s: Schedule, weekday: number): Schedule {
+/** Tag im Wochenplan umschalten: Ruhe -> Training -> Spiel -> Ruhe. Ohne Fußball entfällt "Spiel" (ein alter Spieltag lässt sich abwählen). */
+export function cycleDay(s: Schedule, weekday: number, matches = true): Schedule {
   const b = bit(weekday);
   const kind = kindOf(s, weekday);
   const team = s.teamDays ?? 0;
   if (kind === 'rest') return { trainingDays: s.trainingDays | b, matchDays: s.matchDays & ~b, teamDays: team };
   // Spieltag: Mannschaftstraining an dem Tag fällt weg
-  if (kind === 'training') return { trainingDays: s.trainingDays & ~b, matchDays: s.matchDays | b, teamDays: team & ~b };
+  if (kind === 'training' && matches) return { trainingDays: s.trainingDays & ~b, matchDays: s.matchDays | b, teamDays: team & ~b };
   return { trainingDays: s.trainingDays & ~b, matchDays: s.matchDays & ~b, teamDays: team };
 }
 

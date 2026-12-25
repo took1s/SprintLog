@@ -6,6 +6,7 @@ import { storeToRefs } from 'pinia';
 import { t } from '@/i18n';
 import { useAppStore } from '@/stores/app';
 import { useAthleteStore } from '@/stores/athlete';
+import { useOnboardingStore } from '@/stores/onboarding';
 import { useHealthStore } from '@/stores/health';
 import AppIcon from '../AppIcon.vue';
 import TeamIcon from '../TeamIcon.vue';
@@ -16,15 +17,17 @@ const health = useHealthStore();
 const { protein, due, testDay } = storeToRefs(athlete);
 const { matchLoggedToday, todayPlan, teamLoggedToday } = storeToRefs(app);
 /** Heute Mannschaftstraining laut Wochenplan und noch nicht erfasst. */
-const teamDue = computed(() => !!todayPlan.value?.team && !teamLoggedToday.value);
+const teamDue = computed(() => football.value && !!todayPlan.value?.team && !teamLoggedToday.value);
 /** Spieltag laut Wochenplan und das Spiel noch nicht erfasst. */
-const matchDue = computed(() => todayPlan.value?.kind === 'match' && !matchLoggedToday.value);
+const matchDue = computed(() => football.value && todayPlan.value?.kind === 'match' && !matchLoggedToday.value);
 
 const proteinPct = computed(() => (protein.value.target ? Math.min(100, Math.round((protein.value.today / protein.value.target.goal) * 100)) : 0));
+/** Spiel, Mannschaft und Fußball-Tests nur für Fußballer. */
+const { football } = storeToRefs(useOnboardingStore());
 /** Der erste Testtag ergibt erst Sinn, wenn jemand ein paar Mal trainiert hat. */
 const FIRST_TESTS_AFTER = 3;
 const showProtein = computed(() => app.settings.showProtein || athlete.daily.some((d) => (d.proteinG ?? 0) > 0));
-const testsDue = computed(() => due.value.state === 'due' || due.value.state === 'overdue' || (due.value.state === 'none' && app.allWorkouts.length >= FIRST_TESTS_AFTER));
+const testsDue = computed(() => football.value && (due.value.state === 'due' || due.value.state === 'overdue' || (due.value.state === 'none' && app.allWorkouts.length >= FIRST_TESTS_AFTER)));
 const watch = computed(() => health.offers[0] ?? null);
 const any = computed(() => showProtein.value || matchDue.value || teamDue.value || testsDue.value || !!testDay.value || !!watch.value);
 /** Training von der Uhr: erst RPE wählen, dann speichern. */

@@ -31,11 +31,15 @@ public record AthleteProfileDto(
         .AddIf(SessionMinutes is < 10 or > 300, "sessionMinutes", "Session time must be 10-300 minutes.")
         .AddIf(Notes is { Length: > 400 }, "notes", "Notes must not exceed 400 characters.");
 
+    /// <summary>Nie gefragt (alle Konten vor der Start-Frage) zählt als Fußball - wie in der App.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool PlaysFootball => Sport is null or "football";
+
     /// <summary>Kurzfassung für den KI-Prompt (nur ausgefüllte Felder).</summary>
     public string ToPromptText(int currentYear)
     {
         var lines = new List<string>();
-        if (Position is not null) lines.Add($"Position: {Position}");
+        if (Position is not null && PlaysFootball) lines.Add($"Position: {Position}");
         if (BirthYear is { } y) lines.Add($"Age: about {currentYear - y}");
         if (HeightCm is { } h) lines.Add($"Height: {h} cm");
         if (WeightKg is { } w) lines.Add($"Body weight: {w:0.#} kg");
