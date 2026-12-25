@@ -83,6 +83,61 @@ describe('1a: Änderung während eines langsamen GET', () => {
   });
 });
 
+describe('1a: langsames GET in Tageswerten, Zielen und Befinden', () => {
+  const goal = (over = {}) => ({ exerciseId: 1, targetWeight: 100, targetReps: 1, increment: 2.5, startE1RM: null, targetDate: null, createdAt: '1', updatedAt: '1', achievedAt: null, ...over });
+  /** GET auf `path` hängt, bis er mit dem alten Stand beantwortet wird; alles andere antwortet sofort. */
+  function slowGet(path: string, old: unknown) {
+    let release!: () => void;
+    let gets = 0;
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET' && url.startsWith(path) && gets++ === 0) return new Promise((r) => { release = () => r(json(old)); });
+      return Promise.resolve(json(init?.method === 'PUT' ? {} : []));
+    }));
+    return () => release();
+  }
+  const settle = async () => { for (let i = 0; i < 10; i++) await tick(); };
+
+  it('Eiweiß während des Ladens eingetragen und gesendet: bleibt stehen', async () => {
+    const release = slowGet('/api/daily', [{ day: '2026-11-13', proteinG: 20 }]);
+    signedIn();
+    const s = useAthleteStore();
+    const load = s.load();
+    await settle();
+    s.setDaily('2026-11-13', { proteinG: 50 });
+    await settle();
+    release();
+    await load;
+    expect(s.daily).toMatchObject([{ day: '2026-11-13', proteinG: 50 }]);
+    expect(JSON.parse(localStorage.getItem('sprintlog:7:daily')!)).toMatchObject([{ proteinG: 50 }]);
+  });
+
+  it('Ziel während des Ladens geändert bzw. gelöscht: der alte Stand kommt nicht zurück', async () => {
+    const release = slowGet('/api/goals', [goal(), goal({ exerciseId: 2 })]);
+    signedIn();
+    const s = useGoalsStore();
+    const load = s.load();
+    await settle();
+    s.goals = [goal({ targetWeight: 120, updatedAt: '2', pending: 'put' }), goal({ exerciseId: 2, pending: 'delete' })] as any;
+    await s.pushPending();
+    release();
+    await load;
+    expect(s.goals.map((g) => [g.exerciseId, g.targetWeight])).toEqual([[1, 120]]);
+  });
+
+  it('Befinden während des Ladens eingetragen und gesendet: bleibt stehen', async () => {
+    const release = slowGet('/api/wellness', []);
+    const app = signedIn();
+    const load = app.loadWellness();
+    await settle();
+    app.openCheckIn();
+    app.setWellnessValue('sleep', 5);
+    await app.saveCheckIn();
+    release();
+    await load;
+    expect(app.todayWellness?.sleep).toBe(5);
+  });
+});
+
 describe('1b: Haken von zwei Geräten', () => {
   const store = (r: Routine) => { signedIn(); const s = useRoutinesStore(); s.routines = [r]; return s; };
   const y = '2026-11-10';

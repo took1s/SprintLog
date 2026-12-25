@@ -4,7 +4,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { Api } from '../lib/api';
 import { t } from '../i18n';
-import { createClientSync, isNetworkError, isTemporaryError, newClientId } from '../lib/clientSync';
+import { createAckLog, createClientSync, mergeFresh, isNetworkError, isTemporaryError, newClientId } from '../lib/clientSync';
 import { RETEST_DUE, testDue, type TestId, type TestResult } from '../lib/fitnessTests';
 import { attemptNote, bestOf, BLOCKS, type Attempt, type BlockId, type Endurance, type Timing } from '../lib/testDay';
 import { addDays } from '../lib/routines';
@@ -186,6 +186,7 @@ export const useAthleteStore = defineStore('athlete', () => {
 
   // ---------- Tageswerte ----------
 
+  const acks = createAckLog();
   let pushing: Promise<void> | null = null;
   async function pushDaily(): Promise<void> {
     while (pushing) await pushing;
@@ -197,6 +198,7 @@ export const useAthleteStore = defineStore('athlete', () => {
         try {
           const body = Object.fromEntries(DAILY_FIELDS.map((f) => [f, d[f] ?? null]));
           await api.put(`/api/daily/${d.day}`, body);
+          acks.ack(d.day);
           daily.value = daily.value.map((x) => (x.day === d.day && x.updatedAt === sent ? { ...x, pending: false } : x));
         } catch (e) {
           if (isNetworkError(e)) break;
@@ -245,9 +247,9 @@ export const useAthleteStore = defineStore('athlete', () => {
     await testSync.pull();
     try {
       await pushDaily();
+      const newer = acks.start();
       const fresh = await app().api().get<DailyLog[]>('/api/daily?days=180');
-      const pending = daily.value.filter((d) => d.pending);
-      daily.value = [...pending, ...fresh.filter((f) => !pending.some((p) => p.day === f.day))].sort((a, b) => a.day.localeCompare(b.day));
+      daily.value = mergeFresh(daily.value, fresh, (d) => d.day, newer).sort((a, b) => a.day.localeCompare(b.day));
       persistDaily();
     } catch (e) {
       if (!isNetworkError(e)) console.warn('[daily]', e);

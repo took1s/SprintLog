@@ -6,6 +6,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { createApi, type Api, type FieldErrors, forAccount, isApiError } from '../lib/api';
 import { Keys, userKeys, readJson, writeJson, remove, decodeToken, newClientId } from '../lib/storage';
+import { createAckLog, mergeFresh } from '../lib/clientSync';
 import { countUnsent, keepOnlyUnsent } from '../lib/unsent';
 import { syncQueue, queueAsWorkouts, migrateLegacyQueue, QueueStatus, isUpdate } from '../lib/sync';
 import { fetchChanges, mergeChanges, sortHistory } from '../lib/history';
@@ -2377,15 +2378,16 @@ export const useAppStore = defineStore('app', () => {
 
   function persistWellness() { if (keys.value) writeJson(keys.value.wellness, wellness.value); }
 
+  const wellnessAcks = createAckLog();
   async function loadWellness() {
     if (!keys.value) return;
     wellness.value = readJson<WellnessEntry[]>(keys.value.wellness, []);
     if (!online.value) return;
     try {
       await pushPendingWellness();
+      const newer = wellnessAcks.start();
       const fresh = await api().get<WellnessEntry[]>('/api/wellness?days=56');
-      const pending = wellness.value.filter((w) => w.pending);
-      wellness.value = [...pending, ...fresh.filter((f) => !pending.some((p) => p.date === f.date))].sort((a, b) => b.date.localeCompare(a.date));
+      wellness.value = mergeFresh(wellness.value, fresh, (w) => w.date, newer).sort((a, b) => b.date.localeCompare(a.date));
       persistWellness();
     } catch (e) {
       if (!isNetworkError(e)) console.warn('[wellness] load failed', e);
@@ -2398,6 +2400,7 @@ export const useAppStore = defineStore('app', () => {
       const { date, pending: _pending, updatedAt: _updated, ...body } = entry;
       try {
         await client.put(`/api/wellness/${date}`, body);
+        wellnessAcks.ack(date);
         entry.pending = false;
       } catch (e) {
         if (isNetworkError(e)) return;
