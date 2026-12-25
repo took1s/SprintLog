@@ -90,7 +90,7 @@ jobs:
               -o "$RUNNER_TEMP/restore/sprintlog.dump" -d "out/$FILE"
           docker run -d --name restore -e POSTGRES_PASSWORD=restore -v "$RUNNER_TEMP/restore:/in:ro" \
               -v "$PWD/.github/scripts:/s:ro" postgres:17-alpine > /dev/null
-          for i in $(seq 1 30); do docker exec restore pg_isready -U postgres -q && break; sleep 1; done
+          bash .github/scripts/wait_for_postgres.sh restore
           docker exec restore pg_restore -U postgres -d postgres --clean --if-exists --no-owner --no-privileges --exit-on-error /in/sprintlog.dump
           docker exec restore sh -c 'psql -U postgres -X -At -v ON_ERROR_STOP=1 -c "$(psql -U postgres -X -At -f /s/count_rows.sql)"' > "$RUNNER_TEMP/restored-counts.txt"
           last=$(docker exec restore psql -U postgres -X -At -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1 DESC LIMIT 1')
