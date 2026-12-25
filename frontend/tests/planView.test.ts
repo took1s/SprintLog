@@ -41,6 +41,12 @@ describe('PlanView', () => {
     expect(w.find('[data-test=plan-start-other]').exists()).toBe(true);
   });
 
+  test('fewer sets before the match are explained in words, without MD codes', () => {
+    const { w } = setup([program({ matchDays: 0b1000000 })]);
+    expect(w.get('[data-test=plan-lighter]').text()).toBe('Two days before the match: 15% fewer sets');
+    expect(w.text()).not.toMatch(/MD[+-]/);
+  });
+
   test('without a plan it offers one instead of a rest day', async () => {
     const { w, app } = setup();
     expect(w.get('[data-test=plan-day]').text()).toContain('No plan yet');
