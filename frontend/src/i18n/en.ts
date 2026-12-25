@@ -586,6 +586,9 @@ export const en = {
     videoAria: 'Open video search on YouTube: {name}',
     videoQuery: 'proper form',
     videoOffline: 'Videos need an internet connection.',
+    guideGo: 'Got it, start the set',
+    guideStop: 'Stop opening automatically',
+    guideOff: "The card won't open by itself any more. You can turn it on in the settings.",
     yourNumbers: 'Your numbers',
     last: 'Last time',
     sessions: 'Sessions',
@@ -1493,6 +1496,7 @@ export const en = {
     daySummary: '{workouts}, {sets}',
   },
   settings: {
+    guide: 'Show technique before a new exercise',
     sport: { title: 'What you train for', football: 'Pitch, matches, team training and tests are shown.', solo: 'Pitch, matches and tests are hidden. What you logged stays in the history.', leftover: 'Pitch, matches and tests are hidden. Your plan still has match or team days - remove them under "Plan".' },
     title: 'Settings',
     since: 'since {date}',

@@ -587,6 +587,9 @@ export const de: Messages = {
     videoAria: 'Videosuche auf YouTube öffnen: {name}',
     videoQuery: 'richtige Ausführung',
     videoOffline: 'Für Videos brauchst du Internet.',
+    guideGo: 'Alles klar, zum Satz',
+    guideStop: 'Nicht mehr automatisch öffnen',
+    guideOff: 'Die Karte öffnet sich nicht mehr von selbst. Einschalten kannst du sie in den Einstellungen.',
     yourNumbers: 'Deine Werte',
     last: 'Zuletzt',
     sessions: 'Einheiten',
@@ -1494,6 +1497,7 @@ export const de: Messages = {
     daySummary: '{workouts}, {sets}',
   },
   settings: {
+    guide: 'Technik vor einer neuen Übung zeigen',
     sport: { title: 'Was du trainierst', football: 'Platz, Spiele, Mannschaftstraining und Tests sind sichtbar.', solo: 'Platz, Spiele und Tests sind ausgeblendet. Was du eingetragen hast, bleibt im Verlauf.', leftover: 'Platz, Spiele und Tests sind ausgeblendet. In deinem Plan stehen noch Spiel- oder Team-Tage - entferne sie unter „Plan“.' },
     title: 'Einstellungen',
     since: 'seit {date}',

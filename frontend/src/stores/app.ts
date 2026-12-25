@@ -1780,8 +1780,8 @@ export const useAppStore = defineStore('app', () => {
   // ---------- Übungs-Info (Technik, eigene Werte, Ziel) ----------
   /** Geöffnete Info-Seite einer Übung; `source` = von wo (im Picker gibt es "Auswählen"). */
   /** source "overlay": geöffnet aus einem Sheet darüber (Routine, Coach-Karte) - liegt dann ganz oben. */
-  const exerciseInfo = ref<{ id: number; source: 'picker' | 'workout' | 'catalog' | 'overlay' } | null>(null);
-  function openExerciseInfo(id: number, source: 'picker' | 'workout' | 'catalog' | 'overlay' = 'workout') { exerciseInfo.value = { id, source }; }
+  const exerciseInfo = ref<{ id: number; source: 'picker' | 'workout' | 'catalog' | 'overlay' | 'guide' } | null>(null);
+  function openExerciseInfo(id: number, source: 'picker' | 'workout' | 'catalog' | 'overlay' | 'guide' = 'workout') { exerciseInfo.value = { id, source }; }
   function closeExerciseInfo() { exerciseInfo.value = null; }
 
   // ---------- Übung abschließen / Satz löschen / RPE nachtragen ----------

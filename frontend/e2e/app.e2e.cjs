@@ -427,6 +427,13 @@ test('newcomer: questions after registration, a fitting plan, the first set, oth
   assert.equal((await waitFor(async () => { const p = await api('GET', '/api/profile/athlete', token); return p.sport ? p : null; })).sport, 'gym');
   await page.click('[data-test=start-plan]');
   await page.waitForSelector('[data-test=workout]');
+  // Vor der ersten Übung geht die Karte von selbst auf, nach dem Neuladen nicht noch einmal
+  await page.click('[data-test=guide-go]');
+  await page.waitForSelector('[data-test=exercise-info]', { state: 'detached' });
+  await page.reload();
+  await page.waitForSelector('[data-test=workout]');
+  await page.waitForTimeout(900);
+  assert.equal(await page.locator('[data-test=exercise-info]').count(), 0);
   await page.click('[data-test=log-ghost] >> nth=0');
   assert.deepEqual(errors, []);
   await context.close();
