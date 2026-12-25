@@ -48,6 +48,7 @@ import { hasSchedule, isTeamDay, kindOf, nextDayOf, weekdayOf, type Schedule } f
 import { estimateRecovery, recoveryStatus, type RecoveryEstimate } from '../lib/recovery';
 import { dailyLine, eventLine, isMilestone, startTrigger } from '../lib/motivation';
 import { coachToday, regionsOf } from '../lib/coach';
+import { markNewcomer, useOnboardingStore } from './onboarding';
 import { recommendPlans, scheduleFor, type PlanAnswers } from '../lib/planBuilder';
 import { regionOf } from '../lib/recovery';
 import { isLocalExerciseId, localExerciseId, mergeExercises, queueHasLocalExercises, remapIds, remapKeys, remapQueue, remapSets } from '../lib/offlineExercises';
@@ -75,6 +76,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   rpePrompt: true,
   /** Motivations-Zeilen auf dem Startbildschirm, bei Rekorden und nach dem Training. */
   motivation: true,
+  /** Protein-Zeile auf dem Startbildschirm. Wer schon Protein einträgt, sieht sie immer. */
+  showProtein: true,
 });
 export type Settings = { -readonly [K in keyof typeof DEFAULT_SETTINGS]: (typeof DEFAULT_SETTINGS)[K] extends boolean ? boolean : number };
 
@@ -241,6 +244,7 @@ export const useAppStore = defineStore('app', () => {
   const routinesStore = useRoutinesStore();
   const plannedStore = usePlannedStore();
   const athleteStore = useAthleteStore();
+  const onboardingStore = useOnboardingStore();
 
   // =====================================================================
   // Zustand
@@ -277,6 +281,8 @@ export const useAppStore = defineStore('app', () => {
   const queue = ref<QueueEntry[]>([]);
   const loadingExercises = ref(false);
   const loadingHistory = ref(false);
+  /** Verlauf mindestens einmal geladen (oder als Kopie da) - erst dann heißt "leer" wirklich "noch nie trainiert". */
+  const historyKnown = ref(false);
   const programs = ref<TrainingProgram[]>([]);
   const templates = ref<ProgramTemplate[]>([]);
   const loadingPrograms = ref(false);
@@ -659,11 +665,15 @@ export const useAppStore = defineStore('app', () => {
       trainedToday: allWorkouts.value.some((w) => dayKey(new Date(String(w.date))) === dayKey(now)
         && (w.workoutType !== TEAM || !(p && hasSchedule(p) && kindOf(p, weekdayOf(now)) === 'training'))),
       rehab: p?.goal === 'Rehab',
+      hasPlan: !!p,
       nextDay: p && next ? trDayName(p, next) : null,
       nextDayRegions: nextRegions,
       teamToday: !!p && isTeamDay(p, weekdayOf(now)) && !teamLoggedToday.value,
     });
   });
+
+  /** Noch nie trainiert und kein Plan: der Startbildschirm zeigt nur den ersten Schritt. */
+  const newcomer = computed(() => historyKnown.value && !allWorkouts.value.length && !activeProgram.value);
 
   /** "Plan für mich": Antworten -> passende Vorlagen + Wochenplan. */
   const planBuilder = ref<{ open: boolean; answers: PlanAnswers; busy: boolean }>({ open: false, answers: { focus: 'football', daysPerWeek: 3, matchDay: 6, level: 'Intermediate' }, busy: false });
@@ -840,6 +850,10 @@ export const useAppStore = defineStore('app', () => {
       const [path, body] = request[mode];
       const result = await api().post<AuthResult>(path, body);
       if (result.recoveryCodes?.length) recoveryCodes.value = result.recoveryCodes;
+      if (mode === 'register') {
+        markNewcomer(result.userId);
+        settings.value.showProtein = false; // Protein ist für Neulinge ein Extra: einschaltbar in den Einstellungen
+      }
       await completeSignIn({ userId: result.userId, username: result.username }, {
         login: t('auth.toast.login', { name: result.username }),
         register: t('auth.toast.register', { name: result.username }),
@@ -861,7 +875,8 @@ export const useAppStore = defineStore('app', () => {
     resetToken.value = null;
     authMode.value = 'login';
     hydrate();
-    toast(message, 'success');
+    // Bei den Start-Fragen läge der Gruß genau über "Zurück" und "Überspringen"
+    if (!onboardingStore.open) toast(message, 'success');
     await refreshAll();
   }
 
@@ -942,6 +957,7 @@ export const useAppStore = defineStore('app', () => {
     routinesStore.clear();
     plannedStore.clear();
     athleteStore.clear();
+    onboardingStore.clear();
     removeLegacyToken();
     void nativeSession.clear();
     remove(Keys.user);
@@ -974,7 +990,9 @@ export const useAppStore = defineStore('app', () => {
     timer.value = readJson<Timer>(k.timer, { endAt: null, duration: 0 });
     programs.value = readJson<TrainingProgram[]>(k.programs, []);
     templates.value = readJson<ProgramTemplate[]>(k.templates, []);
+    historyKnown.value = readJson<Workout[] | null>(k.history, null) !== null;
     migrateLegacyStorage();
+    onboardingStore.hydrate();
   }
 
   /** Übernimmt Daten aus v2 (globale Schlüssel ohne Nutzerbezug). */
@@ -1007,7 +1025,7 @@ export const useAppStore = defineStore('app', () => {
     // Offline angelegte Übungen zuerst zum Server - Favoriten und Ziele können sonst noch auf lokale IDs zeigen
     const exercisesReady = (async () => { await loadExercises(); await pushLocalExercises(); })();
     await Promise.allSettled([exercisesReady, loadPrograms(), loadTemplates(), loadWellness()]);
-    await Promise.allSettled([loadFavorites(), goalsStore.load(), routinesStore.load(), plannedStore.load(), athleteStore.load()]);
+    await Promise.allSettled([loadFavorites(), goalsStore.load(), routinesStore.load(), plannedStore.load(), athleteStore.load(), onboardingStore.load()]);
     await syncNow({ reload: false });
     await loadHistory();
   }
@@ -1042,6 +1060,7 @@ export const useAppStore = defineStore('app', () => {
       history.value = since ? mergeChanges(history.value, changes) : sortHistory(changes.workouts);
       writeJson(k.history, history.value);
       writeJson(k.historyToken, changes.token);
+      historyKnown.value = true;
       markOnline();
       return true;
     } catch (e) {
@@ -1235,7 +1254,7 @@ export const useAppStore = defineStore('app', () => {
     if (exercises.value.some((e) => isLocalExerciseId(e.id))) void pushLocalExercises().then(() => { if (pendingCount.value) void syncNow(); });
     else if (pendingCount.value) void syncNow();
     // Ohne Ausstehendes senden die Stores nichts
-    for (const store of [routinesStore, plannedStore, goalsStore, athleteStore]) void store.pushPending();
+    for (const store of [routinesStore, plannedStore, goalsStore, athleteStore, onboardingStore]) void store.pushPending();
   }
 
   /**
@@ -3111,7 +3130,7 @@ export const useAppStore = defineStore('app', () => {
     workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerMuscles, searchExercises,
     exerciseInfo, openExerciseInfo, closeExerciseInfo, holdTimer, startHold, closeHoldTimer, logHold,
     lastLogged, rpePrompt, completeBlock, reopenBlock, setSetRpe, dismissRpePrompt, deleteSessionSet,
-    setSchedule, todayPlan, recovery, sessionRecovery, startLine, summary, closeSummary, coach, planBuilder, planChoices, openPlanBuilder, startPlanChoice,
+    setSchedule, todayPlan, recovery, sessionRecovery, startLine, summary, closeSummary, coach, planBuilder, planChoices, newcomer, historyKnown, openPlanBuilder, startPlanChoice,
     addExercises, removeBlock, moveBlock, reorderBlock, openReplace, replaceBlock, replaceSuggestions, setGhostValue, stepGhost, toggleGhostWarmup, quickLog, openPicker, togglePicked, addFromCatalog, confirmPicker, startWorkout, exerciseFor,
     modalEx, modalType, modalKey, modalRecord, modalPrevious, modalSessionSets, modalTarget, modalE1RM, modalIntensity,
     modalZone, modalSpeed, modalSpeedVsBest, modalIsNewPR,

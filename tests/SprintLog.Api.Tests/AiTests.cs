@@ -301,6 +301,14 @@ public class AiTests
         Assert.Contains("weightKg", fields);
         Assert.Contains("sessionMinutes", fields);
 
+        // Sportart: eigener Endpunkt - das Profil-Formular (auch ohne das Feld, ältere App) löscht sie nicht
+        var sport = await HttpAssert.JsonAsync<AthleteProfileDto>(HttpStatusCode.OK, await user.Client.PutAsJsonAsync("/api/profile/athlete/sport", new { sport = "gym" }));
+        Assert.Equal("gym", sport.Sport);
+        Assert.Equal("winger", sport.Position);
+        var kept = await HttpAssert.JsonAsync<AthleteProfileDto>(HttpStatusCode.OK, await user.Client.PutAsJsonAsync("/api/profile/athlete", new { position = "striker" }));
+        Assert.Equal("gym", kept.Sport);
+        Assert.Contains("sport", await HttpAssert.ValidationFieldsAsync(await user.Client.PutAsJsonAsync("/api/profile/athlete/sport", new { sport = "chess" })));
+
         // Fremde Profile sind unsichtbar
         var other = await _factory.CreateUserAsync();
         Assert.Null((await HttpAssert.JsonAsync<AthleteProfileDto>(HttpStatusCode.OK, await other.Client.GetAsync("/api/profile/athlete"))).Position);

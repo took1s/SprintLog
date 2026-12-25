@@ -56,7 +56,7 @@ async function newPage({ locale = 'en-US' } = {}) {
 const PASSWORD = 'secret-password';
 
 /** Registrierung über die UI. Liefert einen Bearer-Token für direkte API-Prüfungen und die Wiederherstellungscodes. */
-async function registerWithCodes(page, username) {
+async function registerWithCodes(page, username, { onboarding = false } = {}) {
   await page.goto(BASE);
   await page.click('[data-test=to-register]');
   await page.fill('#auth-user', username);
@@ -67,6 +67,12 @@ async function registerWithCodes(page, username) {
   const codes = await page.$$eval('[data-test=recovery-codes] li', (items) => items.map((li) => li.textContent.trim()));
   await page.check('text=I saved the codes somewhere safe');
   await page.click('button:has-text("Continue")');
+  // Start-Fragen: haben einen eigenen Test, sonst überspringen
+  await page.waitForSelector('[data-test=onboarding]');
+  if (!onboarding) {
+    await page.click('[data-test=onboarding-skip]');
+    await page.waitForSelector('[data-test=onboarding]', { state: 'detached' });
+  }
   await page.waitForSelector('[data-test=start-panel]');
   // Die Browser-Sitzung liegt in httpOnly-Cookies - JavaScript sieht keinen Token.
   assert.equal(await page.evaluate(() => localStorage.getItem('sprintlog_jwt')), null);
@@ -384,6 +390,41 @@ test('navigation: a running workout opens by itself after a restart, home leads 
   assert.equal(await page.locator('[data-test=start-empty], [data-test=coach-build]').count(), 0, 'only one main action');
   await page.click('[data-test=resume-workout]');
   await page.waitForSelector('[data-test=workout]');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('newcomer: questions after registration, a fitting plan, the first set, other device knows the sport', async () => {
+  const { page, errors, context } = await newPage();
+  const username = `new_${Date.now()}`;
+  const { token } = await registerWithCodes(page, username, { onboarding: true });
+  await page.click('[data-sport=gym]');
+  await page.reload(); // mitten in den Fragen neu geladen: sie sind noch da
+  await page.click('[data-sport=gym]');
+  await page.click('[data-focus=fitness]');
+  await page.click('[data-days="3"]');
+  await page.click('[data-level=Beginner]');
+  await page.click('[data-test=onboarding] .btn-primary');
+  await page.waitForSelector('[data-test=onboarding]', { state: 'detached' });
+  const [program] = await api('GET', '/api/programs', token);
+  assert.equal(program.matchDays, 0);
+  assert.equal((await waitFor(async () => { const p = await api('GET', '/api/profile/athlete', token); return p.sport ? p : null; })).sport, 'gym');
+  await page.click('[data-test=start-plan]');
+  await page.waitForSelector('[data-test=workout]');
+  await page.click('[data-test=log-ghost] >> nth=0');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('newcomer without a plan: skipping leaves one clear button on Home', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `skip_${Date.now()}`);
+  await page.waitForSelector('[data-test=start-empty] >> text=Start first workout');
+  assert.equal(await page.locator('.start-panel .today-cta').count(), 1);
+  assert.equal(await page.locator('[data-test=today-todo], [data-test=recovery-card]').count(), 0);
+  await page.reload();
+  await page.waitForSelector('[data-test=start-panel]');
+  assert.equal(await page.locator('[data-test=onboarding]').count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
 });

@@ -61,6 +61,10 @@ namespace SprintLog.Api.Migrations
                     b.Property<int?>("SessionMinutes")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Sport")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 

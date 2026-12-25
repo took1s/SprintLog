@@ -21,8 +21,12 @@ const teamDue = computed(() => !!todayPlan.value?.team && !teamLoggedToday.value
 const matchDue = computed(() => todayPlan.value?.kind === 'match' && !matchLoggedToday.value);
 
 const proteinPct = computed(() => (protein.value.target ? Math.min(100, Math.round((protein.value.today / protein.value.target.goal) * 100)) : 0));
-const testsDue = computed(() => due.value.state === 'due' || due.value.state === 'overdue' || due.value.state === 'none');
+/** Der erste Testtag ergibt erst Sinn, wenn jemand ein paar Mal trainiert hat. */
+const FIRST_TESTS_AFTER = 3;
+const showProtein = computed(() => app.settings.showProtein || athlete.daily.some((d) => (d.proteinG ?? 0) > 0));
+const testsDue = computed(() => due.value.state === 'due' || due.value.state === 'overdue' || (due.value.state === 'none' && app.allWorkouts.length >= FIRST_TESTS_AFTER));
 const watch = computed(() => health.offers[0] ?? null);
+const any = computed(() => showProtein.value || matchDue.value || teamDue.value || testsDue.value || !!testDay.value || !!watch.value);
 /** Training von der Uhr: erst RPE wählen, dann speichern. */
 const askRpe = ref(false);
 async function logTraining(rpe: number) {
@@ -34,9 +38,9 @@ function openAthlete() { app.tab = 'Data'; app.dataTab = 'athlete'; }
 </script>
 
 <template>
-  <div class="mt-3 space-y-2" data-test="today-todo">
+  <div v-if="any" class="mt-3 space-y-2" data-test="today-todo">
       <!-- Белок -->
-      <div class="todo-row" data-test="todo-protein">
+      <div v-if="showProtein" class="todo-row" data-test="todo-protein">
           <span class="todo-icon" aria-hidden="true">
               <svg viewBox="0 0 36 36" class="h-9 w-9 -rotate-90"><circle cx="18" cy="18" r="14" class="todo-ring-track" /><circle cx="18" cy="18" r="14" class="todo-ring-fill" :style="{ strokeDasharray: 88, strokeDashoffset: 88 * (1 - proteinPct / 100) }" /></svg>
           </span>

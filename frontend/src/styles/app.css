@@ -607,6 +607,16 @@
 }
 .today-secondary:active { transform: scale(0.97); }
 .section-label { margin-bottom: 0.25rem; font-size: var(--fs-tiny); font-weight: 800; text-transform: var(--label-case); letter-spacing: var(--label-tracking); color: rgb(var(--c-subtle)); }
+/* Start-Fragen: große Antwort-Flächen */
+.onboarding-option {
+  display: flex; width: 100%; min-height: 3.75rem; align-items: center; gap: 14px; border-radius: 1.1rem; padding: 0.75rem 1rem; text-align: left;
+  background: rgb(var(--c-fg) / 0.05); border: var(--border-w) solid rgb(var(--c-fg) / 0.1); transition: transform 0.12s ease;
+}
+.onboarding-option.is-on { border-color: rgb(var(--c-accent-text)); background: rgb(var(--c-accent) / 0.1); }
+.onboarding-option:active { transform: scale(0.985); }
+
+/* Nichts zu tun: auch keine Überschrift "Heute" */
+.today-list > .section-label:only-child { display: none; }
 .start-panel .routine-today, .start-panel .planned-today { margin-top: 0.75rem; }
 /* Дела дня */
 .todo-row { display: flex; min-height: 3.5rem; align-items: center; gap: 12px; border-radius: 1rem; padding: 8px 12px; border: var(--border-w) solid rgb(var(--c-fg) / 0.08); background: rgb(var(--c-fg) / 0.03); }
