@@ -571,6 +571,34 @@ test('exercise choice by zone: several zones -> family -> variant, search and fa
   await context.close();
 });
 
+test('goes well with: reason, details and adding, from the picker and from the running workout', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `pairs_${Date.now()}`);
+  await page.click('[data-test=start-empty]');
+  await page.fill('[data-test=picker-search]', 'bench press');
+  await page.click('[data-info="1"]');
+  const first = page.locator('[data-test=info-pairings] li').first();
+  assert.match(await first.innerText(), /Row[\s\S]*Opposite muscles/);
+  const id = await first.locator('[data-pair]').getAttribute('data-pair');
+  // In der Auswahl: "+" merkt vor, der Vorschlag verschwindet aus der Liste
+  await first.locator('[data-pair-add]').click();
+  await page.waitForSelector(`[data-pair="${id}"]`, { state: 'detached' });
+  await page.click('[data-test=exercise-info] button:has-text("Select")');
+  await page.click('[data-test=picker-add]:has-text("Add 2 exercises")');
+  await page.waitForSelector(`[data-block="${id}"]`);
+  // In der laufenden Einheit: "+" hängt die Übung direkt an, schon Vorhandenes wird nicht vorgeschlagen
+  await page.waitForSelector('[data-test=exercise-info]', { state: 'detached' });
+  await page.click('[data-block="1"] button[aria-haspopup=dialog]');
+  await page.click('[data-test=block-sheet] [role=menuitem] >> nth=0');
+  await page.waitForSelector('[data-test=info-pairings]');
+  assert.equal(await page.locator(`[data-pair="${id}"]`).count(), 0);
+  const next = await page.locator('[data-pair]').first().getAttribute('data-pair');
+  await page.click(`[data-pair-add="${next}"]`);
+  await page.waitForSelector(`[data-block="${next}"]`, { state: 'attached' });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('one tap per set: add exercises, ghost rows are prefilled, repeat last workout reuses every set', async () => {
   const { page, errors, context } = await newPage();
   const token = await register(page, `tap_${Date.now()}`);

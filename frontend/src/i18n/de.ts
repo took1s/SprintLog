@@ -527,6 +527,7 @@ export const de: Messages = {
     run: 'Ausdauerläufe', sprint: 'Sprints', agility: 'Agilität', ballDrill: 'Ballübungen', balance: 'Balance', hipMobility: 'Hüftbeweglichkeit',
     legMobility: 'Beine dehnen', upperMobility: 'Rücken & Schultern mobilisieren', own: 'Meine Übungen',
   },
+  pairing: { title: 'Passt gut zu', opposite: 'Gegenspieler - Sätze lassen sich abwechseln', complete: 'Ergänzt, was hier zu kurz kommt' },
   picker: {
     zoneQuestion: 'Was trainieren wir?',
     replaceKicker: 'Ersetzen',

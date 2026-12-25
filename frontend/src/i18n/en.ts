@@ -526,6 +526,7 @@ export const en = {
     run: 'Endurance runs', sprint: 'Sprints', agility: 'Agility', ballDrill: 'Ball drills', balance: 'Balance', hipMobility: 'Hip mobility',
     legMobility: 'Leg stretches', upperMobility: 'Back & shoulder mobility', own: 'My exercises',
   },
+  pairing: { title: 'Goes well with', opposite: 'Opposite muscles - you can alternate sets', complete: 'Covers what this exercise misses' },
   picker: {
     zoneQuestion: 'What are we training?',
     replaceKicker: 'Replace',

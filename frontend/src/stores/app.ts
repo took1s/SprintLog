@@ -44,6 +44,7 @@ import { useAthleteStore } from './athlete';
 import { useAiStore } from './ai';
 import type { PlannedWorkout } from '../lib/planned';
 import { alternativesFor, type Alternative } from '../lib/alternatives';
+import { pairingsFor, type Pairing } from '../lib/pairings';
 import { isHomeFriendly } from '../lib/exerciseMeta';
 import { groupByZone, zonesOf, type FamilyKey, type Zone } from '../lib/exerciseZones';
 import { hasSchedule, isTeamDay, kindOf, nextDayOf, weekdayOf, type Schedule } from '../lib/schedule';
@@ -1935,6 +1936,12 @@ export const useAppStore = defineStore('app', () => {
     }));
   });
 
+  /** "Passt gut zu ...": was schon in der Einheit oder in der Auswahl steckt, wird nicht noch einmal vorgeschlagen. */
+  function pairingsOf(exercise: Exercise): Pairing[] {
+    const exclude = new Set([...workoutBlocks.value.map((b) => b.exercise.id), ...(picker.value.open ? picker.value.selected : [])]);
+    return pairingsFor(exercise, exercises.value, { exclude, used: (x) => usage.value.get(`id:${x}`) ?? 0 });
+  }
+
   /** "+" im Katalog: Übung als Block in die Einheit (startet sie bei Bedarf). */
   function addFromCatalog(ex: Exercise) {
     addExercises([ex.id]);
@@ -3119,7 +3126,7 @@ export const useAppStore = defineStore('app', () => {
     pendingCount, failedCount, syncState,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,
     sessionActive, hasSets, isEditing, finishLoad, sessionElapsed, sessionGroups, sessionSummary,
-    workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerGroups, togglePickerZone, pickerMuscles, searchExercises,
+    workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerGroups, togglePickerZone, pairingsOf, pickerMuscles, searchExercises,
     exerciseInfo, openExerciseInfo, closeExerciseInfo, holdTimer, startHold, closeHoldTimer, logHold,
     lastLogged, rpePrompt, completeBlock, reopenBlock, setSetRpe, dismissRpePrompt, deleteSessionSet,
     setSchedule, todayPlan, recovery, sessionRecovery, startLine, summary, closeSummary, coach, planBuilder, planChoices, openPlanBuilder, startPlanChoice,

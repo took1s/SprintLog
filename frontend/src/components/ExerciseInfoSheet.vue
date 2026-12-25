@@ -5,6 +5,8 @@ import { storeToRefs } from 'pinia';
 import { t } from '@/i18n';
 import { exerciseName, muscleName } from '@/i18n/content';
 import { useAppStore } from '@/stores/app';
+import { useUiStore } from '@/stores/ui';
+import type { Exercise } from '@/types';
 import { useGoalsStore } from '@/stores/goals';
 import { techniqueFor } from '@/lib/figure';
 import { metaFor } from '@/lib/exerciseMeta';
@@ -16,8 +18,9 @@ import { vSheetDrag } from '@/lib/gestures';
 
 const app = useAppStore();
 const goals = useGoalsStore();
+const ui = useUiStore();
 const { exerciseInfo, picker, records, workoutBlocks } = storeToRefs(app);
-const { closeExerciseInfo, exerciseFor, lastSetLabel, togglePicked } = app;
+const { closeExerciseInfo, exerciseFor, addExercises, lastSetLabel, openExerciseInfo, pairingsOf, togglePicked } = app;
 
 const ex = computed(() => (exerciseInfo.value ? exerciseFor(exerciseInfo.value.id) : null));
 const technique = computed(() => {
@@ -47,6 +50,17 @@ function pick() {
   togglePicked(ex.value.id);
   if (!selected.value) return;
   closeExerciseInfo();
+}
+
+/** "Passt gut zu ...". Beim Ersetzen und über fremden Fenstern (Tests, Coach) wäre ein zweites Hinzufügen verwirrend. */
+const pairings = computed(() => (ex.value && exerciseInfo.value?.source !== 'overlay' && picker.value.replaceFor == null ? pairingsOf(ex.value) : []));
+/** Bei offener Auswahl nur vormerken, sonst direkt in die Einheit. */
+function addPairing(e: Exercise) {
+  if (picker.value.open) togglePicked(e.id);
+  else {
+    addExercises([e.id]);
+    ui.toast(t('workout.toast.added', { name: exerciseName(e) }), 'success');
+  }
 }
 
 function goal() {
@@ -111,6 +125,22 @@ function goal() {
                           <dd class="min-w-0 flex-1 font-semibold text-white">{{ row.value }}</dd>
                       </div>
                   </dl>
+
+                  <!-- Feste Regeln (lib/pairings.ts), keine KI -->
+                  <template v-if="pairings.length">
+                      <h3 class="mb-1 mt-5 text-tiny font-bold caps text-slate-400 tracking-label">{{ t('pairing.title') }}</h3>
+                      <ul data-test="info-pairings">
+                          <li v-for="p in pairings" :key="p.exercise.id" class="flex items-center gap-1">
+                              <button type="button" @click="openExerciseInfo(p.exercise.id, exerciseInfo!.source)" :data-pair="p.exercise.id" class="min-h-[2.75rem] min-w-0 flex-1 rounded-xl py-2 text-left hover:bg-white/5">
+                                  <span class="line-clamp-2 break-words font-bold leading-snug text-white">{{ exerciseName(p.exercise) }}</span>
+                                  <span class="block text-xs text-slate-400">{{ t(`pairing.${p.reason}`) }}</span>
+                              </button>
+                              <button type="button" @click="addPairing(p.exercise)" :data-pair-add="p.exercise.id" class="catalog-add flex-shrink-0" :aria-label="t('catalog.addToWorkout', { name: exerciseName(p.exercise) })">
+                                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+                              </button>
+                          </li>
+                      </ul>
+                  </template>
 
                   <!-- Eigene Werte -->
                   <h3 class="mb-2 mt-5 text-tiny font-bold caps text-slate-400 tracking-label">{{ t('info.yourNumbers') }}</h3>

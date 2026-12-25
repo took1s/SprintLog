@@ -533,6 +533,7 @@ export const ru: Messages = {
     run: 'Бег на выносливость', sprint: 'Спринты', agility: 'Ловкость', ballDrill: 'Упражнения с мячом', balance: 'Баланс', hipMobility: 'Подвижность таза',
     legMobility: 'Растяжка ног', upperMobility: 'Подвижность спины и плеч', own: 'Мои упражнения',
   },
+  pairing: { title: 'Хорошо сочетается с', opposite: 'Противоположные мышцы - подходы можно чередовать', complete: 'Дополняет то, что здесь почти не работает' },
   picker: {
     zoneQuestion: 'Что тренируем?',
     replaceKicker: 'Заменить',
