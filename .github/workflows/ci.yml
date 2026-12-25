@@ -93,6 +93,8 @@ jobs:
         run: python3 .github/scripts/test_npgsql_to_pgenv.py
       - name: Waiting for PostgreSQL (backup restore test)
         run: bash .github/scripts/test_wait_for_postgres.sh
+      - name: Row counts independent of server collation (backup restore test)
+        run: bash .github/scripts/test_count_rows.sh
 
   docker:
     name: Docker image
