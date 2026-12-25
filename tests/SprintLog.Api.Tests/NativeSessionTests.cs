@@ -98,8 +98,10 @@ public class NativeSessionTests
         await HttpAssert.StatusAsync(HttpStatusCode.Unauthorized, await RefreshAsync(app, body.RefreshToken));
     }
 
-    [Fact]
-    public async Task Cors_preflight_allows_the_app_origin_only()
+    [Theory]
+    [InlineData(Origin)]
+    [InlineData("https://localhost")] // Android
+    public async Task Cors_preflight_allows_the_app_origin_only(string appOrigin)
     {
         var client = _factory.CreateClient(new() { HandleCookies = false });
 
@@ -112,9 +114,9 @@ public class NativeSessionTests
             return await client.SendAsync(request);
         }
 
-        var allowed = await Preflight(Origin);
+        var allowed = await Preflight(appOrigin);
         Assert.True(allowed.Headers.TryGetValues("Access-Control-Allow-Origin", out var origins));
-        Assert.Equal(Origin, Assert.Single(origins!));
+        Assert.Equal(appOrigin, Assert.Single(origins!));
         Assert.False(allowed.Headers.Contains("Access-Control-Allow-Credentials"));
 
         var foreign = await Preflight("https://evil.example");
