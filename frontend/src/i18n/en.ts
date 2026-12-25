@@ -1699,6 +1699,7 @@ export const en = {
       ai_unavailable: 'The AI is not reachable right now - try again later.',
       ai_bad_plan: 'The suggested plan was not usable - try again.',
       ai_empty: 'No answer came back - try again.',
+      ai_refused: 'The coach can’t answer this. Try asking it differently.',
       ai_timeout: 'The answer took too long - try again or ask a shorter question.',
       offline: 'No connection - the AI coach needs internet.',
       unknown: 'Something went wrong - try again.',

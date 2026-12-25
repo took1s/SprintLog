@@ -98,7 +98,7 @@ public static partial class AiEndpoints
         var system = CoachSystem(profile, remembered, await tools.PlanningPromptAsync(userId, ct), input.Context, input.Locale, deep, time) + (live is null ? string.Empty : LiveWorkoutBlock(live));
         var model = deep ? options.Value.DeepModel : options.Value.Model;
         var run = await RunAsync(ai, tools, userId, model, system, messages, live is null ? AiTools.ChatTools : AiTools.LiveWorkoutTools,
-            deep ? 6000 : 2500, deep ? 8 : 5, null, logs, ct);
+            deep ? 12000 : 6000, deep ? 8 : 5, null, logs, ct);
         var answer = string.IsNullOrWhiteSpace(run.Text) ? throw new AiException("ai_empty", HttpStatusCode.BadGateway) : run.Text;
         return Results.Ok(new AiAskResponse(answer, quota.Remaining(userId, limit), run.Actions, tools.MemoryChanges, tools.ExercisesAdded));
     }
@@ -140,7 +140,7 @@ public static partial class AiEndpoints
             var messages = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = request.ToString() });
             var remembered = await memory.PromptTextAsync(userId, ct);
             var run = await RunAsync(ai, tools, userId, options.Value.DeepModel, PlanSystem(profile, remembered, await tools.PlanningPromptAsync(userId, ct), input.Context, catalogText.ToString(), input.Locale, time),
-                messages, AiTools.DataTools.Append(AiTools.ProposeProgramTool).ToList(), 8000, 6, AiTools.ProposeProgram, logs, ct);
+                messages, AiTools.DataTools.Append(AiTools.ProposeProgramTool).ToList(), 16000, 6, AiTools.ProposeProgram, logs, ct);
             if (run.Final is not { } json) throw new AiException("ai_bad_plan", HttpStatusCode.BadGateway);
 
             var (program, summary) = AiTools.Sanitize(json, catalog.ToDictionary(e => e.Id, e => e.TrackingType), a.DaysPerWeek);
@@ -173,7 +173,7 @@ public static partial class AiEndpoints
             var messages = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = focus + " Use the tools to get exact numbers, then call submit_report." });
             var remembered = await memory.PromptTextAsync(userId, ct);
             var run = await RunAsync(ai, tools, userId, options.Value.DeepModel, AnalysisSystem(profile, remembered, await tools.PlanningPromptAsync(userId, ct), input.Context, input.Locale, time),
-                messages, AiTools.DataTools.Append(AiTools.SubmitReportTool).ToList(), 6000, 8, AiTools.SubmitReport, logs, ct);
+                messages, AiTools.DataTools.Append(AiTools.SubmitReportTool).ToList(), 12000, 8, AiTools.SubmitReport, logs, ct);
             if (run.Final is not { } report) throw new AiException("ai_empty", HttpStatusCode.BadGateway);
             return Results.Ok(new AiAnalysisResponse(JsonSerializer.SerializeToNode(report)!.AsObject(), time.GetUtcNow().UtcDateTime, quota.Remaining(userId, limit)));
         }
@@ -224,8 +224,10 @@ public static partial class AiEndpoints
             for (var i = 0; i < missing.Count; i++) list.Append(i).Append(": ").Append(missing[i].Replace('\n', ' ')).Append('\n');
             var messages = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = "<texts>\n" + list + "</texts>" });
             var tools = new List<AiTool> { SubmitTranslationsTool };
-            var response = await ai.CompleteAsync(new AiRequest(options.Value.Model, TranslateSystem, messages, 4000, tools,
-                new JsonObject { ["type"] = "tool", ["name"] = SubmitTranslationsTool.Name }), ct);
+            // Erzwungene Werkzeuge nimmt nur Haiku an (siehe RunAsync); andere Modelle folgen der Anweisung im System-Prompt
+            var force = options.Value.Model.Contains("haiku", StringComparison.OrdinalIgnoreCase)
+                ? new JsonObject { ["type"] = "tool", ["name"] = SubmitTranslationsTool.Name } : null;
+            var response = await CompleteAsync(ai, new AiRequest(options.Value.Model, TranslateSystem, messages, 12000, tools, force), ct);
             if (response.ToolUses.FirstOrDefault(u => u.Name == SubmitTranslationsTool.Name) is not { } use
                 || !use.Input.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
                 throw new AiException("ai_empty", HttpStatusCode.BadGateway);
@@ -287,10 +289,27 @@ public static partial class AiEndpoints
     internal const string EmptyAnswerNudge =
         "You ended your turn without writing anything. Write your final answer to the athlete now, based on the data you already have. No more tool calls.";
 
+    /// <summary>Wie oft um das Abschluss-Werkzeug gebeten wird, bevor die Anfrage als gescheitert gilt.</summary>
+    private const int MaxFinalAsks = 2;
+
+    internal static string FinalToolNudge(string tool) =>
+        $"Call the {tool} tool now with the complete result, based on the data you already have. Do not answer in text and do not call any other tool.";
+
+    private const string CutOffToolCall =
+        "Error: this tool call was cut off at the output limit and was NOT executed. Call the tool again with a shorter, complete input.";
+
+    /// <summary>Lehnt das Modell ab (HTTP 200, stop_reason "refusal"), ist der Inhalt unbrauchbar und Wiederholen hilft nicht.</summary>
+    private static async Task<AiResponse> CompleteAsync(IAiClient ai, AiRequest request, CancellationToken ct)
+    {
+        var response = await ai.CompleteAsync(request, ct);
+        return response.StopReason == "refusal" ? throw new AiException("ai_refused", HttpStatusCode.BadGateway) : response;
+    }
+
     /// <summary>
     /// Ruft das Modell auf, führt angeforderte Werkzeuge aus und schickt die Ergebnisse zurück - bis eine Antwort ohne Werkzeug
     /// kommt, das Abschluss-Werkzeug (<paramref name="finalTool"/>) aufgerufen wurde oder die Schrittzahl erreicht ist.
-    /// Im letzten Schritt (oder nach <see cref="AnswerBudget"/>) wird die Antwort erzwungen, damit nie eine halbe Antwort zurückkommt.
+    /// Im letzten Schritt (oder nach <see cref="AnswerBudget"/>) wird die Antwort verlangt, damit nie eine halbe Antwort zurückkommt.
+    /// Das Abschluss-Werkzeug wird dabei per Nachricht erbeten, nicht per tool_choice: Sonnet 5.5 lehnt "tool"/"any" mit 400 ab.
     /// </summary>
     internal static async Task<RunResult> RunAsync(IAiClient ai, AiTools tools, int userId, string model, string system, JsonArray messages,
         IReadOnlyList<AiTool> toolList, int maxTokens, int maxSteps, string? finalTool, ILoggerFactory logs, CancellationToken ct, TimeProvider? clock = null)
@@ -302,13 +321,19 @@ public static partial class AiEndpoints
         AiResponse? last = null;
         var cardChecked = false;
         var nudged = false;
-        for (var step = 0; step < maxSteps; step++)
+        var finalAsks = 0;
+        var askForFinal = false;
+        for (var step = 0; step < maxSteps + (finalTool is null ? 0 : MaxFinalAsks); step++)
         {
-            var lastStep = step == maxSteps - 1 || clock.GetElapsedTime(started) > AnswerBudget;
-            JsonObject? choice = lastStep
-                ? finalTool is null ? new JsonObject { ["type"] = "none" } : new JsonObject { ["type"] = "tool", ["name"] = finalTool }
-                : null;
-            last = await ai.CompleteAsync(new AiRequest(model, system, messages, maxTokens, toolList, choice), ct);
+            var lastStep = step >= maxSteps - 1 || clock.GetElapsedTime(started) > AnswerBudget;
+            JsonObject? choice = lastStep && finalTool is null ? new JsonObject { ["type"] = "none" } : null;
+            if (finalTool is not null && (lastStep || askForFinal))
+            {
+                if (finalAsks == MaxFinalAsks) break;
+                finalAsks++;
+                messages.Add(new JsonObject { ["role"] = "user", ["content"] = FinalToolNudge(finalTool) });
+            }
+            last = await CompleteAsync(ai, new AiRequest(model, system, messages, maxTokens, toolList, choice), ct);
 
             // Leere Antwort (bekanntes Verhalten nach Werkzeug-Ergebnissen, stop_reason end_turn): die leere Antwort NICHT
             // zurückschicken (die API lehnt leere Nachrichten ab, und das Modell bliebe "fertig"), sondern einmal in einer
@@ -319,16 +344,32 @@ public static partial class AiEndpoints
                 if (nudged) break;
                 nudged = true;
                 messages.Add(new JsonObject { ["role"] = "user", ["content"] = EmptyAnswerNudge });
-                last = await ai.CompleteAsync(new AiRequest(model, system, messages, maxTokens, toolList, new JsonObject { ["type"] = "none" }), ct);
+                last = await CompleteAsync(ai, new AiRequest(model, system, messages, maxTokens, toolList, new JsonObject { ["type"] = "none" }), ct);
                 if (string.IsNullOrWhiteSpace(last.RawText))
                 {
                     log.LogWarning("AI answer still empty after the nudge");
                     break;
                 }
             }
-            messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = last.Content.DeepClone() });
+            if (last.Content.Count > 0) messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = last.Content.DeepClone() });
 
             var uses = last.ToolUses;
+            // Am Token-Limit abgeschnitten: der letzte Werkzeug-Aufruf kann unvollständig sein -> keinen ausführen
+            if (uses.Count > 0 && last.StopReason == "max_tokens")
+            {
+                log.LogWarning("AI tool call hit max_tokens (step {Step})", step + 1);
+                messages.Add(new JsonObject { ["role"] = "user", ["content"] = new JsonArray(uses.Select(u => (JsonNode)new JsonObject
+                {
+                    ["type"] = "tool_result", ["tool_use_id"] = u.Id, ["content"] = CutOffToolCall, ["is_error"] = true,
+                }).ToArray()) });
+                continue;
+            }
+            if (uses.Count == 0 && finalTool is not null)
+            {
+                // Bericht/Plan als Text statt über das Werkzeug: in der nächsten Runde darum bitten
+                askForFinal = true;
+                continue;
+            }
             if (finalTool is not null && uses.FirstOrDefault(u => u.Name == finalTool) is { } done)
                 return new RunResult(last, actions, done.Input, last.Text);
             // Ehrlichkeit: Karte behauptet, aber keine erzeugt -> einmal nachfragen (Werkzeug aufrufen oder Text korrigieren)
@@ -347,7 +388,7 @@ public static partial class AiEndpoints
                 {
                     log.LogInformation("AI answer hit max_tokens - continuing ({Step})", i + 1);
                     messages.Add(new JsonObject { ["role"] = "user", ["content"] = "Continue exactly where you stopped, mid-sentence if needed. No repetition, no preamble." });
-                    last = await ai.CompleteAsync(new AiRequest(model, system, messages, maxTokens, toolList, new JsonObject { ["type"] = "none" }), ct);
+                    last = await CompleteAsync(ai, new AiRequest(model, system, messages, maxTokens, toolList, new JsonObject { ["type"] = "none" }), ct);
                     messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = last.Content.DeepClone() });
                     text += last.RawText;
                 }

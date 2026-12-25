@@ -1700,6 +1700,7 @@ export const de: Messages = {
       ai_unavailable: 'Die KI ist gerade nicht erreichbar - später nochmal versuchen.',
       ai_bad_plan: 'Der vorgeschlagene Plan war nicht brauchbar - nochmal versuchen.',
       ai_empty: 'Es kam keine Antwort - nochmal versuchen.',
+      ai_refused: 'Darauf kann der Coach nicht antworten. Formuliere die Frage anders.',
       ai_timeout: 'Die Antwort hat zu lange gedauert - nochmal versuchen oder kürzer fragen.',
       offline: 'Keine Verbindung - der KI-Coach braucht Internet.',
       unknown: 'Etwas ist schiefgelaufen - nochmal versuchen.',
