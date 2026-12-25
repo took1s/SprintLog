@@ -41,8 +41,8 @@ it('Kürzen nur, wenn danach Zeit bleibt', () => {
 
 describe('Halten (Planke)', () => {
   function plank(target = 30) {
-    app.exercises = [{ id: 1, name: 'Plank', category: 'Gym', muscleGroup: 'Core', trackingType: 'Time' }] as unknown as typeof app.exercises;
-    app.holdTimer = { exerciseId: 1, target, startedAt: Date.now(), pausedAt: null, pausedMs: 0, sides: 1, side: 1, lead: 3, firstSide: null };
+    app.exercises = [{ id: 47, name: 'Plank', category: 'Gym', muscleGroup: 'Core', trackingType: 'Time' }] as unknown as typeof app.exercises;
+    app.holdTimer = { exerciseId: 47, target, startedAt: Date.now(), pausedAt: null, pausedMs: 0, sides: 1, side: 1, lead: 3, firstSide: null };
     return mount(HoldTimer);
   }
   const clock = (w: ReturnType<typeof plank>) => w.get('[data-test=hold-clock]').text();
@@ -70,6 +70,7 @@ describe('Halten (Planke)', () => {
     await pass(13_000);
     await w.get('[data-test=hold-cancel]').trigger('click');
     expect(app.holdTimer).toBeNull();
+    expect(useUiStore().toasts.at(-1)!.message).toBe('Plank: timer closed'); // eindeutig neben "Rest timer closed"
     await pass(4_000);
     await undo();
     expect(clock(w)).toBe('0:20');
@@ -80,7 +81,7 @@ describe('Halten (Planke)', () => {
   it('inzwischen läuft ein neuer Timer: Zurückholen überschreibt ihn nicht', async () => {
     const w = plank();
     app.cancelHold();
-    app.holdTimer = { exerciseId: 1, target: 60, startedAt: Date.now(), pausedAt: null, pausedMs: 0, sides: 1, side: 1, lead: 3, firstSide: null };
+    app.holdTimer = { exerciseId: 47, target: 60, startedAt: Date.now(), pausedAt: null, pausedMs: 0, sides: 1, side: 1, lead: 3, firstSide: null };
     await undo();
     expect(app.holdTimer!.target).toBe(60);
     w.unmount();

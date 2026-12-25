@@ -430,6 +430,8 @@ export const de: Messages = {
     minusShort: '−15 s',
     plusShort: '+15 s',
     closed: 'Timer geschlossen',
+    restClosed: 'Pausentimer geschlossen',
+    closedFor: '{name}: Timer geschlossen',
     restore: 'Zurückholen',
     minus: 'Minus 15 Sekunden',
     plus: 'Plus 15 Sekunden',

@@ -429,6 +429,8 @@ export const en = {
     minusShort: '−15 s',
     plusShort: '+15 s',
     closed: 'Timer closed',
+    restClosed: 'Rest timer closed',
+    closedFor: '{name}: timer closed',
     restore: 'Bring back',
     minus: 'Minus 15 seconds',
     plus: 'Plus 15 seconds',

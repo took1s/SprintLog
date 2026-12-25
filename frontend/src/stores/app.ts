@@ -1689,7 +1689,8 @@ export const useAppStore = defineStore('app', () => {
     if (!h) return;
     const pausedAt = h.pausedAt ?? Date.now();
     holdTimer.value = null;
-    toast(t('timer.closed'), 'info', { label: t('timer.restore'), run: () => { if (!holdTimer.value && user.value) holdTimer.value = { ...h, pausedAt }; } });
+    // Mit Namen: sonst stehen bei geschlossener Pause + Planke zwei gleiche Meldungen übereinander
+    toast(t('timer.closedFor', { name: trExerciseName(exerciseFor(h.exerciseId)) }), 'info', { label: t('timer.restore'), run: () => { if (!holdTimer.value && user.value) holdTimer.value = { ...h, pausedAt }; } });
   }
   /** Zielzeit ändern (auch pausiert). */
   function adjustHold(delta: number) {
@@ -2768,7 +2769,7 @@ export const useAppStore = defineStore('app', () => {
     const old = timer.value;
     if (!old.endAt) return;
     stopTimer();
-    toast(t('timer.closed'), 'info', { label: t('timer.restore'), run: () => {
+    toast(t('timer.restClosed'), 'info', { label: t('timer.restore'), run: () => {
       if (timer.value.endAt || !user.value) return; // inzwischen läuft die nächste Pause
       timer.value = old;
       persistTimer();

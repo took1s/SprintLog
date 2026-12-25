@@ -798,7 +798,7 @@ test('gym extras: comma decimals, drag & drop order, hold timer for planks, repl
   await page.click('[data-test=hold-plus]');
   await page.click('[data-test=hold-cancel]');
   await page.waitForSelector('[data-test=hold-timer]', { state: 'detached' });
-  await page.click('[data-test=toast-action]');
+  await page.click('[role=status]:has-text("Plank: timer closed") [data-test=toast-action]');
   await page.click('[data-test=hold-timer] button:has-text("Resume")');
   await page.waitForTimeout(4600);
   assert.match(await page.textContent('[data-test=hold-timer]'), /of 45 s/);

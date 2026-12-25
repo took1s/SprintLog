@@ -436,6 +436,8 @@ export const ru: Messages = {
     minusShort: '−15 с',
     plusShort: '+15 с',
     closed: 'Таймер закрыт',
+    restClosed: 'Отдых закрыт',
+    closedFor: '{name}: таймер закрыт',
     restore: 'Вернуть',
     minus: 'Минус 15 секунд',
     plus: 'Плюс 15 секунд',
