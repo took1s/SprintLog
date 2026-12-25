@@ -37,9 +37,11 @@ describe('without football', () => {
     expect(w.find('[data-test=log-match]').exists()).toBe(true); // nie gefragt = Fußball
     onboarding.setSport('gym');
     await nextTick();
-    expect(w.find('[data-test=area-switch]').exists()).toBe(false);
     expect(w.find('[data-test=log-match]').exists()).toBe(false);
+    expect(w.find('[data-test=log-team]').exists()).toBe(false);
     expect(app.area).toBe('Gym');
+    await w.get('[data-test=open-catalog]').trigger('click');
+    expect(w.find('[data-test=area-switch]').exists()).toBe(false);
     onboarding.setSport('football');
     await nextTick();
     expect(w.find('[data-test=area-switch]').exists()).toBe(true);

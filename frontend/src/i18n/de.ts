@@ -1300,7 +1300,7 @@ export const de: Messages = {
     count: '{n} von {total}', back: 'Zurück', next: 'Weiter', finish: 'Beenden',
     repeat: 'Rundgang zeigen', repeatHint: 'Der Coach zeigt dir in einer Minute die wichtigsten Tasten',
     start: { title: 'Hier startet dein Training', text: 'Eine Taste für jeden Tag. Mit Plan öffnet sich der richtige Tag, ohne Plan ein freies Training.' },
-    log: { title: 'Übung hinzufügen, Sätze abhaken', text: 'Das Plus fügt eine Übung hinzu. Nach dem Satz tippst du auf den Haken neben Gewicht und Wdh. - gespeichert, auch ohne Internet.' },
+    log: { title: 'Loslegen und Sätze abhaken', text: 'Die Hantelscheibe startet dein Training. Nach dem Satz den Haken neben Gewicht und Wdh. antippen - er ist gespeichert, auch ohne Netz.' },
     plan: { title: 'Hier ist deine Woche', text: 'Wähle einen fertigen Plan und deine Trainingstage. Auf „Start“ siehst du immer, was heute dran ist.' },
     progress: { title: 'Fragen? Ruf den Coach', text: 'Du findest ihn auf jedem Bildschirm. Und hier unter „Daten“ sammeln sich Verlauf, Rekorde und Fortschritt.' },
     progressSolo: 'Hier unter „Daten“ sammeln sich Verlauf, Rekorde und Fortschritt.', progressSoloTitle: 'Hier siehst du, wie du besser wirst',
@@ -1339,6 +1339,9 @@ export const de: Messages = {
     planTomorrow: 'Morgen laut Plan',
     planOn: '{date} laut Plan',
     repeat: 'Letztes wiederholen',
+    quick: { repeat: 'Nochmal', empty: 'Leer', emptyFull: 'Leeres Training', match: 'Spiel', team: 'Team', teamToday: 'heute', teamLogged: 'erfasst' },
+    find: 'Übung finden',
+    usually: 'Meist etwa {n} Min.',
   },
   appearance: {
     title: 'Darstellung',

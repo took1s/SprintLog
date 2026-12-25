@@ -11,7 +11,6 @@ import WorkoutView from '@/components/workout/WorkoutView.vue';
 import StartPanel from '@/components/workout/StartPanel.vue';
 import TrainingStart from '@/components/workout/TrainingStart.vue';
 import ExercisePicker from '@/components/workout/ExercisePicker.vue';
-import ExerciseCatalog from '@/components/ExerciseCatalog.vue';
 import SessionBar from '@/components/SessionBar.vue';
 import FinishModal from '@/components/FinishModal.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -149,13 +148,9 @@ watch(() => reminders.focus, (f) => {
       <!-- Kein animierter Tabwechsel: Transform/Opacity über den ganzen Katalog brachte Safari auf dem iPhone zum Absturz. -->
       <StartPanel v-if="tab === 'Home'" />
       <section v-else-if="tab === 'Training'">
-        <!-- Läuft eine Einheit: Blöcke mit Sätzen. Sonst: Gym/Platz, Einstieg + Katalog zum Stöbern. -->
+        <!-- Läuft eine Einheit: Blöcke mit Sätzen. Sonst: Einstieg, der Katalog öffnet sich von dort. -->
         <WorkoutView v-if="sessionActive" />
-        <template v-else>
-          <TrainingStart />
-          <h2 class="section-label mb-3 mt-8">{{ t('catalog.title') }}</h2>
-          <ExerciseCatalog />
-        </template>
+        <TrainingStart v-else />
       </section>
       <PlanView v-else-if="tab === 'Plan'" :class="{ 'pb-28': app.sessionActive }" />
       <DataView v-else-if="tab === 'Data'" />
