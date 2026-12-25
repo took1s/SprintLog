@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // «Данные»: Kacheln (DataTiles.vue), dahinter je Thema eine ganze Seite im selben Bereich - wie bei «План».
 // Welche Seite offen ist, steht im Store: Ringe, Rekorde, «gespeichert» usw. springen direkt dorthin.
-import { computed, defineAsyncComponent, nextTick, onMounted, useTemplateRef, watch, type Component } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch, type Component } from 'vue';
 import { storeToRefs } from 'pinia';
 import { t } from '@/i18n';
 import { useAppStore, type DataPage } from '@/stores/app';
@@ -47,9 +47,11 @@ const PAGES: Record<DataPage, Page> = {
 const app = useAppStore();
 const ai = useAiStore();
 const { allWorkouts, dataPage, loadingHistory, tab } = storeToRefs(app);
+let preload = 0;
+onBeforeUnmount(() => window.clearTimeout(preload));
 onMounted(() => {
   if (!ai.status) void ai.loadStatus();
-  window.setTimeout(() => { for (const load of Object.values(loaders)) void load().catch(() => undefined); }, 1200);
+  preload = window.setTimeout(() => { for (const load of Object.values(loaders)) void load().catch(() => undefined); }, 1200);
 });
 
 /** Die Analyse gibt es nur, wenn der Server einen API-Key hat. */
