@@ -27,28 +27,38 @@ adb install "$APK"
 adb logcat -c
 adb shell am start -W -n "$APP/.MainActivity"
 
-# Anmeldeseite muss sichtbar sein: Eingabefeld in der WebView
-loaded=false
-for _ in $(seq 1 30); do
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 || true
-  if grep -q 'android.widget.EditText' "$OUT/ui.xml" 2>/dev/null; then loaded=true; break; fi
-  sleep 3
-done
+# Anmeldeseite muss geladen sein: Eingabefeld in der WebView, Brücke zur App da
+pid=$(adb shell pidof "$APP" | tr -d '\r')
+[ -n "$pid" ] || { echo "::error::Die App läuft nicht"; exit 1; }
+adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid"
+page() { node .github/scripts/android_page.mjs "$1"; }
+if ! page wait; then
+  adb exec-out screencap -p > "$OUT/light.png"
+  page errors || true
+  adb logcat -d | grep -iE "Capacitor|chromium|AndroidRuntime|sprintlog" | tail -60 || true
+  echo "::error::Die Oberfläche ist auf dem Emulator nicht erschienen"; exit 1
+fi
 adb exec-out screencap -p > "$OUT/light.png"
-[ "$loaded" = true ] || { echo "::error::Die Oberfläche ist auf dem Emulator nicht erschienen"; exit 1; }
 
 adb shell cmd uimode night yes
 sleep 4
 adb exec-out screencap -p > "$OUT/dark.png"
+page state
 
-# Zurück-Taste: App geht in den Hintergrund, der Prozess lebt weiter
-pid=$(adb shell pidof "$APP" | tr -d '\r')
+# Zurück-Taste mit offenem Fenster: schließt nur das Fenster, die App bleibt vorne
+in_front() { adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity:' | grep "$APP" > /dev/null; }
+page open | grep -q '"dialogs":1'
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+page state | grep -q '"dialogs":0' || { echo "::error::Zurück hat das Fenster nicht geschlossen"; exit 1; }
+in_front || { echo "::error::Zurück mit offenem Fenster hat die App verlassen"; exit 1; }
+
+# Zurück-Taste ohne Fenster: App geht in den Hintergrund, der Prozess lebt weiter
 adb shell input keyevent KEYCODE_BACK
 sleep 3
 adb exec-out screencap -p > "$OUT/after-back.png"
 [ -n "$pid" ] && [ "$(adb shell pidof "$APP" | tr -d '\r')" = "$pid" ] || { echo "::error::Die App wurde durch Zurück beendet"; exit 1; }
-if adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity:' | grep -q "$APP"; then
+if in_front; then
   echo "::error::Zurück ohne offenes Fenster hat die App nicht in den Hintergrund gelegt"; exit 1
 fi
 

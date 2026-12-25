@@ -6,9 +6,9 @@ name: Android
 on:
   push:
     branches: [main, "feature/**"]
-    paths: ["frontend/**", "android/**", "capacitor.config.ts", "package.json", "package-lock.json", ".github/workflows/android.yml", ".github/scripts/android_smoke.sh"]
+    paths: ["frontend/**", "android/**", "capacitor.config.ts", "package.json", "package-lock.json", ".github/workflows/android.yml", ".github/scripts/android_*"]
   pull_request:
-    paths: ["frontend/**", "android/**", "capacitor.config.ts", "package.json", "package-lock.json", ".github/workflows/android.yml", ".github/scripts/android_smoke.sh"]
+    paths: ["frontend/**", "android/**", "capacitor.config.ts", "package.json", "package-lock.json", ".github/workflows/android.yml", ".github/scripts/android_*"]
   workflow_dispatch:
 
 permissions:
