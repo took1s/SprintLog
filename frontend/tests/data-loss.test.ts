@@ -239,10 +239,11 @@ describe('Schmerzwerte von zwei Geräten', () => {
     await tick();
     s.setPain(ID, 3, y);
     release();
-    await tick(); await tick(); await tick();
+    await vi.waitFor(() => expect(puts).toHaveLength(2)); // feste Anzahl Ticks reichte auf langsamen CI-Rechnern nicht immer
+    await tick(); await tick(); // Antwort verarbeiten
     expect(puts[1]!.body.painChanges).toEqual([{ day: y, level: 3 }]);
     s.setCount(ID, 1, d);
-    await tick(); await tick();
+    await vi.waitFor(() => expect(puts).toHaveLength(3));
     expect(puts[2]!.body.painChanges).toEqual([]);
   });
 

@@ -51,19 +51,18 @@ onBeforeUnmount(() => { document.removeEventListener('focusin', onFocusIn); docu
   <header class="app-header">
       <h1 class="app-title display" :class="{ 'is-long': title.length > 7 }" data-test="app-title">{{ title }}</h1>
       <div class="flex flex-shrink-0 items-center gap-2">
-          <!-- Synchron: ein ruhiger Punkt. Offen/offline/Fehler: Text - Antippen sendet sofort. -->
+          <!-- Synchron: ein ruhiger Punkt. Offen/offline/Fehler: Text unter dem Titel, damit dieser ganz lesbar bleibt - Antippen sendet sofort. -->
           <component :is="pendingCount ? 'button' : 'span'" :type="pendingCount ? 'button' : undefined"
                 @click="pendingCount && !syncing ? syncNow() : undefined"
                 class="sync-pill" :class="`is-${syncState.tone}`" data-test="sync-pill"
                 :title="pendingCount ? t('sync.tapToSync') : online ? t('sync.connected') : t('sync.disconnected')"
                 :aria-label="pendingCount ? `${syncState.label} - ${t('sync.tapToSync')}` : undefined">
               <span class="h-1.5 w-1.5 rounded-full bg-current" :class="{ 'animate-pulse': syncing || !online }"></span>
-              <span :class="syncState.tone === 'green' ? 'sr-only' : ''">{{ syncState.label }}</span>
+              <span :class="syncState.tone === 'green' ? 'sr-only' : 'sync-text'">{{ syncState.label }}</span>
           </component>
-          <!-- Coach: Trillerpfeife + Name - immer erreichbar, auf jedem Bereich -->
-          <button v-if="ai.enabled" type="button" class="coach-pill" :aria-label="t('ai.open')" data-test="coach-ask" @click="ai.openChat()">
-              <AppIcon name="coach" class="h-5 w-5" />
-              <span>{{ t('nav.coach') }}</span>
+          <!-- Coach: Trillerpfeife - immer erreichbar, auf jedem Bereich; der Name steht für Screenreader im aria-label -->
+          <button v-if="ai.enabled" type="button" class="header-btn is-coach" :aria-label="t('ai.open')" :title="t('ai.open')" data-test="coach-ask" @click="ai.openChat()">
+              <AppIcon name="coach" class="h-[22px] w-[22px]" />
           </button>
           <button type="button" class="header-btn" :aria-label="t('nav.settings')" @click="openSettings">
               <AppIcon name="settings" class="h-[22px] w-[22px]" />

@@ -183,8 +183,8 @@
   .chip-idle { @apply glass-panel text-slate-400 hover:text-white; }
 
   /* Kopf: großer Titel des Bereichs (wie iOS) */
-  .app-header { display: flex; min-height: 3rem; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 1rem; }
-  .app-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 2rem; color: rgb(var(--c-fg)); }
+  .app-header { position: relative; display: flex; min-height: 3rem; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 1rem; }
+  .app-title { min-width: 0; overflow: hidden; padding: 0.1em 0; /* Unterlängen ("Training") nicht abschneiden */ text-overflow: ellipsis; white-space: nowrap; font-size: clamp(1.4rem, 8vw, 2rem); color: rgb(var(--c-fg)); }
   /* Lange Bereichsnamen ("Тренировка") neben Coach und Einstellungen: kleiner statt abgeschnitten */
   .app-title.is-long { font-size: clamp(1.1rem, 6.2vw, 2rem); }
   .header-btn {
@@ -193,22 +193,17 @@
   }
   .header-btn:hover { color: rgb(var(--c-fg)); }
   .header-btn:active { transform: scale(0.94); }
-  .coach-pill {
-    display: flex; height: 2.75rem; align-items: center; gap: 6px; border-radius: 9999px; padding: 0 14px 0 11px;
-    font-size: 14px; font-weight: 650; color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.06);
-    text-transform: var(--btn-case); letter-spacing: var(--btn-tracking); transition: transform 0.12s ease, background-color 0.15s ease;
-  }
-  .coach-pill:hover { background: rgb(var(--c-fg) / 0.1); }
-  .coach-pill:active { transform: scale(0.96); }
-  .coach-pill svg { color: rgb(var(--c-accent-text)); }
+  .header-btn.is-coach, .header-btn.is-coach:hover { color: rgb(var(--c-accent-text)); }
   .sync-pill {
-    display: flex; min-height: 2.75rem; min-width: 1.5rem; align-items: center; justify-content: center; gap: 6px; border-radius: 9999px; padding: 0 10px;
+    display: flex; min-height: 2.75rem; min-width: 1.5rem; align-items: center; justify-content: center; gap: 6px; border-radius: 9999px; padding: 0 6px;
     font-size: 11px; font-weight: 700; text-transform: var(--label-case); letter-spacing: var(--label-tracking);
   }
-  .sync-pill.is-green { padding: 0 6px; color: rgb(var(--c-success-text)); }
-  .sync-pill.is-blue { color: rgb(var(--c-accent-text)); background: rgb(var(--c-accent) / 0.1); }
-  .sync-pill.is-orange { color: rgb(var(--c-warn-text)); background: rgb(var(--c-warn) / 0.12); }
-  .sync-pill.is-red { color: rgb(var(--c-danger-text)); background: rgb(var(--c-danger) / 0.12); }
+  /* Liegt im Abstand unter dem Kopf: der Inhalt springt nicht, wenn der Status wechselt */
+  .sync-text { position: absolute; left: 0; top: calc(100% - 4px); line-height: 1rem; white-space: nowrap; }
+  .sync-pill.is-green { color: rgb(var(--c-success-text)); }
+  .sync-pill.is-blue { color: rgb(var(--c-accent-text)); }
+  .sync-pill.is-orange { color: rgb(var(--c-warn-text)); }
+  .sync-pill.is-red { color: rgb(var(--c-danger-text)); }
 
   /* Haupt-Tabs: schwebende Leiste unten (Daumenbereich), Marker gleitet mit */
   .tabbar-wrap {
@@ -230,6 +225,8 @@
   .tab-btn:hover { color: rgb(var(--c-fg)); }
   .tab-icon { height: 22px; width: 22px; transition: transform 0.24s var(--ease-out); }
   .tab-label { font-size: 11px; font-weight: 600; line-height: 1.1; letter-spacing: var(--label-tracking); text-transform: var(--btn-case); }
+  /* Schmale iPhones: "Тренировка" ohne Sperrung, sonst ragt das Wort in den Nachbarn */
+  @media (max-width: 400px) { .tab-label { letter-spacing: 0; font-size: clamp(9.5px, 2.8vw, 11px); } }
   .tab-indicator {
     position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 4); border-radius: 9999px;
     background: rgb(var(--c-fg) / 0.08);
@@ -360,6 +357,8 @@
 .data-tab-active, .data-tab-active:hover { color: rgb(var(--c-accent-text)); }
 .data-tab-active svg { transform: translateY(-1px) scale(1.08); }
 .data-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(9.5px, 2.6vw, 11px); font-weight: 600; letter-spacing: -0.02em; }
+/* Kleinste iPhones (320 pt): jeder Pixel für die Wörter, sonst steht dort "Прогре..." */
+@media (max-width: 350px) { .data-tabs { padding-left: 1px; padding-right: 1px; } .data-tab { padding-left: 0; padding-right: 0; } .data-tab-label { letter-spacing: -0.045em; } }
 .data-tab:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: -2px; }
 
 /* ---------- Training: Studio, KI, Übungs-Eigenschaften ---------- */

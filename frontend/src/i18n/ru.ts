@@ -90,7 +90,7 @@ export const ru: Messages = {
     connected: 'Подключено',
     disconnected: 'Нет подключения - данные сохраняются на этом устройстве',
   },
-  nav: { home: 'Главная', training: 'Тренировка', gym: 'Зал', field: 'Поле', plan: 'План', data: 'Данные', settings: 'Настройки', main: 'Основные разделы', coach: 'Тренер' },
+  nav: { home: 'Главная', training: 'Тренировка', gym: 'Зал', field: 'Поле', plan: 'План', data: 'Данные', settings: 'Настройки', main: 'Основные разделы' },
   update: { available: 'Доступна новая версия SprintLog.', reload: 'Обновить' },
   auth: {
     hero: {
@@ -465,7 +465,7 @@ export const ru: Messages = {
     distanceLabel: 'Дистанция',
     distanceThisWeek: 'дистанция за неделю',
     last12: 'Последние 12 недель',
-    weeklyMetric: { volume: 'Объём', sessions: 'Трен.', distance: 'Дист.', load: 'Нагрузка' },
+    weeklyMetric: { volume: 'Объём', sessions: 'Тренировки', distance: 'Дистанция', load: 'Нагрузка' },
     weeklyChart: 'График по неделям',
     muscleSplit: 'Распределение по мышцам',
     muscleInfo: 'Подходы по группам · последние 30 дней · {days} активных дней',
