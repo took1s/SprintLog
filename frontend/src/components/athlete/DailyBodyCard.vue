@@ -1,13 +1,16 @@
 <script setup lang="ts">
 // Jeden Tag in 10 Sekunden: Gewicht (morgens) und Eiweiß. Tag wählbar - vergessene Tage nachtragen.
 // Gewicht mit ±0,1-Schritten vom letzten Wert aus, darunter 7-Tage-Mittel und Wochenrate mit Einordnung.
-// Eiweiß: Ring gegen das Ziel (1,6-2,2 g/kg), typische Portionen als Schnellwahl, eigene Gramm, Rückgängig.
+// Eiweiß: Ring gegen das Ziel (1,6-2,2 g/kg), typische Portionen als Schnellwahl, eigene Gramm, darunter die Einträge des
+// Tages (antippen = ändern oder löschen).
 import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { intlLocale, t } from '@/i18n';
 import { useAthleteStore, proteinTarget } from '@/stores/athlete';
 import { addDays, parseDay } from '@/lib/routines';
 import { FOODS, avgAt, proteinLeft, rateTone, weeklyRate } from '@/lib/nutrition';
+import { knownFood, validGrams, type FoodId } from '@/lib/proteinEntries';
+import { useUiStore } from '@/stores/ui';
 import DecimalInput from '@/components/DecimalInput.vue';
 import { tap as haptic } from '@/lib/native';
 
@@ -20,7 +23,7 @@ watch(today, (n, o) => { if (day.value === o) day.value = n; });
 const days = computed(() => Array.from({ length: 7 }, (_, i) => {
   const d = addDays(today.value, -i);
   const log = daily.value.find((x) => x.day === d);
-  return { day: d, i, weight: log?.weightKg != null, protein: (log?.proteinG ?? 0) > 0 };
+  return { day: d, i, weight: log?.weightKg != null, protein: athlete.proteinOn(d) > 0 };
 }));
 const label = (d: string, i: number) => (i === 0 ? t('wellness.today') : i === 1 ? t('wellness.yesterday') : parseDay(d).toLocaleDateString(intlLocale(), { weekday: 'short', day: 'numeric' }));
 const log = computed(() => daily.value.find((d) => d.day === day.value) ?? null);
@@ -55,31 +58,66 @@ const tone = computed(() => rateTone(rate.value, avg7.value));
 
 // ---------- Eiweiß ----------
 
-const grams = computed(() => log.value?.proteinG ?? 0);
+const grams = computed(() => athlete.proteinOn(day.value));
 const target = computed(() => proteinTarget(latestWeight.value));
 const left = computed(() => proteinLeft(grams.value, target.value?.goal ?? null));
 const pct = computed(() => (target.value ? Math.min(1, grams.value / target.value.goal) : 0));
 const RING = 2 * Math.PI * 34;
-/** Rückgängig: letzte Eingaben dieses Tages (nur in dieser Sitzung). */
-const undo = ref<{ day: string; grams: number }[]>([]);
-function add(g: number) {
-  athlete.addProtein(g, day.value);
-  undo.value = [...undo.value, { day: day.value, grams: g }].slice(-10);
+function add(g: number, food: FoodId | null = null) {
+  // "Heute" ohne Tag übergeben: Der Store nimmt das Datum im Moment des Tippens (die Anzeige hinkt um Mitternacht nach)
+  athlete.addProtein(g, day.value === today.value ? undefined : day.value, food);
   haptic();
-}
-const lastAdd = computed(() => [...undo.value].reverse().find((u) => u.day === day.value) ?? null);
-function undoLast() {
-  const u = lastAdd.value;
-  if (!u) return;
-  athlete.addProtein(-u.grams, day.value);
-  const i = undo.value.lastIndexOf(u);
-  undo.value = undo.value.filter((_, k) => k !== i);
 }
 const custom = ref<number | null>(null);
 function addCustom() {
   if (custom.value == null || custom.value <= 0 || custom.value > 200) return;
   add(Math.round(custom.value));
   custom.value = null;
+}
+
+/** Zeilen des Tages; der Tageswert ohne Einzeleinträge (ältere App) steht als eigene Zeile am Ende. */
+const BASE = 'base';
+interface Row { id: string; label: string; time: string | null; grams: number }
+const rows = computed<Row[]>(() => {
+  const list: Row[] = athlete.proteinEntriesOn(day.value).map((e) => {
+    const food = knownFood(e.food);
+    return { id: e.clientId, label: food ? t(`body.foods.${food}`) : t('body.entryOwn'), time: e.time ?? null, grams: e.grams };
+  });
+  const base = log.value?.proteinG ?? 0;
+  return base > 0 ? [...list, { id: BASE, label: t('body.entryEarlier'), time: null, grams: base }] : list;
+});
+const openRow = ref<string | null>(null);
+const rowDraft = ref<number | null>(null);
+watch(day, () => { openRow.value = null; });
+function toggleRow(r: Row) {
+  openRow.value = openRow.value === r.id ? null : r.id;
+  rowDraft.value = r.grams;
+}
+function stepRow(d: number) {
+  rowDraft.value = Math.min(600, Math.max(1, (rowDraft.value ?? 0) + d));
+  haptic();
+}
+function saveRow(r: Row) {
+  const g = validGrams(rowDraft.value);
+  if (g == null) return;
+  if (g !== r.grams) {
+    if (r.id === BASE) athlete.setDaily(day.value, { proteinG: g });
+    else athlete.updateProtein(r.id, g);
+  }
+  openRow.value = null;
+  haptic();
+}
+function removeRow(r: Row) {
+  const on = day.value;
+  const entry = athlete.proteinEntries.find((e) => e.clientId === r.id);
+  if (r.id === BASE) athlete.setDaily(on, { proteinG: null });
+  else athlete.removeProtein(r.id);
+  openRow.value = null;
+  haptic();
+  useUiStore().toast(t('body.entryRemoved', { g: r.grams }), 'info', {
+    label: t('common.undo'),
+    run: () => { if (r.id === BASE) athlete.setDaily(on, { proteinG: r.grams }); else if (entry) athlete.restoreProtein(entry); },
+  });
 }
 </script>
 
@@ -143,14 +181,10 @@ function addCustom() {
                   <p v-if="left && left.grams" class="mt-1 text-xs leading-snug text-slate-300">{{ t('body.proteinLeft', { g: left.grams, meals: left.meals }) }}</p>
                   <p v-else-if="left" class="mt-1 text-xs font-bold text-emerald-300">{{ t('body.proteinDone') }}</p>
                   <p v-else class="mt-1 text-xs text-slate-400">{{ t('body.proteinNoWeight') }}</p>
-                  <!-- Platz für "Rückgängig" immer reserviert: sonst rutscht beim Hinzufügen alles darunter (auch das Eingabefeld) nach unten -->
-                  <div class="mt-1 h-9">
-                      <button v-if="lastAdd" type="button" class="routine-link -ml-3" data-test="protein-undo" @click="undoLast">↺ {{ t('body.undo', { g: lastAdd.grams }) }}</button>
-                  </div>
               </div>
           </div>
           <div class="mt-3 grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-4">
-              <button v-for="f in FOODS" :key="f.id" type="button" class="food-btn" :data-protein="f.id" :aria-label="`${t(`body.foods.${f.id}`)}: +${f.grams} ${t('units.g')}`" @click="add(f.grams)">
+              <button v-for="f in FOODS" :key="f.id" type="button" class="food-btn" :data-protein="f.id" :aria-label="`${t(`body.foods.${f.id}`)}: +${f.grams} ${t('units.g')}`" @click="add(f.grams, f.id)">
                   <span class="block text-[11px] font-bold leading-tight text-white">{{ t(`body.foods.${f.id}`) }}</span>
                   <span class="block font-mono text-[11px] text-accent">+{{ f.grams }} {{ t('units.g') }}</span>
               </button>
@@ -159,6 +193,32 @@ function addCustom() {
               <DecimalInput v-model="custom" integer class="field h-11 min-w-0 flex-1 rounded-xl px-3 font-mono" :placeholder="t('body.customPlaceholder')" :aria-label="t('body.customLabel')" data-test="protein-custom" />
               <button type="submit" class="btn-secondary h-11 flex-shrink-0 rounded-xl px-4 text-sm" :disabled="!custom" data-test="protein-add">+ {{ t('body.add') }}</button>
           </form>
+          <!-- Einträge des Tages: antippen öffnet Ändern/Löschen -->
+          <div v-if="rows.length" class="mt-3" data-test="protein-list">
+              <h3 class="body-tile-label">{{ t('body.entries') }}</h3>
+              <ul class="mt-1 divide-y divide-white/10">
+                  <li v-for="r in rows" :key="r.id" data-test="protein-entry">
+                      <button type="button" class="flex min-h-[2.75rem] w-full items-center gap-3 py-2 text-left" :aria-expanded="openRow === r.id"
+                              :aria-label="`${r.label}, ${r.grams} ${t('units.g')}. ${t('common.edit')}`" @click="toggleRow(r)">
+                          <span class="w-11 flex-shrink-0 font-mono text-[11px] text-slate-400">{{ r.time ?? '–' }}</span>
+                          <span class="min-w-0 flex-1 truncate text-sm text-white">{{ r.label }}</span>
+                          <span class="font-mono text-sm font-bold tabular-nums text-white">{{ r.grams }} {{ t('units.g') }}</span>
+                          <span class="text-slate-400 transition-transform" :class="openRow === r.id ? 'rotate-90' : ''" aria-hidden="true">›</span>
+                      </button>
+                      <form v-if="openRow === r.id" class="pb-3" @submit.prevent="saveRow(r)">
+                          <div class="grid grid-cols-[auto_1fr_auto] items-center gap-2">
+                              <button type="button" class="body-step" :aria-label="`−5 ${t('units.g')}`" @click="stepRow(-5)">−</button>
+                              <DecimalInput v-model="rowDraft" integer select-on-focus class="field h-14 min-w-0 rounded-xl px-3 text-center font-mono text-2xl font-black" :aria-label="t('body.entryGrams')" data-test="protein-entry-grams" />
+                              <button type="button" class="body-step" :aria-label="`+5 ${t('units.g')}`" @click="stepRow(5)">+</button>
+                          </div>
+                          <div class="mt-2 grid grid-cols-2 gap-2">
+                              <button type="button" class="btn-secondary h-12 rounded-xl text-sm" data-test="protein-entry-delete" @click="removeRow(r)">{{ t('common.delete') }}</button>
+                              <button type="submit" class="btn-primary h-12 rounded-xl text-sm" :disabled="validGrams(rowDraft) == null" data-test="protein-entry-save">{{ t('common.save') }}</button>
+                          </div>
+                      </form>
+                  </li>
+              </ul>
+          </div>
           <p v-if="target" class="mt-2 text-tiny leading-snug text-slate-500">{{ t('body.proteinTarget', { min: target.min, max: target.max }) }}</p>
       </div>
   </section>

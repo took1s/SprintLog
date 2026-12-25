@@ -313,13 +313,18 @@ public sealed class AiTools(AppDbContext db, TimeProvider time, CoachMemoryServi
         if (weights.Count > 0) sb.Append("Body weight: latest ").Append(weights[^1].WeightKg!.Value.ToString(CultureInfo.InvariantCulture)).Append(" kg (")
             .Append(weights[^1].Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(')').Append(weights.Count > 1 ? $", 28 days ago {weights[0].WeightKg!.Value.ToString(CultureInfo.InvariantCulture)} kg" : "").Append('\n');
         var week = days.Where(d => d.Day > today.AddDays(-7)).ToList();
+        // Eiweiß: Einzeleinträge plus der Tageswert älterer App-Versionen
+        var entries = await db.ProteinEntries.AsNoTracking().Where(p => p.UserId == userId && p.Day > today.AddDays(-7))
+            .GroupBy(p => p.Day).Select(g => new { Day = g.Key, Grams = g.Sum(p => p.Grams) }).ToListAsync(ct);
+        var protein = week.Where(d => d.ProteinG != null).Select(d => (d.Day, Grams: d.ProteinG!.Value)).Concat(entries.Select(p => (p.Day, p.Grams)))
+            .GroupBy(p => p.Day).Select(g => (double)g.Sum(p => p.Grams)).ToList();
         string Avg(Func<DailyLog, double?> f, string unit, int decimals = 0)
         {
             var v = week.Select(f).Where(x => x != null).Select(x => x!.Value).ToList();
             return v.Count == 0 ? "n/a" : $"{Math.Round(v.Average(), decimals).ToString(CultureInfo.InvariantCulture)} {unit} ({v.Count} days)";
         }
-        if (week.Count > 0)
-            sb.Append("Last 7 days avg: protein ").Append(Avg(d => d.ProteinG, "g")).Append(", sleep ").Append(Avg(d => d.SleepMinutes / 60.0, "h", 1))
+        if (week.Count > 0 || protein.Count > 0)
+            sb.Append("Last 7 days avg: protein ").Append(protein.Count == 0 ? "n/a" : $"{Math.Round(protein.Average()).ToString(CultureInfo.InvariantCulture)} g ({protein.Count} days)").Append(", sleep ").Append(Avg(d => d.SleepMinutes / 60.0, "h", 1))
               .Append(", resting HR ").Append(Avg(d => d.RestingHr, "bpm")).Append(", HRV ").Append(Avg(d => d.Hrv, "ms")).Append('\n');
         return sb.Length == 0 ? "(none)" : sb.ToString().TrimEnd();
     }
@@ -687,7 +692,8 @@ public sealed class AiTools(AppDbContext db, TimeProvider time, CoachMemoryServi
             return string.Join(" ", parts) + rpe;
         }
         if (s.Distance is { } d) return $"{R(d, 0)}m{(s.Time is { } t2 ? $" {R(t2, 2)}s" : string.Empty)}{side}";
-        if (s.Weight is null && s.Reps is null && s.Time is { } hold) return $"{R(hold, 0)}s{side}";
+        // Halten, auch mit Zusatzgewicht: "+10kg 40s"
+        if (s.Reps is null && s.Time is { } hold) return $"{(s.Weight is > 0 ? $"+{R(s.Weight.Value, 2).ToString(CultureInfo.InvariantCulture)}kg " : "")}{R(hold, 0)}s{side}";
         var w2 = s.Weight is > 0 ? R(s.Weight.Value, 2).ToString(CultureInfo.InvariantCulture) : "BW";
         return ex?.IsAssisted == true
             ? $"assist {(s.Weight is > 0 ? w2 + "kg" : "none")} x{s.Reps}{side}{rpe}"
@@ -791,10 +797,10 @@ public sealed class AiTools(AppDbContext db, TimeProvider time, CoachMemoryServi
             .OrderByDescending(s => s.Date).Take(limit)
             .Select(s => new { exercise = s.Name, distanceM = R(s.Distance!.Value, 0), bestTimeS = R(s.Time!.Value, 2), date = Day(s.Date) });
         var holds = sets.Where(s => s.TrackingType == TrackingType.Duration && s.Time is > 0)
-            .GroupBy(s => s.Name)
+            .GroupBy(s => (s.Name, Kg: s.Weight ?? 0)) // je Zusatzgewicht: 40 s mit 10 kg sind kein Rückschritt gegen 60 s ohne
             .Select(g => g.OrderByDescending(s => s.Time).First())
             .OrderByDescending(s => s.Date).Take(limit)
-            .Select(s => new { exercise = s.Name, bestS = R(s.Time!.Value, 0), date = Day(s.Date) });
+            .Select(s => new { exercise = s.Name, addedKg = s.Weight ?? 0, bestS = R(s.Time!.Value, 0), date = Day(s.Date) });
         return new { strength, assisted, speed, holds };
     }
 

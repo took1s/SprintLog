@@ -44,8 +44,7 @@ export const readinessLevel = (value: number | null): ReadinessLevel | null =>
  *  - gute Readiness bei optimaler/niedriger Last -> normal/hart trainieren
  */
 export type ReadinessAdvice = 'easy' | 'normal' | 'push' | 'unknown';
-export function readinessAdvice(value: number | null, zone: LoadZone): ReadinessAdvice {
-  const level = readinessLevel(value);
+export function readinessAdvice(level: ReadinessLevel | null, zone: LoadZone): ReadinessAdvice {
   if (!level) return 'unknown';
   if (level === 'low' || (level === 'ok' && (zone === 'high' || zone === 'danger')) || zone === 'danger') return 'easy';
   if (level === 'good' && (zone === 'optimal' || zone === 'low' || zone === 'unknown')) return 'push';
@@ -53,19 +52,20 @@ export function readinessAdvice(value: number | null, zone: LoadZone): Readiness
 }
 
 /** Letzte `days` Tage (ältester zuerst) mit Readiness oder null für Tage ohne Eintrag. */
-export function readinessTrend(entries: readonly WellnessEntry[], days = 14, today = new Date()): { date: string; value: number | null }[] {
+export function readinessTrend(entries: readonly WellnessEntry[], days = 14, today = new Date(), rate: (e: WellnessEntry) => number | null = readiness): { date: string; value: number | null }[] {
   const byDate = new Map(entries.map((e) => [e.date, e]));
   const out: { date: string; value: number | null }[] = [];
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
     const key = localDay(d);
-    out.push({ date: key, value: readiness(byDate.get(key)) });
+    const entry = byDate.get(key);
+    out.push({ date: key, value: entry ? rate(entry) : null });
   }
   return out;
 }
 
 /** Durchschnitt der letzten 7 Tage mit Eintrag (für den Vergleich "heute vs. sonst"). */
-export function weeklyAverage(entries: readonly WellnessEntry[], today = new Date()): number | null {
-  const values = readinessTrend(entries, 7, today).map((d) => d.value).filter((v): v is number => v != null);
+export function weeklyAverage(entries: readonly WellnessEntry[], today = new Date(), rate?: (e: WellnessEntry) => number | null): number | null {
+  const values = readinessTrend(entries, 7, today, rate).map((d) => d.value).filter((v): v is number => v != null);
   return values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null;
 }

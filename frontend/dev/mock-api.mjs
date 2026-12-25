@@ -38,7 +38,7 @@ const templates = JSON.parse(readFileSync(join(root, 'SprintLog.Api', 'Data', 'p
 // Gleiche Content-Security-Policy wie die echte API -> E2E-Tests finden CSP-Verstöße (Konsolenfehler).
 const CSP = JSON.parse(readFileSync(join(root, 'SprintLog.Api', 'appsettings.json'), 'utf8')).Security.ContentSecurityPolicy;
 
-const db = { users: [], wellness: [], goals: [], routines: [], planned: [], tests: [], daily: [], exercises: [...seed], workouts: [], deleted: [], favorites: [], programs: [], refresh: [], codes: [], links: [], outbox: [], nextExerciseId: 1000, nextWorkoutId: 1, nextUserId: 1, nextProgramId: 1, nextDayId: 1, nextPxId: 1 };
+const db = { users: [], wellness: [], goals: [], routines: [], planned: [], tests: [], daily: [], protein: [], exercises: [...seed], workouts: [], deleted: [], favorites: [], programs: [], refresh: [], codes: [], links: [], outbox: [], nextExerciseId: 1000, nextWorkoutId: 1, nextUserId: 1, nextProgramId: 1, nextDayId: 1, nextPxId: 1 };
 
 /** Haken zusammenführen wie der Server (RoutineInput.MergeDone). */
 function mergeDone(stored, body, perDay, created) {
@@ -750,6 +750,19 @@ async function handleApi(req, res, url) {
     const { userId, ...rest } = d;
     return json(res, 200, rest);
   }
+  if (method === 'GET' && path === '/api/protein') return json(res, 200, db.protein.filter((p) => p.userId === user.id).map(({ userId, ...rest }) => rest));
+  if ((m = path.match(/^\/api\/protein\/([A-Za-z0-9_-]{8,64})$/))) {
+    const own = (p) => p.userId === user.id && p.clientId === m[1];
+    if (method === 'DELETE') { db.protein = db.protein.filter((p) => !own(p)); res.writeHead(204); return res.end(); }
+    if (method === 'PUT') {
+      const { day, grams, food = null, time = null } = await readBody(req);
+      if (!Number.isInteger(grams) || grams < 1 || grams > 600) return problem(res, 400, 'Validation failed', { grams: ['Protein must be between 1 and 600 g.'] });
+      const entry = { clientId: m[1], day, grams, food, time, updatedAt: new Date().toISOString() };
+      const i = db.protein.findIndex(own);
+      if (i < 0) db.protein.push({ userId: user.id, ...entry }); else db.protein[i] = { userId: user.id, ...entry };
+      return json(res, 200, entry);
+    }
+  }
   if ((m = path.match(/^\/api\/workouts\/(\d+)\/health$/)) && method === 'PUT') {
     const w = db.workouts.find((x) => x.userId === user.id && x.id === Number(m[1]));
     if (!w) return problem(res, 404, 'Not Found');
@@ -1020,10 +1033,12 @@ function seedDemo() {
   // Tageswerte: Gewicht 8 Wochen leicht fallend, Eiweiß und Apple-Health-Werte der letzten Tage
   for (let d = -55; d <= 0; d++) {
     const row = { userId: user.id, day: dayKey(d), weightKg: d % 2 === 0 ? Math.round((76.2 - d * 0.025 + Math.sin(d) * 0.4) * 10) / 10 : null,
-      proteinG: d > -10 && d < 0 ? 95 + ((d * 37) % 50 + 50) % 55 : null, sleepMinutes: d > -14 ? 420 + ((d * 53) % 70 + 70) % 70 : null,
+      proteinG: d > -10 && d < 0 ? 95 + ((d * 37) % 50 + 50) % 55 : null, sleepMinutes: 390 + ((d * 53) % 100 + 100) % 100,
       restingHr: d > -14 ? 52 + ((d * 7) % 4 + 4) % 4 : null, hrv: d > -14 ? 62 + ((d * 11) % 14 + 14) % 14 : null, steps: d > -14 ? 7000 + ((d * 997) % 5000 + 5000) % 5000 : null, updatedAt: created };
     if (Object.entries(row).some(([k, v]) => !['userId', 'day', 'updatedAt'].includes(k) && v != null)) db.daily.push(row);
   }
+  [['quark', 30, '08:10'], ['chicken', 45, '12:40'], [null, 22, '15:05']]
+    .forEach(([food, grams, time], i) => db.protein.push({ userId: user.id, clientId: `pe-demo000${i}`, day: dayKey(0), grams, food, time, updatedAt: created }));
   // Zusatz-Einheiten: eine vom Coach in 2 Tagen, eine erledigte letzte Woche
   db.planned.push(
     { userId: user.id, clientId: 'pl-demo-speed', date: dayKey(2), title: 'Speed & agility', category: 'Football', notes: 'Fresh legs, full recovery between sprints.', source: 'coach', status: 'planned', workoutClientId: null,

@@ -11,6 +11,7 @@ import { countUnsent, keepOnlyUnsent } from '../lib/unsent';
 import { syncQueue, queueAsWorkouts, migrateLegacyQueue, QueueStatus, isUpdate } from '../lib/sync';
 import { fetchChanges, mergeChanges, sortHistory } from '../lib/history';
 import {
+  bestHold, holdWeight,
   TrackingType, trackingOf, epley1RM, setSpeed, msToKmh, trainingZone, roundTo, exerciseKey,
   computeRecords, detectPRs, workoutKey, summarizeWorkout, groupSetsByExercise, metricsFor,
   exerciseSeries, weeklyTotals, weekStreak, muscleDistribution, activityHeatmap, lastSetFor,
@@ -24,7 +25,9 @@ import { exportCsv, exportJson } from '../lib/export';
 import { BODYWEIGHT_EXERCISES } from '../lib/bodyweight';
 import { blockOrder, ghostFor, matchScore, normalize, previousSets, type GhostValues } from '../lib/workout';
 import { exerciseAliases } from '../i18n/aliases';
-import { localDay, readiness, readinessAdvice, readinessTrend, weeklyAverage, type WellnessEntry, type WellnessField } from '../lib/wellness';
+import { roundedWatchHours, sleepNights } from '../lib/sleep';
+import { assessReadiness, readinessScorer } from '../lib/readiness';
+import { localDay, readinessAdvice, readinessTrend, weeklyAverage, WELLNESS_FIELDS, type WellnessEntry, type WellnessField } from '../lib/wellness';
 import {
   programStatus, suggestTarget, setsDone, loadStatus, ZONE_INFO, effectivePrescription, programProgress,
   emptyProgramDraft, emptyDraftRow, toDraft, draftToPayload,
@@ -647,6 +650,7 @@ export const useAppStore = defineStore('app', () => {
       tomorrowKind: p && hasSchedule(p) ? kindOf(p, weekdayOf(tomorrow)) : null,
       loadZone: loadInfo.value.zone,
       readiness: readinessToday.value,
+      readinessLevel: readinessInfo.value?.level ?? null,
       recovery: recovery.value,
       daysSinceLast: last ? calendarDaysBetween(last, now) : null,
       // Doppeltag: erfasstes Mannschaftstraining "verbraucht" den eigenen Trainingstag nicht
@@ -680,9 +684,9 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  function prLine(set: { exerciseId: number; exerciseName?: string; weight?: number | null }): string {
+  function prLine(set: { exerciseId: number; exerciseName?: string; trackingType?: string; weight?: number | null }): string {
     const name = trExerciseName(set.exerciseId, set.exerciseName);
-    if (!settings.value.motivation || !(set.weight && set.weight > 0)) return t('set.toast.record', { name });
+    if (!settings.value.motivation || set.trackingType === TrackingType.Duration || !(set.weight && set.weight > 0)) return t('set.toast.record', { name });
     return eventLine('personalRecord', { exercise: name, weight: formatNumber(set.weight, 2) }) || t('set.toast.record', { name });
   }
 
@@ -719,6 +723,7 @@ export const useAppStore = defineStore('app', () => {
     if (!r || setModal.value.isWarmup) return false;
     if (modalType.value === TrackingType.WeightReps) return (r.maxWeight?.value ?? 0) > 0 && setModal.value.weight > r.maxWeight!.value;
     if (modalType.value === TrackingType.DistanceTime) return (r.topSpeed?.value ?? 0) > 0 && modalSpeed.value > r.topSpeed!.value;
+    if (modalType.value === TrackingType.Duration) return bestHold(r, setModal.value.weight) > 0 && setModal.value.time > bestHold(r, setModal.value.weight);
     return (r.longest?.value ?? 0) > 0 && setModal.value.time > r.longest!.value;
   });
 
@@ -1424,6 +1429,8 @@ export const useAppStore = defineStore('app', () => {
     } else {
       set.time = Math.max(0, num(m.time));
       if (!(set.time > 0)) return { error: t('set.errors.duration') };
+      set.weight = holdWeight(m) || null;
+      if ((set.weight ?? 0) > 1000) return { error: t('set.errors.weight') };
     }
     return { set };
   }
@@ -1622,7 +1629,10 @@ export const useAppStore = defineStore('app', () => {
       if (!((set.distance ?? 0) > 0) && !((set.time ?? 0) > 0)) return t('set.errors.distanceTime');
     } else if (set.trackingType === TrackingType.Cardio) {
       if (!((set.time ?? 0) > 0)) return t('cardio.error');
-    } else if (!((set.time ?? 0) > 0)) return t('set.errors.duration');
+    } else {
+      if (!((set.time ?? 0) > 0)) return t('set.errors.duration');
+      if ((set.weight ?? 0) > 1000) return t('set.errors.weight');
+    }
     return null;
   }
 
@@ -1637,7 +1647,7 @@ export const useAppStore = defineStore('app', () => {
       const speed = setSpeed({ distance: set.distance ?? 0, time: set.time ?? 0 });
       return (r.topSpeed?.value ?? 0) > 0 && speed > r.topSpeed!.value;
     }
-    return (r.longest?.value ?? 0) > 0 && (set.time ?? 0) > r.longest!.value;
+    return bestHold(r, set.weight) > 0 && (set.time ?? 0) > bestHold(r, set.weight);
   }
 
   /** ✓ im Geister-Satz: Satz mit den angezeigten Werten loggen. */
@@ -1657,7 +1667,7 @@ export const useAppStore = defineStore('app', () => {
       trackingType: type,
       muscleGroup: ex.muscleGroup,
       category: ex.category,
-      weight: type === TrackingType.WeightReps ? g.weight : null,
+      weight: type === TrackingType.WeightReps ? g.weight : type === TrackingType.Duration ? holdWeight(g) || null : null,
       reps: type === TrackingType.WeightReps ? Math.round(g.reps) : null,
       distance: type === TrackingType.DistanceTime || (type === TrackingType.Cardio && g.distance > 0) ? g.distance : null,
       time: type === TrackingType.WeightReps ? null : type === TrackingType.Cardio ? Math.round(g.time) : g.time,
@@ -1704,6 +1714,20 @@ export const useAppStore = defineStore('app', () => {
     holdTimer.value = { ...h, side: 2, firstSide: seconds, target: Math.max(1, Math.round(seconds)), startedAt: Date.now(), pausedAt: null, pausedMs: 0, lead: 5 };
   }
   function closeHoldTimer() { holdTimer.value = null; }
+  /** Abgebrochen (vielleicht aus Versehen): "Zurückholen" öffnet ihn pausiert an derselben Stelle. */
+  function cancelHold() {
+    const h = holdTimer.value;
+    if (!h) return;
+    const pausedAt = h.pausedAt ?? Date.now();
+    holdTimer.value = null;
+    // Mit Namen: sonst stehen bei geschlossener Pause + Planke zwei gleiche Meldungen übereinander
+    toast(t('timer.closedFor', { name: trExerciseName(exerciseFor(h.exerciseId)) }), 'info', { label: t('timer.restore'), run: () => { if (!holdTimer.value && user.value) holdTimer.value = { ...h, pausedAt }; } });
+  }
+  /** Zielzeit ändern (auch pausiert). */
+  function adjustHold(delta: number) {
+    const h = holdTimer.value;
+    if (h) holdTimer.value = { ...h, target: h.target + delta };
+  }
   /** Gehaltene Sekunden als Satz loggen (wie ✓, nur mit der gemessenen Zeit). */
   function logHold(id: number, seconds: number) {
     holdTimer.value = null;
@@ -2377,12 +2401,18 @@ export const useAppStore = defineStore('app', () => {
   // Tägliches Befinden (Wellness) - lokal zuerst, dann PUT pro Tag
   // =====================================================================
   const wellness = ref<WellnessEntry[]>([]);
-  const checkIn = ref({ open: false, date: localDay(), sleep: 3, energy: 3, soreness: 3, mood: 3, sleepHours: null as number | null, note: '', busy: false });
+  const checkIn = ref({ open: false, date: localDay(), sleep: null as number | null, energy: null as number | null, soreness: null as number | null, mood: null as number | null, sleepHours: null as number | null, note: '', busy: false });
   const todayWellness = computed(() => wellness.value.find((w) => w.date === localDay(clockDate.value)) ?? null);
-  const readinessToday = computed(() => readiness(todayWellness.value));
-  const readinessWeek = computed(() => weeklyAverage(wellness.value, clockDate.value));
-  const readinessDays = computed(() => readinessTrend(wellness.value, 14, clockDate.value));
-  const readinessHint = computed(() => readinessAdvice(readinessToday.value, loadInfo.value.zone));
+  /** Wert, Einstufung gegen die eigene Norm und Gründe (lib/readiness.ts). */
+  const readinessInfo = computed(() => assessReadiness(wellness.value, nights.value, localDay(clockDate.value)));
+  const readinessToday = computed(() => readinessInfo.value?.value ?? null);
+  const rateReadiness = computed(() => readinessScorer(nights.value));
+  const readinessWeek = computed(() => weeklyAverage(wellness.value, clockDate.value, rateReadiness.value));
+  const readinessDays = computed(() => readinessTrend(wellness.value, 14, clockDate.value, rateReadiness.value));
+  const readinessHint = computed(() => readinessAdvice(readinessInfo.value?.level ?? null, loadInfo.value.zone));
+
+  /** Alle Nächte mit Schlafdauer (Uhr + Check-in), älteste zuerst. */
+  const nights = computed(() => sleepNights(athleteStore.daily, wellness.value));
 
   function persistWellness() { if (keys.value) writeJson(keys.value.wellness, wellness.value); }
 
@@ -2394,7 +2424,7 @@ export const useAppStore = defineStore('app', () => {
     try {
       await pushPendingWellness();
       const newer = wellnessAcks.start();
-      const fresh = await api().get<WellnessEntry[]>('/api/wellness?days=56');
+      const fresh = await api().get<WellnessEntry[]>('/api/wellness?days=1830');
       wellness.value = mergeFresh(wellness.value, fresh, (w) => w.date, newer).sort((a, b) => b.date.localeCompare(a.date));
       persistWellness();
     } catch (e) {
@@ -2440,8 +2470,9 @@ export const useAppStore = defineStore('app', () => {
     const watchSleep = athleteStore.daily.find((d) => d.day === day)?.sleepMinutes;
     checkIn.value = {
       open: true, date: day, busy: false,
-      sleep: entry?.sleep ?? 3, energy: entry?.energy ?? 3, soreness: entry?.soreness ?? 3, mood: entry?.mood ?? 3,
-      sleepHours: entry?.sleepHours ?? (watchSleep ? Math.round((watchSleep / 60) * 2) / 2 : null), note: entry?.note ?? '',
+      // Neuer Tag: nichts vorbelegt - eine nicht angefasste Anfrage soll nicht als "mittel" zählen
+      sleep: entry?.sleep ?? null, energy: entry?.energy ?? null, soreness: entry?.soreness ?? null, mood: entry?.mood ?? null,
+      sleepHours: entry?.sleepHours ?? (watchSleep ? roundedWatchHours(watchSleep) : null), note: entry?.note ?? '',
     };
   }
 
@@ -2460,11 +2491,16 @@ export const useAppStore = defineStore('app', () => {
 
   function setWellnessValue(field: WellnessField, value: number) { checkIn.value[field] = value; }
 
+  /** Erst speichern, wenn alle vier Fragen beantwortet sind. */
+  const checkInReady = computed(() => WELLNESS_FIELDS.every((f) => checkIn.value[f] != null));
+
   async function saveCheckIn() {
     const c = checkIn.value;
+    const { sleep, energy, soreness, mood } = c;
+    if (sleep == null || energy == null || soreness == null || mood == null) return;
     const hours = c.sleepHours == null || (c.sleepHours as unknown) === '' ? null : Math.max(0, Math.min(24, Number(c.sleepHours)));
     const entry: WellnessEntry = {
-      date: c.date, sleep: c.sleep, energy: c.energy, soreness: c.soreness, mood: c.mood,
+      date: c.date, sleep, energy, soreness, mood,
       sleepHours: Number.isFinite(hours) ? hours : null, note: c.note.trim().slice(0, 200) || null, pending: true,
     };
     wellness.value = [entry, ...wellness.value.filter((w) => w.date !== entry.date)];
@@ -2770,7 +2806,10 @@ export const useAppStore = defineStore('app', () => {
   // =====================================================================
   // Pausentimer
   // =====================================================================
+  /** Meldung "Pause geschlossen": höchstens eine, und weg, sobald sie nicht mehr passt (neue Pause, Training beendet). */
+  let restToast = 0;
   function startTimer(seconds: number) {
+    ui.dismiss(restToast);
     timer.value = { endAt: Date.now() + seconds * 1000, duration: seconds };
     persistTimer();
   }
@@ -2781,8 +2820,21 @@ export const useAppStore = defineStore('app', () => {
     checkTimer();
   }
   function stopTimer() {
+    ui.dismiss(restToast);
     timer.value = { endAt: null, duration: 0 };
     persistTimer();
+  }
+  /** Pause vom Nutzer geschlossen: "Zurückholen" setzt das alte Ende wieder (die Pause lief ja weiter). */
+  function dismissTimer() {
+    const old = timer.value;
+    if (!old.endAt) return;
+    stopTimer();
+    restToast = toast(t('timer.restClosed'), 'info', { label: t('timer.restore'), run: () => {
+      if (timer.value.endAt || !user.value) return; // inzwischen läuft die nächste Pause
+      timer.value = old;
+      persistTimer();
+      checkTimer();
+    } });
   }
   // Vorlauf vor dem Pausen-Ende: Musik leiser, leise 3-2-1 (lib/signals.ts)
   const restSignal = createSignalScheduler();
@@ -3123,13 +3175,13 @@ export const useAppStore = defineStore('app', () => {
     isAuthenticated, keys, exercisesById, allWorkouts, records, prInfo, usage, clockDate,
     calendarFocus, openCalendarDay, activeProgram, otherPrograms, programInfo, nextPlanKicker, loadInfo, loadZone, planTargets, planProgress, exerciseGroups,
     planWeek, isDeloadNow, currentPrescription, templateFilter, filteredTemplates,
-    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, setWorkoutHealth, logWatchSession, wellness, checkIn, todayWellness, readinessToday, readinessWeek, readinessDays, readinessHint,
+    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, setWorkoutHealth, logWatchSession, wellness, nights, checkIn, todayWellness, readinessInfo, readinessToday, readinessWeek, readinessDays, readinessHint, checkInReady,
     loadWellness, pushPendingWellness, openCheckIn, setWellnessValue, saveCheckIn, checkInDays, missedYesterday, progressInPlan,
     pendingCount, failedCount, syncState,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,
     sessionActive, hasSets, isEditing, finishLoad, sessionElapsed, sessionGroups, sessionSummary,
     workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerMuscles, searchExercises,
-    exerciseInfo, openExerciseInfo, closeExerciseInfo, holdTimer, startHold, closeHoldTimer, logHold,
+    exerciseInfo, openExerciseInfo, closeExerciseInfo, holdTimer, startHold, closeHoldTimer, cancelHold, adjustHold, logHold,
     lastLogged, rpePrompt, completeBlock, reopenBlock, setSetRpe, dismissRpePrompt, deleteSessionSet,
     setSchedule, todayPlan, recovery, sessionRecovery, startLine, summary, closeSummary, coach, planBuilder, planChoices, openPlanBuilder, startPlanChoice,
     addExercises, removeBlock, moveBlock, reorderBlock, openReplace, replaceBlock, replaceSuggestions, setGhostValue, stepGhost, toggleGhostWarmup, quickLog, openPicker, togglePicked, addFromCatalog, confirmPicker, startWorkout, exerciseFor,
@@ -3149,7 +3201,7 @@ export const useAppStore = defineStore('app', () => {
     dayLabel, programNameForDay, startProgramDay, openPlanTarget, startTemplate, activateProgram, stopProgram, deleteProgram,
     openProgramEditor, addDay, removeDay, addExerciseRow, removeExerciseRow, moveExerciseRow, rowType, saveProgram,
     openCustomModal, saveCustomExercise, deleteCustomExercise,
-    startTimer, adjustTimer, stopTimer, openProgress, setBadges,
+    startTimer, adjustTimer, stopTimer, dismissTimer, openProgress, setBadges,
     openSettings, exportData, confirmDeleteAccount, applyUpdate, closeTopLayer,
   };
 });
@@ -3218,11 +3270,11 @@ export function recordHeadline(r: ExerciseRecord): string {
       return r.maxWeight ? `${formatNumber(r.maxWeight.value, 2)} ${t('units.kg')}` : '--';
   }
 }
-export function prValue(event: { field: string; value: number }): string {
+export function prValue(event: { field: string; value: number; weight?: number }): string {
   switch (event.field) {
     case 'topSpeed': return `${formatNumber(msToKmh(event.value))} ${t('units.kmh')}`;
     case 'maxDistance': return `${formatNumber(event.value)} ${t('units.m')}`;
-    case 'longest': return formatSeconds(event.value);
+    case 'longest': return (event.weight ? `${formatNumber(event.weight, 2)} ${t('units.kg')} · ` : '') + formatSeconds(event.value);
     case 'minAssist': return `−${formatNumber(event.value)} ${t('units.kg')}`;
     default: return `${formatNumber(event.value)} ${t('units.kg')}`;
   }

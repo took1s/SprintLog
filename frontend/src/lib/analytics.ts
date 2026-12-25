@@ -190,7 +190,18 @@ export interface ExerciseRecord extends Record<RecordField, RecordValue | null> 
   perSide: boolean;
   /** Unterstützte Maschine: geringste Hilfe (kg) mit den Wiederholungen dazu - weniger ist besser. */
   minAssist: (RecordValue & { reps: number }) | null;
+  /** Halte-Übungen: längste Zeit je Zusatzgewicht (0 = ohne), leichteste zuerst. 40 s mit 10 kg sind kein Rückschritt gegen 60 s ohne. */
+  holds: HoldRecord[];
 }
+
+export interface HoldRecord extends RecordValue { weight: number }
+
+/** Zusatzgewicht eines Halte-Satzes (kg); leer, 0 oder Unsinn = ohne Gewicht. */
+export const holdWeight = (set: Pick<WorkoutSet, 'weight'> | null | undefined): number => ((set?.weight ?? 0) > 0 ? round2(set!.weight!) : 0);
+
+/** Bestzeit mit genau diesem Gewicht (0 = noch nie gehalten). */
+export const bestHold = (record: Pick<ExerciseRecord, 'holds'> | null | undefined, weight: number | null | undefined): number =>
+  record?.holds.find((h) => h.weight === holdWeight({ weight }))?.value ?? 0;
 
 function emptyRecord(set: WorkoutSet): ExerciseRecord {
   return {
@@ -210,6 +221,7 @@ function emptyRecord(set: WorkoutSet): ExerciseRecord {
     isAssisted: !!set.isAssisted,
     perSide: !!set.perSide,
     minAssist: null,
+    holds: [],
   };
 }
 
@@ -256,6 +268,12 @@ export function computeRecords(workouts: readonly Workout[] | null | undefined, 
       for (const [field, value] of Object.entries(candidates) as [RecordField, number][]) {
         if (better(r[field], value)) r[field] = { value: round2(value), date: w.date };
       }
+      if (type === TrackingType.Duration && (s.time ?? 0) > 0) {
+        const weight = holdWeight(s);
+        const same = r.holds.find((h) => h.weight === weight);
+        if (!same) { r.holds.push({ weight, value: round2(s.time!), date: w.date }); r.holds.sort((a, b) => a.weight - b.weight); }
+        else if (s.time! > same.value) { same.value = round2(s.time!); same.date = w.date; }
+      }
     }
   }
   return records;
@@ -264,7 +282,7 @@ export function computeRecords(workouts: readonly Workout[] | null | undefined, 
 type PrField = 'maxWeight' | 'maxVolume' | 'topSpeed' | 'maxDistance' | 'longest' | 'minAssist';
 export type BadgeTone = 'gold' | 'orange' | 'green';
 export interface PrBadge { field: PrField; label: string; icon: string; tone: BadgeTone }
-export interface PrEvent extends PrBadge { key: string; date: string; name: string | undefined; value: number; previous: number }
+export interface PrEvent extends PrBadge { key: string; date: string; name: string | undefined; value: number; previous: number; /** Halte-Übung mit Zusatzgewicht (kg). */ weight?: number }
 
 const PR_BADGES: Record<PrField, Omit<PrBadge, 'field'>> = {
   maxWeight: { label: 'MAX WT', icon: '👑', tone: 'gold' },
@@ -278,6 +296,7 @@ const PR_BADGES: Record<PrField, Omit<PrBadge, 'field'>> = {
 /**
  * Erkennt historische Rekorde: ein Satz bekommt ein Badge, wenn er zum Zeitpunkt des Trainings
  * den bisherigen Bestwert übertroffen hat. Der allererste Satz einer Übung zählt nicht (kein Vergleich).
+ * Halte-Übungen vergleichen nur Sätze mit demselben Zusatzgewicht.
  * Unterstützte Maschinen: Rekord = weniger Hilfe bei mindestens gleich vielen Wdh. (nicht mehr Gewicht).
  * badges: Schlüssel `${workoutKey}#${setIndex}` -> Liste von Badges; events: alle PR-Ereignisse, neueste zuerst.
  */
@@ -300,23 +319,25 @@ export function detectPRs(workouts: readonly Workout[] | null | undefined, keyOf
       const key = keyOf(s, w);
       const type = trackingOf(s);
       const assisted = !!s.isAssisted;
+      const hold = type === TrackingType.Duration ? holdWeight(s) : null;
+      const bestKey = hold != null ? `${key}|${hold}kg` : key;
       const values: Record<Exclude<PrField, 'minAssist'>, number> = {
-        maxWeight: assisted ? 0 : s.weight ?? 0,
+        maxWeight: assisted || hold != null ? 0 : s.weight ?? 0,
         maxVolume: setVolume(s),
         topSpeed: setSpeed(s),
         maxDistance: type === TrackingType.DistanceTime || type === TrackingType.Cardio ? s.distance ?? 0 : 0,
         longest: type === TrackingType.Duration || type === TrackingType.Cardio ? s.time ?? 0 : 0,
       };
       const assist = assisted && (s.reps ?? 0) > 0 ? { value: s.weight ?? 0, reps: s.reps ?? 0 } : null;
-      const previous = best.get(key);
+      const previous = best.get(bestKey);
       if (!previous) {
-        best.set(key, { values: { ...values }, assist });
+        best.set(bestKey, { values: { ...values }, assist });
         return;
       }
       const name = s.exerciseName ?? s.name;
       for (const [field, value] of Object.entries(values) as [Exclude<PrField, 'minAssist'>, number][]) {
         if (value > 0 && value > (previous.values[field] ?? 0) + 1e-9) {
-          if ((previous.values[field] ?? 0) > 0) award(wKey, index, field, { key, date: w.date, name, value: round2(value), previous: round2(previous.values[field]) });
+          if ((previous.values[field] ?? 0) > 0) award(wKey, index, field, { key, date: w.date, name, value: round2(value), previous: round2(previous.values[field]), ...(hold ? { weight: hold } : {}) });
           previous.values[field] = value;
         }
       }
@@ -377,7 +398,7 @@ export function metricsFor(trackingType: TrackingTypeValue | null | undefined, h
         { key: ChartMetric.Distance, label: 'Total distance', unit: 'm' },
       ];
     case TrackingType.Duration:
-      return [{ key: ChartMetric.Longest, label: 'Longest', unit: 's' }];
+      return [{ key: ChartMetric.Longest, label: 'Longest', unit: 's' }, ...(hasWeight ? [{ key: ChartMetric.MaxWeight, label: 'Max weight', unit: 'kg' }] : [])];
     default:
       // Unterstützte Maschine: Fortschritt = weniger Hilfe; dazu die Wiederholungen
       if (assisted) {

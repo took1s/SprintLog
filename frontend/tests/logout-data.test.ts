@@ -37,6 +37,7 @@ function seed(user: number) {
   put(user, 'exercises', [{ ...localExercise, id: 1, name: 'Bench Press' }, localExercise]);
   put(user, 'athlete', { heightCm: 180, pending: true });
   put(user, 'fitnessTests', [fitnessTest('ft-sent0001'), fitnessTest('ft-open0001', 'put')]);
+  put(user, 'protein', [{ clientId: 'pe-sent0001', day: '2026-11-13', grams: 30 }, { clientId: 'pe-open0001', day: '2026-11-13', grams: 20, pending: 'put' }]);
   put(user, 'daily', [{ day: '2026-11-12', weightKg: 80, pending: false }, { day: '2026-11-13', proteinG: 30, pending: true, edited: ['proteinG'] }]);
 }
 
@@ -75,6 +76,7 @@ function expectOnlyUnsent(user: number) {
   expect(stored(user, 'exercises').map((r: any) => r.id)).toEqual([-5]);
   expect(stored(user, 'athlete')).toMatchObject({ heightCm: 180 });
   expect(stored(user, 'fitnessTests').map((r: any) => r.clientId)).toEqual(['ft-open0001']);
+  expect(stored(user, 'protein').map((r: any) => r.clientId)).toEqual(['pe-open0001']);
   expect(stored(user, 'daily').map((r: any) => r.day)).toEqual(['2026-11-13']);
 }
 
@@ -135,8 +137,8 @@ describe('nicht Gesendetes überlebt das Abmelden', () => {
     await settle();
     const leaving = app.logout();
     const ui = useUiStore();
-    // Routine, geplante Einheit, Ziel, Befinden, eigene Übung, Profil, Leistungstest, Tageswert
-    expect(ui.dialog.message).toContain('8');
+    // Routine, geplante Einheit, Ziel, Befinden, eigene Übung, Profil, Leistungstest, Tageswert, Eiweiß
+    expect(ui.dialog.message).toContain('9');
     ui.resolveDialog(false);
     await leaving;
     expect(app.user).not.toBeNull();

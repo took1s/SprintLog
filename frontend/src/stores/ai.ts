@@ -234,6 +234,7 @@ export const useAiStore = defineStore('ai', () => {
       recovery: app.recovery.map((r) => ({ region: r.region, percent: r.percent, readyAt: r.readyAt })),
       load: { zone: app.loadInfo.zone, ratio: app.loadInfo.ratio, acute: app.loadInfo.acute, chronic: app.loadInfo.chronic },
       readiness: app.readinessToday,
+      readinessNorm: app.readinessInfo?.norm ?? null,
       wellness: app.wellness,
       workouts: app.allWorkouts,
       exerciseName: (s) => (s.exerciseId != null ? app.exercisesById.get(s.exerciseId)?.name : null) ?? s.exerciseName ?? s.name ?? 'Exercise',

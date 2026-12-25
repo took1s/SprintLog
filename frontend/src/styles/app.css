@@ -660,6 +660,10 @@
 .player-reps { display: flex; height: min(64vw, 15rem); width: min(64vw, 15rem); flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 9999px; border: 10px solid rgb(var(--c-fg) / 0.08); }
 .player-ctl { display: flex; height: 3.5rem; width: 3.5rem; align-items: center; justify-content: center; border-radius: 1rem; color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.06); border: var(--border-w) solid rgb(var(--c-fg) / 0.1); }
 .player-ctl:disabled { opacity: 0.35; }
+.player-adjust { min-height: 2.75rem; border-radius: 0.875rem; font-size: 0.8125rem; font-weight: 800; color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.06); touch-action: manipulation; }
+.player-adjust:active { transform: scale(0.96); }
+.player-adjust:disabled { opacity: 0.35; }
+.player-adjust:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
 .player-ctl:active { transform: scale(0.94); }
 .player-done-badge { position: relative; display: flex; height: 6rem; width: 6rem; align-items: center; justify-content: center; border-radius: 9999px; color: rgb(var(--c-bg)); background: rgb(var(--c-success)); animation: routine-pop 0.6s var(--ease-out, ease-out); }
 .player-done-badge > svg { height: 3rem; width: 3rem; stroke-dasharray: 24; animation: routine-draw 0.45s 0.2s ease-out both; }
@@ -1178,6 +1182,8 @@ input[type="number"] { -moz-appearance: textfield; }
 .body-ring-done { stroke: rgb(var(--c-success)); transition: stroke-dashoffset 0.5s ease; }
 .body-band { background: rgb(var(--c-success) / 0.1); border-top: 1px dashed rgb(var(--c-success) / 0.45); border-bottom: 1px dashed rgb(var(--c-success) / 0.45); }
 .chart-grid { stroke: rgb(var(--c-fg) / 0.08); stroke-width: 1; }
+.sleep-bar { fill: rgb(var(--c-fg) / 0.32); }
+.sleep-avg-line { stroke: rgb(var(--c-fg)); stroke-width: 1.5; stroke-dasharray: 4 4; }
 .chart-axis { fill: rgb(var(--c-subtle)); font-size: var(--fs-micro); font-family: var(--font-num, ui-monospace, monospace); }
 /* Uhr: Status-Pille, Datenweg, nummerierte Schritte */
 .watch-status { flex-shrink: 0; border-radius: 9999px; padding: 3px 10px; font-size: var(--fs-tiny); font-weight: 800; text-transform: var(--label-case); letter-spacing: var(--label-tracking); }

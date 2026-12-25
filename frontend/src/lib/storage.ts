@@ -60,6 +60,7 @@ export const userKeys = (userId: number) => ({
   aiMemory: `${PREFIX}:${userId}:aiMemory`,
   fitnessTests: `${PREFIX}:${userId}:fitnessTests`,
   daily: `${PREFIX}:${userId}:daily`,
+  protein: `${PREFIX}:${userId}:protein`,
   testDay: `${PREFIX}:${userId}:testDay`,
   routinePlayer: `${PREFIX}:${userId}:routinePlayer`,
   favoritesPending: `${PREFIX}:${userId}:favoritesPending`,

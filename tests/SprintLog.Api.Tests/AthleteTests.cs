@@ -68,6 +68,10 @@ public class AthleteTests
         await HttpAssert.StatusAsync(HttpStatusCode.NoContent, await user.Client.PutAsJsonAsync($"/api/daily/{Iso(Today.AddDays(-5))}", new { }));
         Assert.Equal(2, (await HttpAssert.JsonAsync<List<DailyLogResponse>>(HttpStatusCode.OK, await user.Client.GetAsync("/api/daily"))).Count);
 
+        // "Gesamte Zeit" beim Schlaf: auch Nächte, die länger als ein Jahr her sind
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, await user.Client.PutAsJsonAsync($"/api/daily/{Iso(Today.AddDays(-500))}", new { sleepMinutes = 430 }));
+        Assert.Equal(3, (await HttpAssert.JsonAsync<List<DailyLogResponse>>(HttpStatusCode.OK, await user.Client.GetAsync("/api/daily?days=1830"))).Count);
+
         var bad = await user.Client.PutAsJsonAsync($"/api/daily/{Iso(Today)}", new { weightKg = 10.0, restingHr = 300 });
         var fields = await HttpAssert.ValidationFieldsAsync(bad);
         Assert.Contains("weightKg", fields);
@@ -91,6 +95,41 @@ public class AthleteTests
         Assert.Null((await Put(new { proteinG = (int?)null, changed = new[] { "proteinG" } })).ProteinG);
         await HttpAssert.StatusAsync(HttpStatusCode.NoContent, await user.Client.PutAsJsonAsync(url, new { changed = new[] { "weightKg", "sleepMinutes" } }));
         Assert.Empty(await HttpAssert.JsonAsync<List<DailyLogResponse>>(HttpStatusCode.OK, await user.Client.GetAsync("/api/daily")));
+    }
+
+    [Fact]
+    public async Task Protein_entries_from_two_devices_add_up_and_are_validated_edited_and_deleted()
+    {
+        var user = await _factory.CreateUserAsync();
+        var day = Iso(Today);
+        // Ältere App-Version: Tagessumme ohne Einzeleinträge
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, await user.Client.PutAsJsonAsync($"/api/daily/{day}", new { proteinG = 20 }));
+        // Zwei Geräte legen gleichzeitig an; eine Anfrage kommt doppelt (Antwort verloren)
+        await Task.WhenAll(
+            user.Client.PutAsJsonAsync("/api/protein/pe-a0000001", new { day, grams = 30, food = "quark", time = "08:05" }),
+            user.Client.PutAsJsonAsync("/api/protein/pe-a0000001", new { day, grams = 30, food = "quark", time = "08:05" }),
+            user.Client.PutAsJsonAsync("/api/protein/pe-b0000001", new { day, grams = 45 }));
+        // Altes Gerät speichert nur das Gewicht: Einträge bleiben
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, await user.Client.PutAsJsonAsync($"/api/daily/{day}", new { proteinG = 20, weightKg = 76.0 }));
+        var list = await HttpAssert.JsonAsync<List<ProteinEntryResponse>>(HttpStatusCode.OK, await user.Client.GetAsync("/api/protein"));
+        Assert.Equal(new[] { "pe-a0000001:30:quark:08:05", "pe-b0000001:45::" }, list.Select(p => $"{p.ClientId}:{p.Grams}:{p.Food}:{p.Time}").Order());
+        // Der Coach sieht die Summe aus beidem
+        _factory.Ai.Reply = (req, _) => { Assert.Contains("protein 95 g (1 days)", req.System); return AiResponse.FromText("Ok."); };
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, await user.Client.PostAsJsonAsync("/api/ai/ask", new { question = "Eiweiß?" }));
+
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, await user.Client.PutAsJsonAsync("/api/protein/pe-a0000001", new { day, grams = 25, food = "quark", time = "08:05" }));
+        await HttpAssert.StatusAsync(HttpStatusCode.NoContent, await user.Client.DeleteAsync("/api/protein/pe-b0000001"));
+        await HttpAssert.StatusAsync(HttpStatusCode.NoContent, await user.Client.DeleteAsync("/api/protein/pe-b0000001"));
+        Assert.Equal(25, Assert.Single(await HttpAssert.JsonAsync<List<ProteinEntryResponse>>(HttpStatusCode.OK, await user.Client.GetAsync("/api/protein"))).Grams);
+
+        var fields = await HttpAssert.ValidationFieldsAsync(await user.Client.PutAsJsonAsync("/api/protein/pe-a0000002", new { day = Iso(Today.AddDays(3)), grams = 0, food = "<b>", time = "25:00" }));
+        Assert.Equal(new[] { "day", "food", "grams", "time" }, fields.Order());
+
+        // Fremde Nutzer sehen, ändern und löschen nichts
+        var other = await _factory.CreateUserAsync();
+        Assert.Empty(await HttpAssert.JsonAsync<List<ProteinEntryResponse>>(HttpStatusCode.OK, await other.Client.GetAsync("/api/protein")));
+        await HttpAssert.StatusAsync(HttpStatusCode.NoContent, await other.Client.DeleteAsync("/api/protein/pe-a0000001"));
+        Assert.Single(await HttpAssert.JsonAsync<List<ProteinEntryResponse>>(HttpStatusCode.OK, await user.Client.GetAsync("/api/protein")));
     }
 
     [Fact]

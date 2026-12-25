@@ -390,6 +390,7 @@ test('match without sets is saved, edited and counted; daily check-in is stored'
   for (const [field, value] of [['sleep', 4], ['energy', 5], ['soreness', 3], ['mood', 4]]) await page.click(`[data-wellness="${field}-${value}"]`);
   await page.click('button:has-text("Save check-in")');
   await page.waitForSelector('[data-test=readiness]:text-is("75%")');
+  assert.match(await page.textContent('[data-test=readiness-why]'), /0 of 7/);
   await page.waitForTimeout(300);
   const wellness = await api('GET', '/api/wellness', token);
   assert.deepEqual([wellness.length, wellness[0].sleep, wellness[0].energy], [1, 4, 5]);
@@ -647,7 +648,7 @@ test('workout UX: exercise info in picker, RPE right after the set, swipe delete
   await page.mouse.up();
   await page.waitForSelector('text=Set deleted.');
   await bench.locator('[data-test=set-row]').nth(1).waitFor({ state: 'detached' });
-  await page.click('[data-test=toast-action]');
+  await page.click('[role=status]:has-text("Set deleted") [data-test=toast-action]');
   await bench.locator('[data-test=set-row]').nth(1).waitFor();
 
   // Löschen auch im Bearbeiten-Dialog
@@ -771,7 +772,8 @@ test('gym extras: comma decimals, drag & drop order, hold timer for planks, repl
   await page.mouse.up();
   await page.waitForFunction(() => document.querySelector('[data-block]')?.getAttribute('data-block') === '47');
   assert.deepEqual(await order(), [47, 1, 238]);
-  // Letzte Übung zwei Plätze nach oben, dann wieder nach unten
+  // Letzte Übung zwei Plätze nach oben, dann wieder nach unten (alle drei Karten müssen dafür sichtbar sein)
+  await page.setViewportSize({ width: 420, height: 1100 });
   const last = await page.locator('[data-block="238"] [data-test=drag-handle]').boundingBox();
   const first = await page.locator('[data-block="47"]').boundingBox();
   await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2);
@@ -794,12 +796,19 @@ test('gym extras: comma decimals, drag & drop order, hold timer for planks, repl
   await plank.locator('input[aria-label="s"]').fill('30');
   await plank.locator('[data-test=start-hold]').click();
   await page.waitForSelector('[data-test=hold-timer]');
+  // +15 s, aus Versehen abgebrochen, zurückgeholt (pausiert), weiter
+  await page.click('[data-test=hold-plus]');
+  await page.click('[data-test=hold-cancel]');
+  await page.waitForSelector('[data-test=hold-timer]', { state: 'detached' });
+  await page.click('[role=status]:has-text("Plank: timer closed") [data-test=toast-action]');
+  await page.click('[data-test=hold-timer] button:has-text("Resume")');
   await page.waitForTimeout(4600);
+  assert.match(await page.textContent('[data-test=hold-timer]'), /of 45 s/);
   await page.click('[data-test=hold-done]');
   await page.waitForSelector('[data-test=hold-timer]', { state: 'detached' });
   await plank.locator('[data-test=set-row]').waitFor();
   const held = Number(await plank.locator('[data-test=set-row] span.text-base').last().innerText());
-  assert.ok(held >= 1 && held <= 3, `held ${held} s`);
+  assert.ok(held >= 1 && held <= 10, `held ${held} s`);
   await page.click('button[aria-label="Stop timer"]').catch(() => {});
 
   // Kein Ball da: Übung ersetzen -> passende Vorschläge ohne Ball
@@ -2364,8 +2373,10 @@ test('athlete data: fitness tests with levels, protein, weight and match details
   await page.click('[data-test=protein-add]');
   await page.fill('[data-test=weight-input]', '75.4');
   await page.click('[data-test=weight-save]');
-  const daily = await waitFor(async () => { const l = await api('GET', '/api/daily', token); return l[0]?.proteinG === 70 && l[0]?.weightKg === 75.4 ? l : null; });
+  const daily = await waitFor(async () => { const l = await api('GET', '/api/daily', token); return l[0]?.weightKg === 75.4 ? l : null; });
   assert.equal(daily.length, 1);
+  const protein = await waitFor(async () => { const l = await api('GET', '/api/protein', token); return l.length === 2 ? l : null; });
+  assert.deepEqual(protein.map((p) => `${p.food}:${p.grams}`).sort(), ['null:40', 'quark:30']);
 
   // Spiel mit Position, Endstand und Selbsteinschätzung
   await page.click('nav >> text=FIELD');
@@ -2448,7 +2459,7 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   // Körper steht über den Tests
   await page.waitForSelector('[data-test=athlete-panel] [data-test=health]');
   const order = await page.$$eval('[data-test=athlete-panel] > section', (els) => els.map((e) => e.getAttribute('data-test')));
-  assert.deepEqual(order, ['body-card', 'body-trends', 'tests-card', 'health']);
+  assert.deepEqual(order, ['body-card', 'body-trends', 'sleep-card', 'tests-card', 'health']);
   // Heute wiegen, gestern nachtragen (±0,1 vom letzten Wert)
   await page.fill('[data-test=weight-input]', '76.4');
   await page.click('[data-test=weight-save]');
@@ -2458,16 +2469,29 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   await page.click('button[aria-label="Plus 0.1 kg"]');
   assert.equal(await page.inputValue('[data-test=weight-input]'), '76.6');
   await page.click('[data-test=weight-save]');
-  // Eiweiß gestern: Quark + Shake, Shake rückgängig
+  // Eiweiß gestern: Quark + Shake; Shake ändern, löschen, zurückholen, wieder löschen
   await page.click('[data-protein="quark"]');
   await page.click('[data-protein="shake"]');
   assert.equal((await page.textContent('[data-test=protein-today]')).trim(), '54');
-  await page.click('[data-test=protein-undo]');
-  assert.equal((await page.textContent('[data-test=protein-today]')).trim(), '30');
+  const total = async (n) => page.waitForFunction((v) => document.querySelector('[data-test=protein-today]').textContent.trim() === v, String(n));
+  await page.click('[data-test=protein-entry] button:has-text("Shake")');
+  await page.fill('[data-test=protein-entry-grams]', '40');
+  await page.click('[data-test=protein-entry-save]');
+  await total(70);
+  await page.click('[data-test=protein-entry] button:has-text("Shake")');
+  await page.click('[data-test=protein-entry-delete]');
+  await total(30);
+  await page.click('[data-test=toast-action]');
+  await total(70);
+  await page.click('[data-test=protein-entry] button:has-text("Shake")');
+  await page.click('[data-test=protein-entry-delete]');
+  await total(30);
+  const entries = await waitFor(async () => { const l = await api('GET', '/api/protein', token); return l.length === 1 ? l : null; });
+  assert.deepEqual([entries[0].day, entries[0].grams, entries[0].food, entries[0].time], [day(-1), 30, 'quark', null]);
   const daily = await waitFor(async () => {
     const l = await api('GET', '/api/daily', token);
     const y = l.find((d) => d.day === day(-1));
-    return y?.weightKg === 76.6 && y?.proteinG === 30 && l.find((d) => d.day === day(0))?.weightKg === 76.4 ? l : null;
+    return y?.weightKg === 76.6 && l.find((d) => d.day === day(0))?.weightKg === 76.4 ? l : null;
   });
   assert.ok(daily);
   // Uhr-Anleitung je Marke
@@ -2478,11 +2502,23 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   await page.click('nav >> text=PLAN');
   await page.click('[data-test=check-in-missed]');
   assert.equal(await page.getAttribute(`[data-test=check-in-days] [data-day="${day(-1)}"]`, 'aria-checked'), 'true');
+  // Nicht angefasst lässt sich nicht speichern
+  assert.equal(await page.isDisabled('[data-test=check-in-save]'), true);
   await page.click('[data-wellness="sleep-2"]');
+  assert.equal(await page.isDisabled('[data-test=check-in-save]'), true);
+  for (const f of ['energy-3', 'soreness-3', 'mood-4']) await page.click(`[data-wellness="${f}"]`);
+  await page.fill('[data-test=check-in-hours]', '6.5');
   await page.click('button:has-text("Save check-in")');
   const wellness = await waitFor(async () => (await api('GET', '/api/wellness', token)).find((w) => w.date === day(-1)));
   assert.equal(wellness.sleep, 2);
   assert.equal(await page.locator('[data-test=check-in-missed]').count(), 0);
+  // Schlafstunden landen in der Schlaf-Karte (Woche, Monat, gesamt)
+  await page.click('nav >> text=DATA');
+  await page.click('[role=tab] >> text=Athlete');
+  await page.waitForSelector('[data-test=sleep-chart]');
+  assert.deepEqual(await page.locator('[data-test=sleep-avg]').allInnerTexts(), ['6:30', '6:30', '6:30']);
+  await page.click('[data-sleep-range=all]');
+  assert.equal(await page.locator('[data-test=sleep-chart] .sleep-bar').count(), 1);
 
   // Verlauf: zwei Einheiten, neueste offen, Suche
   await api('POST', '/api/workouts', token, { clientId: crypto.randomUUID(), date: new Date(Date.now() - 86400_000).toISOString(), workoutType: 'Gym', durationSeconds: 3600, sessionRpe: 6,

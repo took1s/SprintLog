@@ -162,9 +162,13 @@ function prevText(set: WorkoutSet | null, type: string | undefined): string {
   if (!set) return '-';
   if (type === 'Cardio') return cardioText(set, false) || '-';
   if (type === 'DistanceTime') return `${num(set.distance, 1)}·${num(set.time, 2)}`;
-  if (type === 'Duration') return `${num(set.time, 0)} ${t('units.s')}`;
+  if (type === 'Duration') return `${(set.weight ?? 0) > 0 ? `${num(set.weight)}×` : ''}${num(set.time, 0)} ${t('units.s')}`;
   return `${num(set.weight)}×${set.reps ?? '-'}`;
 }
+
+/** Zusatzgewicht beim Halten: Feld erst auf Wunsch zeigen (die meisten halten ohne). */
+const weightOpen = ref<Set<number>>(new Set());
+const openWeight = (id: number) => { weightOpen.value = new Set([...weightOpen.value, id]); };
 
 /** Nummer eines Satzes innerhalb der Arbeitssätze (Aufwärmsätze heißen "W"). */
 function rowLabel(sets: readonly WorkoutSet[], i: number): string {
@@ -286,7 +290,7 @@ const effortLabel = (r: number) => (settings.value.useRir ? String(rpeToRir(r)).
                   <span>{{ t('workout.col.set') }}</span>
                   <span>{{ t('workout.col.previous') }}</span>
                   <template v-if="block.exercise.trackingType === 'DistanceTime'"><span class="text-center">{{ t('units.m') }}</span><span class="text-center">{{ t('units.s') }}</span></template>
-                  <template v-else-if="block.exercise.trackingType === 'Duration'"><span></span><span class="text-center">{{ t('units.s') }}</span></template>
+                  <template v-else-if="block.exercise.trackingType === 'Duration'"><span class="text-center">{{ block.sets.some((s) => (s.weight ?? 0) > 0) ? t('units.kg') : '' }}</span><span class="text-center">{{ t('units.s') }}</span></template>
                   <template v-else-if="isCardio(block.exercise)"><span class="text-center">{{ t('workout.col.time') }}</span><span class="text-center">{{ t('workout.col.km') }}</span></template>
                   <template v-else><span class="truncate text-center">{{ block.exercise.isAssisted ? t('workout.col.assist') : t('units.kg') }}</span><span class="text-center">{{ t('workout.col.reps') }}</span></template>
                   <span></span>
@@ -308,7 +312,8 @@ const effortLabel = (r: number) => (settings.value.useRir ? String(rpeToRir(r)).
                               <span class="text-center font-mono text-base font-bold text-white">{{ num(set.time, 2) }}</span>
                           </template>
                           <template v-else-if="block.exercise.trackingType === 'Duration'">
-                              <span></span><span class="text-center font-mono text-base font-bold text-white">{{ num(set.time, 0) }}</span>
+                              <span class="text-center font-mono text-base font-bold text-white">{{ (set.weight ?? 0) > 0 ? num(set.weight) : '' }}</span>
+                              <span class="text-center font-mono text-base font-bold text-white">{{ num(set.time, 0) }}</span>
                           </template>
                           <template v-else-if="isCardio(block.exercise)">
                               <span class="text-center font-mono text-base font-bold text-white">{{ set.time ? formatClock(set.time) : '-' }}</span>
@@ -384,6 +389,19 @@ const effortLabel = (r: number) => (settings.value.useRir ? String(rpeToRir(r)).
                           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                       </button>
                   </div>
+                  <!-- Halten mit Zusatzgewicht (Weste, Scheibe): Rekorde zählen je Gewicht -->
+                  <template v-if="block.exercise.trackingType === 'Duration'">
+                      <label v-if="block.ghost.weight > 0 || weightOpen.has(block.exercise.id)" class="mt-1 flex min-h-[2.75rem] items-center gap-2 px-2">
+                          <span class="flex-1 text-[13px] text-slate-300">{{ t('hold.weightKg') }}</span>
+                          <DecimalInput :model-value="block.ghost.weight" @update:model-value="setGhostValue(block.exercise.id, 'weight', $event ?? 0)" select-on-focus
+                                 class="field h-11 w-[4.5rem] rounded-lg text-center font-mono text-base font-bold" :aria-label="t('hold.weightKg')" data-test="hold-weight" />
+                          <span class="w-12" aria-hidden="true"></span>
+                      </label>
+                      <button v-else type="button" @click="openWeight(block.exercise.id)" data-test="hold-weight-add"
+                              class="mt-1 flex min-h-[2.75rem] w-full items-center gap-2 rounded-lg px-2 text-left text-[11px] font-bold caps text-accent tracking-label hover:bg-accent/5">
+                          <span aria-hidden="true">+</span> {{ t('hold.weight') }}
+                      </button>
+                  </template>
                   <button v-if="isCardio(block.exercise)" type="button" @click="openSetModal(block.exercise)" data-test="cardio-more"
                           class="mt-1 flex min-h-[2.75rem] w-full items-center gap-2 rounded-lg px-2 text-left text-[11px] font-bold caps text-accent tracking-label hover:bg-accent/5">
                       <span aria-hidden="true">+</span> {{ t('workout.cardioMore') }}

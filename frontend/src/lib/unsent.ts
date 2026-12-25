@@ -14,6 +14,7 @@ const LISTS = {
   wellness: pending,
   fitnessTests: pending,
   daily: pending,
+  protein: pending,
   exercises: (x: unknown) => isLocalExerciseId((x as Exercise).id), // offline angelegt - Einheiten in der Warteschlange brauchen sie
 } satisfies Partial<Record<keyof UserKeys, (x: unknown) => boolean>>;
 
