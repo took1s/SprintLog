@@ -18,7 +18,8 @@ const isReminderId = (id: number) => id >= 100_000;
 
 export type ReminderPermission = 'granted' | 'denied' | 'prompt' | 'unsupported';
 
-const notifications = () => import('@capacitor/local-notifications').then((m) => m.LocalNotifications);
+// Modul statt Plugin zurückgeben: ein Promise darf nie direkt mit einem Capacitor-Plugin enden (siehe lib/nativePlugin.ts).
+const notifications = () => import('@capacitor/local-notifications');
 
 export const useRemindersStore = defineStore('reminders', () => {
   const stored = readJson<Partial<ReminderPrefs>>(PREFS_KEY, {});
@@ -41,7 +42,7 @@ export const useRemindersStore = defineStore('reminders', () => {
   async function readPermission(): Promise<ReminderPermission> {
     try {
       if (isNative()) {
-        const s = (await (await notifications()).checkPermissions()).display;
+        const s = (await (await notifications()).LocalNotifications.checkPermissions()).display;
         return s === 'granted' ? 'granted' : s === 'denied' ? 'denied' : 'prompt';
       }
       if (!('Notification' in window)) return 'unsupported';
@@ -52,7 +53,7 @@ export const useRemindersStore = defineStore('reminders', () => {
   async function requestPermission(): Promise<ReminderPermission> {
     try {
       if (isNative()) {
-        const s = (await (await notifications()).requestPermissions()).display;
+        const s = (await (await notifications()).LocalNotifications.requestPermissions()).display;
         permission.value = s === 'granted' ? 'granted' : s === 'denied' ? 'denied' : 'prompt';
       } else if ('Notification' in window) {
         const s = await Notification.requestPermission();
@@ -106,7 +107,7 @@ export const useRemindersStore = defineStore('reminders', () => {
     scheduled.value = list;
     if (isNative()) {
       try {
-        const ln = await notifications();
+        const { LocalNotifications: ln } = await notifications();
         const pending = (await ln.getPending()).notifications.filter((n) => isReminderId(n.id));
         if (pending.length) await ln.cancel({ notifications: pending.map((n) => ({ id: n.id })) });
         if (list.length && permission.value === 'granted') {
@@ -169,7 +170,7 @@ export const useRemindersStore = defineStore('reminders', () => {
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reschedule(); });
       if (isNative()) {
         try {
-          const ln = await notifications();
+          const { LocalNotifications: ln } = await notifications();
           await ln.addListener('localNotificationActionPerformed', (e) => {
             const x = e.notification.extra as { sl?: string; kind?: Reminder['kind']; target?: string | null } | undefined;
             if (x?.sl === 'reminder' && x.kind) open(x.kind, x.target ?? null);
@@ -196,7 +197,7 @@ export const useRemindersStore = defineStore('reminders', () => {
     const now = new Date(Date.now() + 5000);
     const r: Reminder = { id: 99_999, at: now, kind: 'today', target: null, title: t('reminders.testTitle'), body: t('reminders.testBody') };
     if (isNative()) {
-      try { await (await notifications()).schedule({ notifications: [{ id: r.id, title: r.title, body: r.body, schedule: { at: now, allowWhileIdle: true } }] }); } catch { /* ignore */ }
+      try { await (await notifications()).LocalNotifications.schedule({ notifications: [{ id: r.id, title: r.title, body: r.body, schedule: { at: now, allowWhileIdle: true } }] }); } catch { /* ignore */ }
     } else window.setTimeout(() => void showWeb(r), 5000);
   }
 
