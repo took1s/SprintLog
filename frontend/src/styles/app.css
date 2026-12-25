@@ -185,6 +185,8 @@
   /* Kopf: großer Titel des Bereichs (wie iOS) */
   .app-header { display: flex; min-height: 3rem; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 1rem; }
   .app-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 2rem; color: rgb(var(--c-fg)); }
+  /* Lange Bereichsnamen ("Тренировка") neben Coach und Einstellungen: kleiner statt abgeschnitten */
+  .app-title.is-long { font-size: clamp(1.1rem, 6.2vw, 2rem); }
   .header-btn {
     display: flex; height: 2.75rem; width: 2.75rem; align-items: center; justify-content: center; border-radius: 9999px;
     color: rgb(var(--c-fg-2)); background: rgb(var(--c-fg) / 0.06); transition: color 0.15s ease, transform 0.12s ease;
@@ -234,6 +236,8 @@
     transition: transform 0.22s var(--ease-out);
   }
   .tab-active, .tab-active:hover { color: rgb(var(--c-accent-text)); }
+  /* Laufende Einheit: Punkt am Bereich Training */
+  .tab-live { position: absolute; top: 5px; left: calc(50% + 11px); height: 7px; width: 7px; border-radius: 9999px; background: rgb(var(--c-accent-text)); }
   .tab-active .tab-icon { transform: translateY(-1px); }
 
   .subtab { @apply whitespace-nowrap px-2 py-2 text-xs font-bold caps text-slate-500 transition-all hover:text-slate-300; letter-spacing: var(--label-tracking); }

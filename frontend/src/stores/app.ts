@@ -91,7 +91,9 @@ export const SESSION_RPE = Object.freeze([
   { value: 10, label: 'Maximal' },
 ]);
 
-export type Tab = 'Gym' | 'Football' | 'Plan' | 'Data';
+export type Tab = 'Home' | 'Training' | 'Plan' | 'Data';
+/** Umschalter "Gym / Platz" im Bereich Training. */
+export type TrainingArea = 'Gym' | 'Football';
 /** Workout-Typ eines Spiels (ohne Sätze). */
 export const MATCH = 'Match';
 /** Mannschaftstraining im Verein: ohne Sätze, Minuten × sRPE zählen in die Last. */
@@ -282,7 +284,14 @@ export const useAppStore = defineStore('app', () => {
   const expandedDay = ref<number | null>(null);
 
   // Navigation
-  const tab = ref<Tab>('Gym');
+  const tab = ref<Tab>('Home');
+  const area = ref<TrainingArea>('Gym');
+  /** Bereich Training öffnen; `where` stellt den Umschalter Gym/Platz (z. B. passend zum Plan-Tag). */
+  function openTraining(where?: TrainingArea) {
+    if (where) area.value = where;
+    tab.value = 'Training';
+  }
+  const areaOf = (sets: readonly { category?: string }[]): TrainingArea => (sets.some((s) => s.category === 'Football') && !sets.some((s) => s.category === 'Gym') ? 'Football' : 'Gym');
   const dataTab = ref<DataTab>('overview');
   /** Kalender auf diesem Tag öffnen (yyyy-MM-dd); CalendarPanel übernimmt und setzt zurück. */
   const calendarFocus = ref<string | null>(null);
@@ -491,7 +500,7 @@ export const useAppStore = defineStore('app', () => {
   });
 
   // ---------- Übungsliste ----------
-  const categoryExercises = computed(() => exercises.value.filter((e) => e.category === tab.value));
+  const categoryExercises = computed(() => exercises.value.filter((e) => e.category === area.value));
   const availableMuscleGroups = computed(() => [...new Set(categoryExercises.value.map((e) => e.muscleGroup || 'Other'))].sort());
   const allMuscleGroups = computed(() => [...new Set(exercises.value.map((e) => e.muscleGroup).filter((m): m is string => !!m))].sort());
 
@@ -947,7 +956,8 @@ export const useAppStore = defineStore('app', () => {
     session.value = EMPTY_SESSION();
     timer.value = { endAt: null, duration: 0 };
     profile.value = null;
-    tab.value = 'Gym';
+    tab.value = 'Home';
+    area.value = 'Gym';
     closeAllLayers();
   }
 
@@ -1824,7 +1834,7 @@ export const useAppStore = defineStore('app', () => {
 
   function openPicker() {
     void loadAllLocales(); // mehrsprachige Suche
-    picker.value = { open: true, query: '', filter: records.value.size ? 'recent' : 'all', category: tab.value === 'Football' ? 'Football' : 'Gym', muscle: null, selected: [], replaceFor: null };
+    picker.value = { open: true, query: '', filter: records.value.size ? 'recent' : 'all', category: area.value, muscle: null, selected: [], replaceFor: null };
   }
   /** "Ersetzen" im Block-Menü: z. B. kein Ball da -> passende Alternative wählen. */
   function openReplace(id: number) {
@@ -2080,7 +2090,7 @@ export const useAppStore = defineStore('app', () => {
     ghostDraft.value = {};
     stopTimer();
     persistSession();
-    tab.value = planned.some((x) => x.category === 'Gym') ? 'Gym' : 'Football';
+    openTraining(planned.some((x) => x.category === 'Gym') ? 'Gym' : 'Football');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -2106,8 +2116,7 @@ export const useAppStore = defineStore('app', () => {
       order: [...new Set([...workout.sets.map((x) => x.exerciseId!), ...(workout.exerciseNotes ?? []).map((n) => n.exerciseId)])],
     };
     persistSession();
-    const sets = session.value.sets;
-    tab.value = sets.some((s) => s.category === 'Football') && !sets.some((s) => s.category === 'Gym') ? 'Football' : 'Gym';
+    openTraining(areaOf(session.value.sets));
     // Bearbeiten passiert direkt in den Übungs-Blöcken (WorkoutView) - kein extra Dialog.
     showReview.value = false;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2265,6 +2274,11 @@ export const useAppStore = defineStore('app', () => {
   const teamLoggedToday = computed(() => {
     const d = clockDate.value;
     return allWorkouts.value.some((w) => w.workoutType === TEAM && new Date(w.date).toDateString() === d.toDateString());
+  });
+
+  const matchLoggedToday = computed(() => {
+    const d = clockDate.value;
+    return allWorkouts.value.some((w) => w.workoutType === MATCH && new Date(w.date).toDateString() === d.toDateString());
   });
 
   async function saveTeam() {
@@ -2481,7 +2495,7 @@ export const useAppStore = defineStore('app', () => {
         md: adjusted ? { label: md!.label, volume: md!.volume, rpeCap: md!.rpeCap } : null },
     };
     persistSession();
-    tab.value = targets[0]?.category === 'Football' ? 'Football' : 'Gym';
+    openTraining(targets[0]?.category === 'Football' ? 'Football' : 'Gym');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     toast(adjusted
       ? t('md.toastAdjusted', { name: trDayName(activeProgram.value, day), label: md!.label, pct: Math.round((1 - md!.volume) * 100) })
@@ -2513,7 +2527,7 @@ export const useAppStore = defineStore('app', () => {
       plan: { dayId: null, dayName: p.title, targets, plannedId: p.clientId },
     };
     persistSession();
-    tab.value = p.category === 'Football' ? 'Football' : 'Gym';
+    openTraining(p.category === 'Football' ? 'Football' : 'Gym');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     toast(t('plan.toast.dayStarted', { name: p.title }), 'success');
     return true;
@@ -2524,7 +2538,7 @@ export const useAppStore = defineStore('app', () => {
       id: target.exerciseId, name: target.exerciseName ?? '?', category: target.category,
       muscleGroup: target.muscleGroup ?? null, trackingType: target.trackingType ?? 'WeightReps',
     };
-    if (ex.category && tab.value !== 'Plan' && ex.category !== tab.value) tab.value = ex.category as Tab;
+    if (ex.category) area.value = ex.category as TrainingArea;
     openSetModal(ex);
   }
 
@@ -2637,9 +2651,9 @@ export const useAppStore = defineStore('app', () => {
       open: true,
       addToWorkout: fromPicker,
       name: fromPicker ? name : search.value.trim(),
-      category: tab.value === 'Football' ? 'Football' : 'Gym',
+      category: area.value,
       muscleGroup: muscleFilters.value[0] ?? '',
-      trackingType: tab.value === 'Football' ? TrackingType.DistanceTime : TrackingType.WeightReps,
+      trackingType: area.value === 'Football' ? TrackingType.DistanceTime : TrackingType.WeightReps,
       isAssisted: false,
       perSide: false,
       busy: false,
@@ -2692,7 +2706,7 @@ export const useAppStore = defineStore('app', () => {
       writeJson(keys.value!.exercises, exercises.value);
       m.open = false;
       search.value = '';
-      tab.value = created.category as Tab;
+      area.value = created.category as TrainingArea;
       if (!isLocalExerciseId(created.id)) toast(t('custom.toast.created', { name: created.name }), 'success');
       if (m.addToWorkout) addExercises([created.id]);
       else openSetModal(created);
@@ -2911,6 +2925,9 @@ export const useAppStore = defineStore('app', () => {
   // Suche im Katalog: Namen aller Sprachen nachladen (Suchindex rechnet danach neu)
   watch(search, (q) => { if (q.trim()) void loadAllLocales(); });
   watch(dataTab, (value) => { if (value === 'progress' && !progress.value.key) selectDefaultProgress(); });
+  // Läuft eine Einheit (gerade begonnen oder nach einem Neustart der App wieder da): vom Startbildschirm direkt zu ihr
+  watch(sessionActive, (active) => { if (active && tab.value === 'Home') openTraining(areaOf(session.value.sets.length ? session.value.sets : session.value.plan?.targets ?? [])); });
+  watch(area, () => { muscleFilters.value = []; });
   watch(tab, (value) => {
     muscleFilters.value = [];
     if (value === 'Plan' && online.value) void loadPrograms();
@@ -3075,7 +3092,7 @@ export const useAppStore = defineStore('app', () => {
     user, authMode, authForm, authBusy, authError, authFields, authNotice, authOptions, resetToken, recoveryCodes, booting, security,
     online, syncing, updateWorker,
     exercises, history, favorites, queue, loadingExercises, loadingHistory, programs, templates, loadingPrograms, programEditor, expandedDay,
-    tab, dataTab, search, sortMode, sortOpen, muscleFilters,
+    tab, area, openTraining, dataTab, search, sortMode, sortOpen, muscleFilters,
     session, showReview, finishModal, setModal, customModal,
     gyms, mainGym, currentGym, sessionGym, addGym, removeGym, makeMainGym, setSessionGym, gymRecords, recordKeyFor,
     noteSheetFor, openNoteSheet, closeNoteSheet, setExerciseNote, liveSessionForAi, applyWorkoutChange, switchHoldSide, updateExerciseFlags,
@@ -3086,7 +3103,7 @@ export const useAppStore = defineStore('app', () => {
     isAuthenticated, keys, exercisesById, allWorkouts, records, prInfo, usage, clockDate,
     calendarFocus, openCalendarDay, activeProgram, otherPrograms, programInfo, nextPlanKicker, loadInfo, loadZone, planTargets, planProgress, exerciseGroups,
     planWeek, isDeloadNow, currentPrescription, templateFilter, filteredTemplates,
-    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, setWorkoutHealth, logWatchSession, wellness, checkIn, todayWellness, readinessToday, readinessWeek, readinessDays, readinessHint,
+    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, matchLoggedToday, setWorkoutHealth, logWatchSession, wellness, checkIn, todayWellness, readinessToday, readinessWeek, readinessDays, readinessHint,
     loadWellness, openCheckIn, setWellnessValue, saveCheckIn, checkInDays, missedYesterday, progressInPlan,
     pendingCount, failedCount, syncState,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,

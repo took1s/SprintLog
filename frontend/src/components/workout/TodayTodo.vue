@@ -7,15 +7,18 @@ import { t } from '@/i18n';
 import { useAppStore } from '@/stores/app';
 import { useAthleteStore } from '@/stores/athlete';
 import { useHealthStore } from '@/stores/health';
+import AppIcon from '../AppIcon.vue';
 import TeamIcon from '../TeamIcon.vue';
 
 const app = useAppStore();
 const athlete = useAthleteStore();
 const health = useHealthStore();
 const { protein, due, testDay } = storeToRefs(athlete);
-const { todayPlan, teamLoggedToday } = storeToRefs(app);
+const { matchLoggedToday, todayPlan, teamLoggedToday } = storeToRefs(app);
 /** Heute Mannschaftstraining laut Wochenplan und noch nicht erfasst. */
 const teamDue = computed(() => !!todayPlan.value?.team && !teamLoggedToday.value);
+/** Spieltag laut Wochenplan und das Spiel noch nicht erfasst. */
+const matchDue = computed(() => todayPlan.value?.kind === 'match' && !matchLoggedToday.value);
 
 const proteinPct = computed(() => (protein.value.target ? Math.min(100, Math.round((protein.value.today / protein.value.target.goal) * 100)) : 0));
 const testsDue = computed(() => due.value.state === 'due' || due.value.state === 'overdue' || due.value.state === 'none');
@@ -43,6 +46,15 @@ function openAthlete() { app.tab = 'Data'; app.dataTab = 'athlete'; }
           </button>
           <button type="button" class="protein-btn !min-h-[2.5rem] px-3" data-protein-quick @click="athlete.addProtein(30)">+30 {{ t('units.g') }}</button>
       </div>
+      <!-- Матч: записать после игры -->
+      <button v-if="matchDue" type="button" class="todo-row w-full text-left" data-test="todo-match" @click="app.openMatchModal()">
+          <span class="todo-icon is-gold" aria-hidden="true"><AppIcon name="field" class="h-5 w-5" /></span>
+          <span class="min-w-0 flex-1">
+              <span class="block text-sm font-bold text-white">{{ t('match.log') }}</span>
+              <span class="block truncate text-[11px] text-slate-400">{{ t('match.infoShort') }}</span>
+          </span>
+          <span class="text-slate-400" aria-hidden="true">›</span>
+      </button>
       <!-- Тренировка с командой: записать после тренировки (минуты × RPE идут в нагрузку) -->
       <button v-if="teamDue" type="button" class="todo-row w-full text-left" data-test="todo-team" @click="app.openTeamModal()">
           <span class="todo-icon" aria-hidden="true"><TeamIcon class="h-5 w-5 text-accent" /></span>
