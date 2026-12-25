@@ -1233,6 +1233,12 @@ test('AI coach: chat with context and history, errors with retry, plan from the 
   await page.click('[data-suggestion=today]');
   await page.waitForSelector('[data-role=assistant] >> text=Mock coach (en, quick)');
   assert.match(await page.innerText('[data-test=ai-remaining]'), /59 quick or 14 thorough/);
+  // Verbrauch in einfachen Worten; gründlich gilt nur für eine Frage
+  await page.click('[data-test=ai-remaining]');
+  await page.waitForSelector('[data-test=ai-usage-used] >> text=Used today: 1 of 60 points');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'ai-usage.png') });
+  await page.click('[data-test=ai-remaining]');
+  await page.waitForSelector('[data-test=ai-usage]', { state: 'detached' });
   await page.fill('[data-test=ai-input]', 'And tomorrow?');
   await page.keyboard.press('Enter');
   await page.waitForSelector('[data-role=assistant] >> text=History: 2 messages');
@@ -1242,6 +1248,12 @@ test('AI coach: chat with context and history, errors with retry, plan from the 
   await page.click('[data-test=ai-send]');
   await page.waitForSelector('[data-error=ai_busy]');
   assert.equal(await page.locator('[data-role=user]').count(), 3);
+
+  // Gemeinsames Budget leer: verständlicher Hinweis, kein "Erneut versuchen" (hilft nicht)
+  await page.fill('[data-test=ai-input]', 'budget empty');
+  await page.click('[data-test=ai-send]');
+  await page.waitForSelector('[data-error=ai_budget]');
+  assert.equal(await page.locator('[data-test=ai-retry]').count(), 0);
 
   // Verlauf bleibt nach Neuladen (lokal), Abmelden löscht ihn
   await page.reload();
@@ -1307,6 +1319,7 @@ test('AI coach pro: athlete profile, thorough mode with proposal cards, AI analy
   await page.click('[data-test=ai-send]');
   await page.waitForSelector('[data-role=assistant] >> text=Mock coach (en, deep)');
   await page.waitForSelector('[data-role=assistant] >> text=Position: winger');
+  assert.equal(await page.getAttribute('[data-test=ai-mode-quick]', 'aria-checked'), 'true', 'thorough applies to one question only');
   assert.equal((await api('GET', '/api/goals', token)).length, 0, 'nothing saved before confirming');
   await page.click('[data-action=goal] [data-test=ai-action-apply]');
   await page.waitForSelector('[data-action=goal] >> text=Saved');
@@ -1370,6 +1383,7 @@ test('AI coach expert: edits the plan in chat with a day-by-day diff, retries a 
   await page.route('**/api/ai/ask', (route) => (calls++ === 0 ? route.abort('connectionreset') : route.continue()));
   await page.click('[data-test=coach-ask]');
   await page.waitForSelector('[data-test=ai-chat]');
+  await page.click('[data-test=ai-mode-deep]');
   await page.fill('[data-test=ai-input]', 'Change my plan and explain it long');
   await page.click('[data-test=ai-send]');
   await page.waitForSelector('[data-role=assistant] >> text=Mock coach (en, deep)');

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -167,6 +168,9 @@ public sealed class FakeAiClient : IAiClient
         // Kopie: der Server hängt nach dem Aufruf weitere Nachrichten an dieselbe Liste
         lock (_lock) { Requests.Add(request with { Messages = (JsonArray)request.Messages.DeepClone() }); n = Requests.Count - 1; }
         if (Delay is { } delay) await delay();
+        // Wie die echte API: nur Haiku nimmt ein erzwungenes Werkzeug an, Sonnet/Opus 5.5+ antworten mit 400
+        if ((string?)request.ToolChoice?["type"] is "tool" or "any" && !request.Model.Contains("haiku"))
+            throw new AiException("ai_unavailable", HttpStatusCode.BadGateway, "tool_choice: type \"tool\" and \"any\" are not supported for this model.");
         return Reply(request, n);
     }
 }

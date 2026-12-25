@@ -8,6 +8,7 @@ import { deviceOnline, useAiStore } from '@/stores/ai';
 import { useAppStore } from '@/stores/app';
 import AiActionCard from './AiActionCard.vue';
 import AiText from './AiText.vue';
+import AiUsagePanel from './AiUsagePanel.vue';
 import HoldButton from './HoldButton.vue';
 import MemoryIcon from './MemoryIcon.vue';
 import { vSheetDrag } from '@/lib/gestures';
@@ -19,7 +20,7 @@ const appStore = useAppStore();
 const { sessionActive, isEditing } = storeToRefs(appStore);
 const live = computed(() => sessionActive.value && !isEditing.value);
 const LIVE_SUGGESTIONS = [
-  { key: 'busy', mode: 'quick' }, { key: 'easy', mode: 'quick' }, { key: 'short', mode: 'quick' }, { key: 'pain', mode: 'deep' },
+  { key: 'busy', mode: 'quick' }, { key: 'easy', mode: 'quick' }, { key: 'short', mode: 'quick' }, { key: 'pain', mode: 'quick' },
 ] as const;
 // Geräte-Netz statt Sync-Status (der kann nach einem einzelnen Fehlschlag fälschlich "offline" melden)
 const online = deviceOnline;
@@ -33,6 +34,12 @@ const panel = ref<HTMLElement | null>(null);
 const SUGGESTIONS = [
   { key: 'today', mode: 'quick' }, { key: 'week', mode: 'deep' }, { key: 'program', mode: 'deep' }, { key: 'recovery', mode: 'quick' }, { key: 'plateau', mode: 'deep' },
 ] as const;
+/** Verbrauch aufgeklappt; dabei frisch laden, damit nach Mitternacht nicht die Zahl von gestern steht. */
+const usageOpen = ref(false);
+function toggleUsage() {
+  usageOpen.value = !usageOpen.value;
+  if (usageOpen.value) void ai.loadStatus();
+}
 const affordable = (m: 'quick' | 'deep') => !status.value || status.value.remaining >= ai.cost(m);
 const canSend = computed(() => draft.value.trim().length >= 2 && !busy.value && online.value && affordable(mode.value));
 const lastIsUnanswered = computed(() => messages.value[messages.value.length - 1]?.role === 'user');
@@ -198,7 +205,10 @@ const close = () => {
               <header class="flex items-start justify-between gap-3 border-b border-white/5 px-6 pb-3 pt-6">
                   <div class="min-w-0">
                       <h2 id="ai-title" class="display mt-1 break-words text-2xl text-white">{{ t('ai.title') }}</h2>
-                      <p v-if="status?.enabled" class="mt-0.5 font-mono text-[11px]" :class="ai.left('deep') < 1 ? 'text-orange-300' : 'text-slate-400'" data-test="ai-remaining">{{ remaining }}</p>
+                      <button v-if="status?.enabled" type="button" @click="toggleUsage" :aria-expanded="usageOpen" class="flex min-h-[2.75rem] items-center gap-1.5 text-left text-xs leading-snug hover:text-white"
+                              :class="ai.left('deep') < 1 ? 'text-orange-300' : 'text-slate-400'" data-test="ai-remaining">
+                          <span class="underline decoration-dotted underline-offset-4">{{ remaining }}</span>
+                      </button>
                   </div>
                   <div class="flex flex-shrink-0 gap-2">
                       <!-- Gedächtnis: was sich der Coach gemerkt hat (Zahl = Einträge) -->
@@ -215,6 +225,7 @@ const close = () => {
                       <button type="button" @click="close" class="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
                   </div>
               </header>
+              <AiUsagePanel v-if="usageOpen && status?.enabled" />
 
               <!-- Kein aria-live auf dem Verlauf (würde beim Öffnen/eigenen Fragen alles vorlesen) - Ansage über die Region unten -->
               <div ref="list" class="flex flex-1 flex-col overflow-y-auto px-6 py-4" data-test="ai-messages">
@@ -297,7 +308,7 @@ const close = () => {
 
                       <div v-if="error" class="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200" role="alert" :data-error="error">
                           {{ t(`ai.errors.${error}`) }}
-                          <button v-if="lastIsUnanswered && error !== 'ai_quota' && error !== 'ai_disabled'" type="button" @click="retry" class="mt-1 block min-h-[2.75rem] font-bold underline underline-offset-2" data-test="ai-retry">{{ t('ai.retry') }}</button>
+                          <button v-if="lastIsUnanswered && error !== 'ai_quota' && error !== 'ai_budget' && error !== 'ai_disabled' && error !== 'ai_refused'" type="button" @click="retry" class="mt-1 block min-h-[2.75rem] font-bold underline underline-offset-2" data-test="ai-retry">{{ t('ai.retry') }}</button>
                       </div>
                   </div>
               </div>
@@ -306,15 +317,15 @@ const close = () => {
 
               <form class="border-t border-white/5 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" @submit.prevent="send()">
                   <p v-if="blocked" class="mb-2 px-1 text-xs leading-snug text-orange-300" data-test="ai-blocked">{{ t(`ai.errors.${blocked}`) }}</p>
-                  <!-- Aktiver Modus mit klarer Kante (wie "Kein Spiel" im Plan-Builder): Gründlich kostet 4x so viel, der Zustand muss eindeutig sein -->
+                  <!-- Aktiver Modus mit klarer Kante (wie "Kein Spiel" im Plan-Builder): Gründlich kostet mehr und gilt nur für die nächste Frage, der Zustand muss eindeutig sein -->
                   <div class="mb-2 grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/20 p-1" role="radiogroup" :aria-label="t('ai.mode.label')" aria-describedby="ai-mode-hint">
-                      <button v-for="m in (['quick', 'deep'] as const)" :key="m" type="button" role="radio" :aria-checked="mode === m" @click="mode = m" :title="t(`ai.mode.${m}Hint`)"
+                      <button v-for="m in (['quick', 'deep'] as const)" :key="m" type="button" role="radio" :aria-checked="mode === m" @click="mode = m"
                               class="flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-lg border text-xs font-bold transition-colors"
                               :class="mode === m ? 'border-white/60 bg-white/10 text-white' : 'border-transparent text-slate-400 hover:text-white'" :data-test="`ai-mode-${m}`">
                           {{ t(`ai.mode.${m}`) }}
                       </button>
                   </div>
-                  <p id="ai-mode-hint" class="sr-only">{{ t(`ai.mode.${mode}Hint`) }}</p>
+                  <p id="ai-mode-hint" :class="mode === 'deep' ? 'mb-2 px-1 text-xs leading-snug text-slate-300' : 'sr-only'">{{ mode === 'deep' ? t('ai.mode.deepHint', { cost: tn('ai.usage.points', ai.cost('deep')) }) : t('ai.mode.quickHint') }}</p>
                   <div class="flex items-end gap-2">
                       <label for="ai-input" class="sr-only">{{ t('ai.placeholder') }}</label>
                       <textarea id="ai-input" ref="input" v-model="draft" rows="1" maxlength="1000" enterkeyhint="send" @keydown="onKey" :placeholder="t('ai.placeholder')"
