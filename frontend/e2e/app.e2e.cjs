@@ -2208,7 +2208,9 @@ test('routine player: timer phases, remaining rounds and a finished round ticked
     const r = (await api('GET', '/api/routines', token)).find((x) => x.clientId === 'rt-e2eplay1');
     return r?.doneDates.filter((d) => d === day(0)).length === 1 ? r : null;
   });
-  assert.equal(saved.times.length, 3);
+  // Abhaken ändert die gespeicherten Zeiten nicht; die fehlenden ergänzt jedes Gerät selbst für die Anzeige
+  assert.deepEqual(saved.times, ['00:00']);
+  assert.equal(await page.locator('[data-routine=rt-e2eplay1] [data-round]').count(), 3);
   assert.match(await page.getAttribute('[data-routine=rt-e2eplay1] [data-round="1"]', 'class'), /is-done/);
   // Alles erledigt: der große Haken löst nicht still einen Durchgang, sondern klappt die Durchgänge auf
   for (let i = 0; i < 2; i++) {
