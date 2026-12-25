@@ -879,7 +879,8 @@ test('gym extras: comma decimals, drag & drop order, hold timer for planks, repl
   await page.mouse.up();
   await page.waitForFunction(() => document.querySelector('[data-block]')?.getAttribute('data-block') === '47');
   assert.deepEqual(await order(), [47, 1, 238]);
-  // Letzte Übung zwei Plätze nach oben, dann wieder nach unten
+  // Letzte Übung zwei Plätze nach oben, dann wieder nach unten (alle drei Karten müssen dafür sichtbar sein)
+  await page.setViewportSize({ width: 420, height: 1100 });
   const last = await page.locator('[data-block="238"] [data-test=drag-handle]').boundingBox();
   const first = await page.locator('[data-block="47"]').boundingBox();
   await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2);
