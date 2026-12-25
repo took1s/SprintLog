@@ -816,6 +816,8 @@ test('workout UX: exercise info in picker, RPE right after the set, swipe delete
   await page.fill('[data-test=picker-search]', 'bench press');
   await page.click('[data-info="1"]');
   await page.waitForSelector('[data-test=exercise-info] >> text=Your numbers');
+  // Ausführliche Anleitung statt der drei kurzen Hinweise
+  assert.deepEqual(await page.$$eval('[data-test=info-howto] [data-howto]', (els) => els.map((el) => el.dataset.howto)), ['setup', 'move', 'mistakes', 'feel', 'start']);
   await page.click('[data-test=info-pick]');
   await page.waitForSelector('[data-test=exercise-info]', { state: 'detached' });
   await page.fill('[data-test=picker-search]', 'kreuzheben');

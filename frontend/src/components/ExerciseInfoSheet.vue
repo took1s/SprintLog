@@ -11,6 +11,7 @@ import { useGoalsStore } from '@/stores/goals';
 import { techniqueFor } from '@/lib/figure';
 import { metaFor } from '@/lib/exerciseMeta';
 import { localizedTechnique } from '@/i18n/techniqueText';
+import { howtoFor } from '@/i18n/howto';
 import { formatNumber } from '@/lib/format';
 import { etaLabel, goalTargetLabel, prescriptionLabel } from '@/lib/goalText';
 import ExerciseFigure from '@/components/ExerciseFigure.vue';
@@ -27,6 +28,12 @@ const technique = computed(() => {
   const info = techniqueFor(ex.value);
   return { ...info, technique: localizedTechnique(info.key, info.technique) };
 });
+/** Ausführliche Anleitung (30 häufigste Übungen). Ersetzt die drei kurzen Hinweise. */
+const howto = computed(() => howtoFor(ex.value));
+const howtoSteps = computed(() => (howto.value ? [
+  { key: 'setup', label: t('info.setup'), items: howto.value.setup },
+  { key: 'move', label: t('info.move'), items: howto.value.move },
+] : []));
 const record = computed(() => (ex.value ? records.value.get(`id:${ex.value.id}`) ?? null : null));
 /** Gerät und Muskeln. Bei eigenen Übungen nur, was sicher erkennbar ist. */
 const meta = computed(() => {
@@ -108,12 +115,40 @@ function goal() {
                           <div v-if="!meta.some((row) => row.key === 'primary')" class="mb-3 flex flex-wrap gap-1">
                               <span v-for="m in technique.technique.muscles" :key="m" class="rounded-md border border-accent/20 bg-accent/10 px-2 py-0.5 text-tiny font-bold caps text-accent tracking-label">{{ m }}</span>
                           </div>
-                          <ol class="space-y-2">
+                          <ol v-if="!howto" class="space-y-2">
                               <li v-for="(cue, i) in technique.technique.cues" :key="i" class="flex gap-3 text-sm leading-snug text-slate-200">
                                   <span class="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-tiny font-bold text-accent">{{ i + 1 }}</span>
                                   <span>{{ cue }}</span>
                               </li>
                           </ol>
+                          <div v-else class="space-y-4" data-test="info-howto">
+                              <section v-for="part in howtoSteps" :key="part.key" :data-howto="part.key">
+                                  <h3 class="mb-2 text-sm font-bold text-white">{{ part.label }}</h3>
+                                  <ol class="space-y-2">
+                                      <li v-for="(step, i) in part.items" :key="i" class="flex gap-3 text-sm leading-snug text-slate-200">
+                                          <span class="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-accent/15 font-mono text-tiny font-bold text-accent">{{ i + 1 }}</span>
+                                          <span>{{ step }}</span>
+                                      </li>
+                                  </ol>
+                              </section>
+                              <section data-howto="mistakes">
+                                  <h3 class="mb-2 text-sm font-bold text-white">{{ t('info.mistakes') }}</h3>
+                                  <ul class="space-y-2">
+                                      <li v-for="(m, i) in howto.mistakes" :key="i" class="flex gap-3 text-sm leading-snug text-slate-200">
+                                          <span class="w-5 flex-shrink-0 text-center font-bold text-red-400" aria-hidden="true">✕</span>
+                                          <span>{{ m }}</span>
+                                      </li>
+                                  </ul>
+                              </section>
+                              <section data-howto="feel">
+                                  <h3 class="mb-1 text-sm font-bold text-white">{{ t('info.feel') }}</h3>
+                                  <p class="text-sm leading-snug text-slate-200">{{ howto.feel }}</p>
+                              </section>
+                              <section data-howto="start">
+                                  <h3 class="mb-1 text-sm font-bold text-white">{{ t('info.firstWeight') }}</h3>
+                                  <p class="text-sm leading-snug text-slate-200">{{ howto.start }}</p>
+                              </section>
+                          </div>
                       </div>
                   </div>
                   <p v-else-if="!ex.description" class="rounded-2xl border border-dashed border-white/10 px-4 py-5 text-center text-sm text-slate-500">{{ t('info.noTechnique') }}</p>
