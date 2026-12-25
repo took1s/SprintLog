@@ -18,7 +18,21 @@ public sealed record AiTool(string Name, string Description, JsonObject InputSch
 /// Eine Anfrage an die Messages-API. <see cref="Messages"/> enthält Inhalte im Format der API
 /// (Text, tool_use, tool_result), damit Werkzeug-Schleifen möglich sind.
 /// </summary>
-public sealed record AiRequest(string Model, string System, JsonArray Messages, int MaxTokens, IReadOnlyList<AiTool>? Tools = null, JsonObject? ToolChoice = null);
+public sealed record AiRequest(string Model, string System, JsonArray Messages, int MaxTokens, IReadOnlyList<AiTool>? Tools = null, JsonObject? ToolChoice = null)
+{
+    /// <summary>So viele Zeichen am Anfang von <see cref="System"/> sind für alle Anfragen gleich (0 = keine Trennung).</summary>
+    public int RulesLength { get; init; }
+}
+
+/// <summary>
+/// System-Prompt in zwei Teilen: feste Regeln zuerst, veränderliche Daten (Datum, Sportler) danach. Der Cache vergleicht
+/// von vorn - ein Datum in der ersten Zeile macht alles dahinter jeden Tag und für jeden Nutzer neu (und voll bezahlt).
+/// </summary>
+public sealed record SystemPrompt(string Rules, string Data)
+{
+    public string Text => Rules + Data;
+    public static implicit operator SystemPrompt(string text) => new(string.Empty, text);
+}
 
 public sealed record AiToolUse(string Id, string Name, JsonElement Input);
 
@@ -85,14 +99,21 @@ public sealed class AnthropicAiClient : IAiClient
 
     public bool IsEnabled => true;
 
-    public async Task<AiResponse> CompleteAsync(AiRequest r, CancellationToken ct)
+    /// <summary>
+    /// Anfrage mit Prompt-Caching (https://platform.claude.com/docs/en/build-with-claude/prompt-caching): eine Marke hinter
+    /// den Regeln (Werkzeuge + Regeln gelten für alle), eine hinter den Daten des Sportlers, und die automatische Marke
+    /// am Ende des Gesprächs, damit jede Werkzeug-Runde nur das Neue voll bezahlt.
+    /// </summary>
+    internal static JsonObject Body(AiRequest r)
     {
+        static JsonObject Cache() => new() { ["type"] = "ephemeral" };
+        var parts = new[] { r.System[..r.RulesLength], r.System[r.RulesLength..] }.Where(p => p.Length > 0);
         var body = new JsonObject
         {
             ["model"] = r.Model,
             ["max_tokens"] = r.MaxTokens,
-            // Prompt-Caching: Werkzeuge + System-Prompt sind innerhalb einer Werkzeug-Schleife und eines Gesprächs gleich
-            ["system"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = r.System, ["cache_control"] = new JsonObject { ["type"] = "ephemeral" } }),
+            ["cache_control"] = Cache(),
+            ["system"] = new JsonArray(parts.Select(p => (JsonNode)new JsonObject { ["type"] = "text", ["text"] = p, ["cache_control"] = Cache() }).ToArray()),
             ["messages"] = r.Messages.DeepClone(),
         };
         if (r.Tools is { Count: > 0 })
@@ -103,8 +124,12 @@ public sealed class AnthropicAiClient : IAiClient
             }).ToArray());
             if (r.ToolChoice is not null) body["tool_choice"] = r.ToolChoice.DeepClone();
         }
+        return body;
+    }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "v1/messages") { Content = JsonContent.Create(body) };
+    public async Task<AiResponse> CompleteAsync(AiRequest r, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "v1/messages") { Content = JsonContent.Create(Body(r)) };
         request.Headers.Add("x-api-key", _options.ApiKey);
         request.Headers.Add("anthropic-version", "2023-06-01");
 
@@ -125,8 +150,8 @@ public sealed class AnthropicAiClient : IAiClient
             var content = root["content"] as JsonArray ?? new JsonArray();
             var usage = root["usage"] as JsonObject;
             int Tokens(string name) => (int?)usage?[name] ?? 0;
-            _log.LogInformation("Claude {Model}: {In} in (+{CacheRead} cached) / {Out} out, stop {Stop}",
-                r.Model, Tokens("input_tokens"), Tokens("cache_read_input_tokens"), Tokens("output_tokens"), (string?)root["stop_reason"]);
+            _log.LogInformation("Claude {Model}: {In} in (+{CacheRead} cached, {CacheWrite} written) / {Out} out, stop {Stop}",
+                r.Model, Tokens("input_tokens"), Tokens("cache_read_input_tokens"), Tokens("cache_creation_input_tokens"), Tokens("output_tokens"), (string?)root["stop_reason"]);
             return new AiResponse((JsonArray)content.DeepClone(), (string?)root["stop_reason"], Tokens("input_tokens"), Tokens("output_tokens"));
         }
     }

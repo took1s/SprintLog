@@ -39,6 +39,8 @@ public class AiRunLoopTests
         Assert.Equal("Fertig", run.Final!.Value.GetProperty("headline").GetString());
         Assert.All(ai.Requests, r => Assert.Null(r.ToolChoice));
         Assert.Contains(AiTools.SubmitReport, (string?)ai.Requests[^1].Messages[^1]!["content"]);
+        // Fehlgeschlagenes Werkzeug ist als Fehler markiert
+        Assert.True((bool?)ai.Requests[1].Messages[^1]!["content"]![0]!["is_error"]);
     }
 
     [Fact]

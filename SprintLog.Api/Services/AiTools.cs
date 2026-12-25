@@ -215,7 +215,7 @@ public sealed class AiTools(AppDbContext db, TimeProvider time, CoachMemoryServi
         "Add a NEW exercise to the athlete's catalog when nothing in it fits the session you want to propose. ALWAYS search_exercises first " +
         "(catalog names are English - search with English terms and synonyms). Only established exercises from coaching practice " +
         "(e.g. 'Copenhagen Plank', 'Single-Leg RDL', 'A-Skip', 'Pallof Press') - never invent movements, never variants that only differ in weight or reps. " +
-        $"Max {MaxCoachExercisesPerAnswer} per answer. It is saved immediately as the athlete's own exercise (he sees a note and can undo it). " +
+        $"Max {MaxCoachExercisesPerAnswer} per answer. It is saved immediately as the athlete's own exercise (the athlete sees a note and can undo it). " +
         "Near-duplicates are refused and the existing exercise is returned instead. Use the returned id right away in your proposals.",
         Schema("""
         {"type":"object","required":["name","category","muscleGroup","tracking","description"],"properties":{
