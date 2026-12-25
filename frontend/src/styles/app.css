@@ -219,7 +219,7 @@
   .tabbar-wrap.is-hidden { transform: translateY(140%); opacity: 0; }
   .tabbar {
     position: relative; display: flex; width: 100%; max-width: 26rem; padding: 5px; pointer-events: auto;
-    border-radius: 9999px; background: rgb(var(--c-surface-2) / 0.94);
+    border-radius: 9999px; background: rgb(var(--c-surface-2)); /* deckend: sonst scheint Text durch die Beschriftung */
     border: var(--border-w) solid rgb(var(--c-fg) / 0.08);
     box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.45), 0 1px 0 rgb(var(--c-fg) / 0.04) inset;
   }
@@ -327,10 +327,12 @@
 .scrub-bar.is-scrubbing .tab-btn, .scrub-bar.is-scrubbing .data-tab { transition-duration: 0.08s; }
 
 /* Datenbereich: Leiste klebt oben (unter der Notch), Hintergrund erst wenn sie klebt */
+/* Messmarke direkt über der Leiste, um die Notch nach oben versetzt: die Leiste klebt unter der Notch, nicht am Bildschirmrand */
+.data-tabs-sentinel { position: relative; top: calc(-1 * env(safe-area-inset-top, 0px)); height: 1px; }
 .data-tabs {
   position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30;
   margin: 0 -1rem 1.5rem; padding: 0.5rem;
-  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+  /* Kein Übergang: beim schnellen Scrollen wäre die Leiste sonst kurz durchsichtig */
 }
 @media (min-width: 640px) { .data-tabs { margin-left: -2rem; margin-right: -2rem; padding-left: 2rem; padding-right: 2rem; } }
 .data-tabs.is-stuck {
@@ -898,7 +900,7 @@
 /* Überschriften leicht schräg = Tempo (Oswald hat keinen Kursivschnitt; Skew statt synthetischer Kursive) */
 [data-theme='striker'] .display { transform: skewX(-6deg); transform-origin: left bottom; }
 /* Tab-Leiste deckender, damit die Speedlines nicht durch die Beschriftungen laufen */
-[data-theme='striker'] .tabbar { background: rgb(var(--c-surface) / 0.9); }
+[data-theme='striker'] .tabbar { background: rgb(var(--c-surface)); }
 .st-decor { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .st-speed {
   position: absolute; top: 0; right: 0; width: min(100vw, 520px); aspect-ratio: 1 / 1; background-color: rgb(var(--c-accent) / 0.13);
