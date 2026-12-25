@@ -10,7 +10,7 @@ namespace SprintLog.Api.Endpoints;
 /// <summary>Tägliches Befinden: GET der letzten Tage, PUT pro Tag (anlegen oder überschreiben), DELETE.</summary>
 public static class WellnessEndpoints
 {
-    public const int MaxDays = 366;
+    public const int MaxDays = 1830; // 5 Jahre ("gesamte Zeit" beim Schlaf)
 
     public static void MapWellnessEndpoints(this IEndpointRouteBuilder app)
     {

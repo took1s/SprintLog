@@ -30,26 +30,39 @@ export const isNetworkError = (e: unknown): boolean => isApiError(e) && e.isNetw
 /** Keine Ablehnung des Inhalts: Server wacht auf, überlastet (5xx, 429) oder Sitzung abgelaufen - Änderung behalten, später erneut. */
 export const isTemporaryError = (e: unknown): boolean => isApiError(e) && (e.isRetryable || e.isAuth);
 
+/** Merkt sich, was der Server zuletzt bestätigt hat. `start()` vor jedem GET: liefert, ob ein Eintrag erst danach bestätigt wurde. */
+export function createAckLog() {
+  const at = new Map<string | number, number>();
+  let count = 0;
+  return {
+    ack(key: string | number) { at.set(key, ++count); },
+    start() { const since = count; return (key: string | number) => (at.get(key) ?? 0) > since; },
+  };
+}
+
+/**
+ * Server-Stand übernehmen; lokal Ausstehendes gewinnt. Ebenso alles, was erst NACH dem Start dieses GET bestätigt wurde
+ * (`newer`, auch Gelöschtes): Die Antwort kann noch den Stand davor enthalten und würde einen frischen Haken wieder wegnehmen.
+ */
+export function mergeFresh<T extends { pending?: unknown }>(local: readonly T[], fresh: readonly T[], key: (x: T) => string | number, newer: (key: string | number) => boolean): T[] {
+  const kept = local.filter((x) => x.pending || newer(key(x)));
+  const ids = new Set(kept.map(key));
+  return [...kept, ...fresh.filter((f) => !newer(key(f)) && !ids.has(key(f)))];
+}
+
 export function createClientSync<T extends ClientSynced>(o: ClientSyncOptions<T>) {
   let running: Promise<void> | null = null;
-  /** Wann (laufende Nummer) ein Eintrag zuletzt vom Server bestätigt wurde - auch gelöschte. */
-  const ackedAt = new Map<string, number>();
-  let acks = 0;
+  const acks = createAckLog();
 
-  /**
-   * Server-Stand holen; lokal Ausstehendes gewinnt. Ebenso alles, was erst NACH dem Start dieses GET bestätigt wurde:
-   * Die Antwort kann noch den Stand davor enthalten und würde einen frischen Haken wieder wegnehmen.
-   */
-  async function merge(): Promise<void> {
-    const start = acks;
-    const fresh = await o.api().get<T[]>(o.path);
-    const newer = (id: string) => (ackedAt.get(id) ?? 0) > start;
-    const local = o.items().filter((x) => x.pending || newer(x.clientId));
-    o.setItems([...local, ...fresh.filter((f) => !newer(f.clientId) && !local.some((p) => p.clientId === f.clientId))]);
+  async function merge(api = o.api()): Promise<void> {
+    const newer = acks.start();
+    const fresh = await api.get<T[]>(o.path);
+    o.setItems(mergeFresh(o.items(), fresh, (x) => x.clientId, newer));
   }
 
   async function run(): Promise<void> {
     let rejected = false;
+    const api = o.api(); // einmal: gilt nur für das Konto, dem diese Einträge gehören
     for (const id of o.items().filter((x) => x.pending).map((x) => x.clientId)) {
       let item = o.items().find((x) => x.clientId === id && x.pending);
       if (!item) continue;
@@ -61,13 +74,13 @@ export function createClientSync<T extends ClientSynced>(o: ClientSyncOptions<T>
       const sent = item.updatedAt;
       try {
         if (item.pending === 'delete') {
-          await o.api().del(`${o.path}/${id}`);
-          ackedAt.set(id, ++acks);
+          await api.del(`${o.path}/${id}`);
+          acks.ack(id);
           o.setItems(o.items().filter((x) => x.clientId !== id || x.pending !== 'delete'));
         } else {
           const acked = item;
-          await o.api().put(`${o.path}/${id}`, o.body(item));
-          ackedAt.set(id, ++acks);
+          await api.put(`${o.path}/${id}`, o.body(item));
+          acks.ack(id);
           // Inzwischen erneut geändert (z. B. Haken während des Sendens)? Dann bleibt der Eintrag ausstehend
           o.setItems(o.items().map((x) => {
             if (x.clientId !== id) return x;
@@ -85,7 +98,7 @@ export function createClientSync<T extends ClientSynced>(o: ClientSyncOptions<T>
         rejected = true;
       }
     }
-    if (rejected) await merge().catch((e) => console.warn(`[sync ${o.path}] refetch`, e));
+    if (rejected) await merge(api).catch((e) => console.warn(`[sync ${o.path}] refetch`, e));
     o.persist();
   }
 

@@ -2,6 +2,7 @@
 import { t } from '@/i18n';
 import { storeToRefs } from 'pinia';
 import { useAppStore, type DataTab } from '@/stores/app';
+import CoachHint from '@/components/CoachHint.vue';
 import Spinner from '@/components/Spinner.vue';
 import OverviewPanel from './OverviewPanel.vue';
 import ObsidianModal from './ObsidianModal.vue';
@@ -59,6 +60,8 @@ useSwipeNav(content, (dir) => {
   <section>
     <DataTabs ref="tabsBar" :tabs="TABS" :model-value="dataTab" @update:model-value="go" />
 
+    <CoachHint id="data" class="mt-4 !mb-0" />
+
     <!-- Wischen wechselt den Abschnitt; der kurze Übergang zeigt die Richtung -->
     <div ref="content" class="swipe-nav" data-test="data-content">
       <Transition :name="direction > 0 ? 'dnext' : 'dprev'" mode="out-in">
@@ -74,7 +77,7 @@ useSwipeNav(content, (dir) => {
           <div v-else-if="!allWorkouts.length" class="glass-panel rounded-2xl px-6 py-12 text-center">
             <p class="font-mono text-sm caps tracking-widest text-slate-400">{{ t('data.empty') }}</p>
             <p class="mt-2 text-xs text-slate-500">{{ t('data.emptyInfo') }}</p>
-            <button @click="tab = 'Gym'" class="cyber-btn mt-6 rounded-xl px-5 py-3 text-xs font-bold">{{ t('data.startTraining') }}</button>
+            <button @click="tab = 'Training'" class="cyber-btn mt-6 rounded-xl px-5 py-3 text-xs font-bold">{{ t('data.startTraining') }}</button>
           </div>
 
           <template v-else>

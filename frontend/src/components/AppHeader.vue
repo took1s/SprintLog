@@ -14,12 +14,12 @@ import AppIcon from '@/components/AppIcon.vue';
 const app = useAppStore();
 const ai = useAiStore();
 onMounted(() => { if (!ai.status) void ai.loadStatus(); });
-const { online, pendingCount, syncState, syncing, tab } = storeToRefs(app);
+const { online, pendingCount, sessionActive, syncState, syncing, tab } = storeToRefs(app);
 const { openSettings, syncNow } = app;
 
 // Reihenfolge = Position des gleitenden Markers
 const TABS = [
-  { key: 'Gym', label: 'nav.gym', icon: 'gym' }, { key: 'Football', label: 'nav.field', icon: 'field' },
+  { key: 'Home', label: 'nav.home', icon: 'home' }, { key: 'Training', label: 'nav.training', icon: 'gym' },
   { key: 'Plan', label: 'nav.plan', icon: 'plan' }, { key: 'Data', label: 'nav.data', icon: 'data' },
 ] as const;
 const index = computed(() => Math.max(0, TABS.findIndex((x) => x.key === tab.value)));
@@ -49,7 +49,7 @@ onBeforeUnmount(() => { document.removeEventListener('focusin', onFocusIn); docu
 
 <template>
   <header class="app-header">
-      <h1 class="app-title display" data-test="app-title">{{ title }}</h1>
+      <h1 class="app-title display" :class="{ 'is-long': title.length > 7 }" data-test="app-title">{{ title }}</h1>
       <div class="flex flex-shrink-0 items-center gap-2">
           <!-- Synchron: ein ruhiger Punkt. Offen/offline/Fehler: Text - Antippen sendet sofort. -->
           <component :is="pendingCount ? 'button' : 'span'" :type="pendingCount ? 'button' : undefined"
@@ -72,11 +72,12 @@ onBeforeUnmount(() => { document.removeEventListener('focusin', onFocusIn); docu
   </header>
 
   <nav class="tabbar-wrap" :class="{ 'is-hidden': typing }" :aria-label="t('nav.main')">
-      <div ref="bar" class="tabbar glass-float scrub-bar" :class="{ 'is-scrubbing': scrub.dragging.value }" role="tablist" data-test="main-tabs">
+      <div ref="bar" class="tabbar scrub-bar" :class="{ 'is-scrubbing': scrub.dragging.value }" role="tablist" data-test="main-tabs">
           <span class="tab-indicator" :style="markerStyle" aria-hidden="true"></span>
           <button v-for="(x, i) in TABS" :key="x.key" type="button" role="tab" :aria-selected="tab === x.key" @click="select(x.key)"
                   class="tab-btn" :class="{ 'tab-active': shown === i }">
               <AppIcon :name="x.icon" class="tab-icon" />
+              <span v-if="x.key === 'Training' && sessionActive" class="tab-live" data-test="tab-live"><span class="sr-only">{{ t('start.running') }}</span></span>
               <span class="tab-label">{{ t(x.label) }}</span>
           </button>
       </div>

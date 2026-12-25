@@ -7,12 +7,14 @@ import { localizedTechnique } from '@/i18n/techniqueText';
 import { t, tDynamic } from '@/i18n';
 import { exerciseName, muscleName } from '@/i18n/content';
 import { storeToRefs } from 'pinia';
-import { useAppStore, SET_RPE, rpeToRir } from '@/stores/app';
+import { useAppStore } from '@/stores/app';
+import { effortOptions, effortScale, effortSentence, optionLabel } from '@/lib/effort';
 import { describeSet, formatClock, formatNumber, formatRelative, formatSeconds } from '@/lib/format';
 import { msToKmh } from '@/lib/analytics';
 import { prescriptionText, suggestionNote } from '@/lib/program';
 import ExerciseFigure from '@/components/ExerciseFigure.vue';
 import { vSheetDrag } from '@/lib/gestures';
+import { bestHold } from '@/lib/analytics';
 
 const app = useAppStore();
 const { clockDate, isEditing, modalE1RM, modalEx, modalIntensity, modalIsNewPR, modalPrevious, modalRecord, modalSessionSets, modalSpeed, modalSpeedVsBest, modalTarget, modalType, modalZone, setModal, settings } = storeToRefs(app);
@@ -236,22 +238,32 @@ const modalTechnique = computed(() => {
                           <input id="in-duration" v-model.number="setModal.time" type="number" inputmode="numeric" min="0" step="1" class="stepper-input">
                           <button @click="step('time', 5, 0, 0)" class="stepper-btn" :aria-label="t('set.increase', { what: t('set.fields.duration') })">+</button>
                       </div>
-                      <p v-if="modalRecord?.longest" class="mt-2 font-mono text-tiny text-slate-500">{{ t('set.longest', { time: formatSeconds(modalRecord.longest.value) }) }}</p>
+                      <p v-if="bestHold(modalRecord, setModal.weight)" class="mt-2 font-mono text-tiny text-slate-500">{{ t('set.longest', { time: formatSeconds(bestHold(modalRecord, setModal.weight)) }) }}</p>
+                  </div>
+                  <div class="mb-6">
+                      <label class="label-xs mb-3" for="in-hold-weight">{{ t('hold.weightKg') }}</label>
+                      <div class="stepper">
+                          <button @click="step('weight', -2.5)" class="stepper-btn" :aria-label="t('set.decrease', { what: t('hold.weight') })">-</button>
+                          <DecimalInput id="in-hold-weight" v-model="setModal.weight" class="stepper-input" data-test="hold-weight-modal" />
+                          <button @click="step('weight', 2.5)" class="stepper-btn" :aria-label="t('set.increase', { what: t('hold.weight') })">+</button>
+                      </div>
                   </div>
               </template>
 
               <!-- RPE + Aufwärmsatz -->
               <div class="mb-6">
                   <div class="mb-2 flex items-center justify-between">
-                      <span class="label-xs">{{ settings.useRir ? t('set.rir') : t('set.rpe') }} <span class="normal-case tracking-normal text-slate-500">{{ settings.useRir ? t('set.rirHint') : t('set.rpeHint') }}</span></span>
+                      <span v-if="effortScale === 'words'" class="label-xs">{{ t('effort.ask') }}</span>
+                      <span v-else class="label-xs">{{ effortScale === 'rir' ? t('set.rir') : t('set.rpe') }} <span class="normal-case tracking-normal text-slate-500">{{ effortScale === 'rir' ? t('set.rirHint') : t('set.rpeHint') }}</span></span>
                       <label class="flex cursor-pointer items-center gap-2 text-tiny font-bold caps tracking-widest" :class="setModal.isWarmup ? 'text-orange-300' : 'text-slate-500'">
                           <input v-model="setModal.isWarmup" type="checkbox" class="h-4 w-4"> {{ t('set.warmup') }}
                       </label>
                   </div>
                   <div class="flex gap-1.5">
                       <button @click="setModal.rpe = null" class="preset-btn" :class="{ '!border-accent/50 !text-accent': setModal.rpe === null }">-</button>
-                      <button v-for="r in SET_RPE" :key="r" @click="setModal.rpe = r" class="preset-btn" :class="{ '!border-orange-400/60 !text-orange-300': setModal.rpe === r }" :data-rpe="r">{{ settings.useRir ? rpeToRir(r) : r }}</button>
+                      <button v-for="r in effortOptions()" :key="r" @click="setModal.rpe = r" class="preset-btn" :class="{ '!border-orange-400/60 !text-orange-300': setModal.rpe === r }" :data-rpe="r" :aria-label="effortScale === 'words' ? effortSentence(r) : undefined">{{ optionLabel(r) }}</button>
                   </div>
+                  <p v-if="effortScale === 'words' && setModal.rpe" class="mt-2 text-xs text-slate-300" aria-live="polite" data-test="effort-sentence">{{ effortSentence(setModal.rpe) }}</p>
               </div>
 
               <!-- Notiz zum Satz -->

@@ -9,6 +9,7 @@ public class AppDbContext : DbContext
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<AiUsageDay> AiUsageDays => Set<AiUsageDay>();
     public DbSet<Exercise> Exercises => Set<Exercise>();
     public DbSet<Workout> Workouts => Set<Workout>();
     public DbSet<WorkoutSet> WorkoutSets => Set<WorkoutSet>();
@@ -28,6 +29,7 @@ public class AppDbContext : DbContext
     public DbSet<Routine> Routines => Set<Routine>();
     public DbSet<FitnessTest> FitnessTests => Set<FitnessTest>();
     public DbSet<DailyLog> DailyLogs => Set<DailyLog>();
+    public DbSet<ProteinEntry> ProteinEntries => Set<ProteinEntry>();
     public DbSet<PlannedWorkout> PlannedWorkouts => Set<PlannedWorkout>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -115,6 +117,12 @@ public class AppDbContext : DbContext
             e.HasOne<User>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<AiUsageDay>(e =>
+        {
+            e.ToTable("AiUsageDays");
+            e.HasKey(d => d.Day);
+        });
+
         modelBuilder.Entity<WellnessEntry>(e =>
         {
             e.ToTable("Wellness", t =>
@@ -131,6 +139,7 @@ public class AppDbContext : DbContext
         {
             e.ToTable("AthleteProfiles");
             e.HasKey(p => p.UserId);
+            e.Property(p => p.Sport).HasMaxLength(16);
             e.Property(p => p.Position).HasMaxLength(20);
             e.Property(p => p.Level).HasMaxLength(60);
             e.Property(p => p.Goals).HasMaxLength(400);
@@ -195,6 +204,17 @@ public class AppDbContext : DbContext
             e.ToTable("DailyLogs");
             e.HasIndex(d => new { d.UserId, d.Day }).IsUnique();
             e.HasOne<User>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProteinEntry>(e =>
+        {
+            e.ToTable("ProteinEntries");
+            e.HasIndex(p => new { p.UserId, p.ClientId }).IsUnique();
+            e.HasIndex(p => new { p.UserId, p.Day });
+            e.Property(p => p.ClientId).HasMaxLength(64);
+            e.Property(p => p.Food).HasMaxLength(16);
+            e.Property(p => p.Time).HasMaxLength(5);
+            e.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Routine>(e =>
@@ -292,7 +312,7 @@ public class AppDbContext : DbContext
     internal static readonly HashSet<int> AssistedSeedIds = new() { 111, 112 };
 
     /// <summary>Einseitige Übungen: Werte pro Seite.</summary>
-    internal static readonly HashSet<int> PerSideSeedIds = new() { 33, 36, 41, 48, 85, 86, 97, 98, 102, 103, 148, 178, 189, 191, 192, 201, 203, 226, 263 };
+    internal static readonly HashSet<int> PerSideSeedIds = new() { 33, 36, 41, 48, 85, 86, 97, 98, 102, 103, 148, 178, 189, 191, 192, 201, 203, 226, 263, 279, 300, 301, 306, 307, 308, 309, 310 };
 
     private static Exercise Ex(int id, string name, string category, string muscleGroup, TrackingType trackingType = TrackingType.WeightReps) =>
         new()
@@ -574,5 +594,68 @@ public class AppDbContext : DbContext
         Ex(262, "Swiss Ball Hamstring Curl", "Gym", "Legs"),
         Ex(263, "Single-Leg Glute Bridge", "Gym", "Legs"),
         Ex(264, "Assisted Nordic Hamstring Curl", "Gym", "Legs"),
+        Ex(265, "Sit-up", "Gym", "Core"),
+        Ex(266, "Knee Push-ups", "Gym", "Chest"),
+        Ex(267, "Reverse Crunch", "Gym", "Core"),
+        Ex(268, "Flutter Kicks", "Gym", "Core", TrackingType.Duration),
+        Ex(269, "Heel Taps", "Gym", "Core"),
+        Ex(270, "Toe Touches", "Gym", "Core"),
+        Ex(271, "Seated Knee Tucks", "Gym", "Core"),
+        Ex(272, "L-Sit", "Gym", "Core", TrackingType.Duration),
+        Ex(273, "Boat Hold", "Gym", "Core", TrackingType.Duration),
+        Ex(274, "Dragon Flag", "Gym", "Core"),
+        Ex(275, "High Plank", "Gym", "Core", TrackingType.Duration),
+        Ex(276, "Reverse Plank", "Gym", "Core", TrackingType.Duration),
+        Ex(277, "Shoulder Taps", "Gym", "Core"),
+        Ex(278, "Up-Down Plank", "Gym", "Core"),
+        Ex(279, "Side Plank Hip Lifts", "Gym", "Core"),
+        Ex(280, "Bear Plank", "Gym", "Core", TrackingType.Duration),
+        Ex(281, "Bear Crawl", "Gym", "Core", TrackingType.Duration),
+        Ex(282, "Crab Walk", "Gym", "Core", TrackingType.Duration),
+        Ex(283, "Inchworm", "Gym", "Core"),
+        Ex(284, "Incline Push-ups", "Gym", "Chest"),
+        Ex(285, "Wall Push-ups", "Gym", "Chest"),
+        Ex(286, "Pike Push-ups", "Gym", "Shoulders"),
+        Ex(287, "Clap Push-ups", "Gym", "Explosive"),
+        Ex(288, "Hindu Push-ups", "Gym", "Chest"),
+        Ex(289, "Spiderman Push-ups", "Gym", "Chest"),
+        Ex(290, "Scapular Push-ups", "Gym", "Shoulders"),
+        Ex(291, "Bodyweight Triceps Extension", "Gym", "Arms"),
+        Ex(292, "Wall Handstand Hold", "Gym", "Shoulders", TrackingType.Duration),
+        Ex(293, "Hanging Knee Raises", "Gym", "Core"),
+        Ex(294, "Dead Hang", "Gym", "Back", TrackingType.Duration),
+        Ex(295, "Scapular Pull-ups", "Gym", "Back"),
+        Ex(296, "Negative Pull-ups", "Gym", "Back"),
+        Ex(297, "Muscle-ups", "Gym", "Back"),
+        Ex(298, "Prone Y-T-W Raise", "Gym", "Back"),
+        Ex(299, "Swimmers", "Gym", "Back", TrackingType.Duration),
+        Ex(300, "Pistol Squats", "Gym", "Legs"),
+        Ex(301, "Curtsy Lunges", "Gym", "Legs"),
+        Ex(302, "Jumping Lunges", "Gym", "Explosive"),
+        Ex(303, "Cossack Squats", "Gym", "Legs"),
+        Ex(304, "Sumo Squats", "Gym", "Legs"),
+        Ex(305, "Deep Squat Hold", "Football", "Mobility", TrackingType.Duration),
+        Ex(306, "Step-Downs", "Gym", "Legs"),
+        Ex(307, "Donkey Kicks", "Gym", "Legs"),
+        Ex(308, "Fire Hydrants", "Gym", "Legs"),
+        Ex(309, "Clamshells", "Gym", "Legs"),
+        Ex(310, "Side-Lying Leg Raises", "Gym", "Legs"),
+        Ex(311, "Glute Bridge March", "Gym", "Legs"),
+        Ex(312, "Feet-Elevated Glute Bridge", "Gym", "Legs"),
+        Ex(313, "Sliding Leg Curl", "Gym", "Legs"),
+        Ex(314, "Tuck Jumps", "Gym", "Explosive"),
+        Ex(315, "Star Jumps", "Gym", "Explosive"),
+        Ex(316, "Lateral Line Hops", "Football", "Agility", TrackingType.Duration),
+        Ex(317, "High Knees", "Gym", "Cardio", TrackingType.Duration),
+        Ex(318, "Butt Kicks", "Gym", "Cardio", TrackingType.Duration),
+        Ex(319, "Shadow Boxing", "Gym", "Cardio", TrackingType.Duration),
+        Ex(320, "Downward Dog", "Football", "Mobility", TrackingType.Duration),
+        Ex(321, "Cobra Stretch", "Football", "Mobility", TrackingType.Duration),
+        Ex(322, "Child's Pose", "Football", "Mobility", TrackingType.Duration),
+        Ex(323, "Pigeon Stretch", "Football", "Mobility", TrackingType.Duration),
+        Ex(324, "Standing Quad Stretch", "Football", "Mobility", TrackingType.Duration),
+        Ex(325, "Wall Calf Stretch", "Football", "Mobility", TrackingType.Duration),
+        Ex(326, "Butterfly Stretch", "Football", "Mobility", TrackingType.Duration),
+        Ex(327, "Arm Circles", "Football", "Mobility", TrackingType.Duration),
     };
 }

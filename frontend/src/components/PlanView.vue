@@ -4,11 +4,13 @@ import { exerciseName, goalName, levelName, programName, dayName, dayNotes, note
 import { computed } from 'vue';
 import { useAiStore } from '@/stores/ai';
 import { storeToRefs } from 'pinia';
+import { useOnboardingStore } from '@/stores/onboarding';
 import { useAppStore, zoneClass } from '@/stores/app';
 import WellnessCard from '@/components/WellnessCard.vue';
 import GoalsPanel from '@/components/GoalsPanel.vue';
 import RoutinesPanel from '@/components/RoutinesPanel.vue';
 import PlannedPanel from '@/components/PlannedPanel.vue';
+import CoachHint from '@/components/CoachHint.vue';
 import WeekSchedule from '@/components/WeekSchedule.vue';
 import { formatNumber } from '@/lib/format';
 import { formatRelative } from '@/lib/format';
@@ -16,6 +18,7 @@ import { cycleWeek, prescriptionText } from '@/lib/program';
 
 const app = useAppStore();
 const { activeProgram, clockDate, expandedDay, filteredTemplates, isDeloadNow, loadInfo, loadZone, loadingPrograms, otherPrograms, planWeek, programInfo, progressInPlan, templateFilter, templates } = storeToRefs(app);
+const { football } = storeToRefs(useOnboardingStore());
 const FILTERS = ['all', 'Football', 'Gym'] as const;
 const { activateProgram, currentPrescription, dayLabel, openPlanBuilder, openProgramEditor, startProgramDay, startTemplate, stopProgram } = app;
 /** Ziel-Einheiten pro Woche: aus der Vorlage, sonst Anzahl der Plan-Tage. */
@@ -34,6 +37,7 @@ const acwrPos = computed(() => Math.min(100, Math.max(0, (((loadInfo.value.ratio
       </div>
 
       <template v-else>
+          <CoachHint id="plan" />
           <WellnessCard />
           <PlannedPanel />
           <RoutinesPanel />
@@ -167,7 +171,7 @@ const acwrPos = computed(() => Math.min(100, Math.max(0, (((loadInfo.value.ratio
                       <button @click="openProgramEditor()" class="cyber-outline-btn flex min-h-[2.75rem] items-center rounded-lg px-3 text-tiny font-bold caps tracking-widest">{{ t('plan.newCustom') }}</button>
                   </div>
               </div>
-              <div class="mb-3 flex gap-2" role="radiogroup">
+              <div v-if="football" class="mb-3 flex gap-2" role="radiogroup">
                   <button v-for="f in FILTERS" :key="f" type="button" role="radio" :aria-checked="templateFilter === f" @click="templateFilter = f"
                           class="chip" :class="templateFilter === f ? 'chip-active' : 'chip-idle'">{{ t(`plan.filter.${f}`) }}</button>
               </div>

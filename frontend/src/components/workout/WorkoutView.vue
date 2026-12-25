@@ -8,9 +8,10 @@ import AppIcon from '@/components/AppIcon.vue';
 import { computed, defineAsyncComponent, onBeforeUnmount, ref } from 'vue';
 import { painTone } from '@/lib/routines';
 import { storeToRefs } from 'pinia';
-import { t, tn, intlLocale } from '@/i18n';
+import { t, tn } from '@/i18n';
 import { dayName, exerciseName, muscleName, noteText, programName } from '@/i18n/content';
-import { useAppStore, rpeText, rpeToRir, SET_RPE } from '@/stores/app';
+import { useAppStore } from '@/stores/app';
+import { effortScale, effortSentence, effortText, optionLabel, quickOptions } from '@/lib/effort';
 import { useGoalsStore } from '@/stores/goals';
 import { useAiStore } from '@/stores/ai';
 import ElapsedClock from './ElapsedClock.vue';
@@ -162,9 +163,13 @@ function prevText(set: WorkoutSet | null, type: string | undefined): string {
   if (!set) return '-';
   if (type === 'Cardio') return cardioText(set, false) || '-';
   if (type === 'DistanceTime') return `${num(set.distance, 1)}·${num(set.time, 2)}`;
-  if (type === 'Duration') return `${num(set.time, 0)} ${t('units.s')}`;
+  if (type === 'Duration') return `${(set.weight ?? 0) > 0 ? `${num(set.weight)}×` : ''}${num(set.time, 0)} ${t('units.s')}`;
   return `${num(set.weight)}×${set.reps ?? '-'}`;
 }
+
+/** Zusatzgewicht beim Halten: Feld erst auf Wunsch zeigen (die meisten halten ohne). */
+const weightOpen = ref<Set<number>>(new Set());
+const openWeight = (id: number) => { weightOpen.value = new Set([...weightOpen.value, id]); };
 
 /** Nummer eines Satzes innerhalb der Arbeitssätze (Aufwärmsätze heißen "W"). */
 function rowLabel(sets: readonly WorkoutSet[], i: number): string {
@@ -172,14 +177,6 @@ function rowLabel(sets: readonly WorkoutSet[], i: number): string {
   return String(sets.slice(0, i + 1).filter((s) => !s.isWarmup).length);
 }
 
-/** Dezimaltrenner der Sprache (für die RIR/RPE-Anzeige). */
-const decimalSep = computed(() => (1.5).toLocaleString(intlLocale()).charAt(1));
-
-/** Schnellwahl unter dem Satz: RPE 7-10 (alles darunter ist kein Arbeitssatz - dafür gibt es den Dialog). */
-const QUICK_RPE = SET_RPE.filter((r) => r >= 7);
-
-/** RPE-Auswahl als RIR anzeigen, falls eingestellt (gespeichert wird immer RPE). */
-const effortLabel = (r: number) => (settings.value.useRir ? String(rpeToRir(r)).replace('.', decimalSep.value) : String(r).replace('.', decimalSep.value));
 </script>
 
 <template>
@@ -286,7 +283,7 @@ const effortLabel = (r: number) => (settings.value.useRir ? String(rpeToRir(r)).
                   <span>{{ t('workout.col.set') }}</span>
                   <span>{{ t('workout.col.previous') }}</span>
                   <template v-if="block.exercise.trackingType === 'DistanceTime'"><span class="text-center">{{ t('units.m') }}</span><span class="text-center">{{ t('units.s') }}</span></template>
-                  <template v-else-if="block.exercise.trackingType === 'Duration'"><span></span><span class="text-center">{{ t('units.s') }}</span></template>
+                  <template v-else-if="block.exercise.trackingType === 'Duration'"><span class="text-center">{{ block.sets.some((s) => (s.weight ?? 0) > 0) ? t('units.kg') : '' }}</span><span class="text-center">{{ t('units.s') }}</span></template>
                   <template v-else-if="isCardio(block.exercise)"><span class="text-center">{{ t('workout.col.time') }}</span><span class="text-center">{{ t('workout.col.km') }}</span></template>
                   <template v-else><span class="truncate text-center">{{ block.exercise.isAssisted ? t('workout.col.assist') : t('units.kg') }}</span><span class="text-center">{{ t('workout.col.reps') }}</span></template>
                   <span></span>
@@ -300,7 +297,7 @@ const effortLabel = (r: number) => (settings.value.useRir ? String(rpeToRir(r)).
                           <span class="text-center font-mono text-xs font-bold" :class="set.isWarmup ? 'text-orange-400' : 'text-slate-400'">{{ rowLabel(block.sets, si) }}</span>
                           <span class="truncate font-mono text-[11px] text-slate-500">
                               {{ prevText(set.isWarmup ? null : previousForRow(block.previous, block.sets.slice(0, si).filter((s) => !s.isWarmup).length), block.exercise.trackingType) }}
-                              <template v-if="set.rpe != null"> · <span class="text-orange-300">{{ rpeText(set.rpe, settings.useRir) }}</span></template>
+                              <template v-if="set.rpe != null"> · <span class="text-orange-300">{{ effortText(set.rpe) }}</span></template>
                               <template v-if="set.note"> · ✎</template>
                           </span>
                           <template v-if="block.exercise.trackingType === 'DistanceTime'">
@@ -308,7 +305,8 @@ const effortLabel = (r: number) => (settings.value.useRir ? String(rpeToRir(r)).
                               <span class="text-center font-mono text-base font-bold text-white">{{ num(set.time, 2) }}</span>
                           </template>
                           <template v-else-if="block.exercise.trackingType === 'Duration'">
-                              <span></span><span class="text-center font-mono text-base font-bold text-white">{{ num(set.time, 0) }}</span>
+                              <span class="text-center font-mono text-base font-bold text-white">{{ (set.weight ?? 0) > 0 ? num(set.weight) : '' }}</span>
+                              <span class="text-center font-mono text-base font-bold text-white">{{ num(set.time, 0) }}</span>
                           </template>
                           <template v-else-if="isCardio(block.exercise)">
                               <span class="text-center font-mono text-base font-bold text-white">{{ set.time ? formatClock(set.time) : '-' }}</span>
@@ -326,12 +324,13 @@ const effortLabel = (r: number) => (settings.value.useRir ? String(rpeToRir(r)).
 
                   <!-- Wie schwer war's? Direkt unter dem gerade geloggten Satz -->
                   <transition name="fade">
-                      <div v-if="rpePrompt?.index === set.index" class="my-1 flex items-center gap-1 rounded-xl bg-white/[0.04] py-1 pl-2 pr-1" role="group" :aria-label="settings.useRir ? t('workout.rirAsk') : t('workout.rpeAsk')" data-test="rpe-strip">
-                          <span class="mr-1 flex-shrink-0 text-tiny font-bold caps text-slate-400 tracking-label">{{ settings.useRir ? t('set.rir') : t('set.rpe') }}</span>
-                          <div class="grid min-w-0 flex-1 grid-cols-7 gap-0.5">
-                              <button v-for="r in QUICK_RPE" :key="r" type="button" @click="setSetRpe(set.index, r)" :data-rpe="r"
+                      <div v-if="rpePrompt?.index === set.index" class="my-1 flex items-center gap-1 rounded-xl bg-white/[0.04] py-1 pl-2 pr-1" :class="{ 'flex-wrap': effortScale === 'words' }" role="group" :aria-label="effortScale === 'words' ? t('effort.ask') : effortScale === 'rir' ? t('workout.rirAsk') : t('workout.rpeAsk')" data-test="rpe-strip">
+                          <span v-if="effortScale === 'words'" class="w-full px-1 pt-1 text-xs text-slate-300">{{ t('effort.ask') }}</span>
+                          <span v-else class="mr-1 flex-shrink-0 text-tiny font-bold caps text-slate-400 tracking-label">{{ effortScale === 'rir' ? t('set.rir') : t('set.rpe') }}</span>
+                          <div class="grid min-w-0 flex-1 gap-0.5" :class="effortScale === 'words' ? 'grid-cols-5' : 'grid-cols-7'">
+                              <button v-for="r in quickOptions()" :key="r" type="button" @click="setSetRpe(set.index, r)" :data-rpe="r" :aria-label="effortScale === 'words' ? effortSentence(r) : undefined"
                                       class="h-10 min-w-0 rounded-lg font-mono text-[13px] font-bold text-slate-200 transition-colors hover:bg-orange-400/15 hover:text-orange-300 active:scale-95">
-                                  {{ effortLabel(r) }}
+                                  {{ optionLabel(r) }}
                               </button>
                           </div>
                           <button type="button" @click="dismissRpePrompt" class="flex h-10 w-9 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 hover:text-white" :aria-label="t('workout.rpeSkip')">✕</button>
@@ -384,6 +383,19 @@ const effortLabel = (r: number) => (settings.value.useRir ? String(rpeToRir(r)).
                           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                       </button>
                   </div>
+                  <!-- Halten mit Zusatzgewicht (Weste, Scheibe): Rekorde zählen je Gewicht -->
+                  <template v-if="block.exercise.trackingType === 'Duration'">
+                      <label v-if="block.ghost.weight > 0 || weightOpen.has(block.exercise.id)" class="mt-1 flex min-h-[2.75rem] items-center gap-2 px-2">
+                          <span class="flex-1 text-[13px] text-slate-300">{{ t('hold.weightKg') }}</span>
+                          <DecimalInput :model-value="block.ghost.weight" @update:model-value="setGhostValue(block.exercise.id, 'weight', $event ?? 0)" select-on-focus
+                                 class="field h-11 w-[4.5rem] rounded-lg text-center font-mono text-base font-bold" :aria-label="t('hold.weightKg')" data-test="hold-weight" />
+                          <span class="w-12" aria-hidden="true"></span>
+                      </label>
+                      <button v-else type="button" @click="openWeight(block.exercise.id)" data-test="hold-weight-add"
+                              class="mt-1 flex min-h-[2.75rem] w-full items-center gap-2 rounded-lg px-2 text-left text-[11px] font-bold caps text-accent tracking-label hover:bg-accent/5">
+                          <span aria-hidden="true">+</span> {{ t('hold.weight') }}
+                      </button>
+                  </template>
                   <button v-if="isCardio(block.exercise)" type="button" @click="openSetModal(block.exercise)" data-test="cardio-more"
                           class="mt-1 flex min-h-[2.75rem] w-full items-center gap-2 rounded-lg px-2 text-left text-[11px] font-bold caps text-accent tracking-label hover:bg-accent/5">
                       <span aria-hidden="true">+</span> {{ t('workout.cardioMore') }}

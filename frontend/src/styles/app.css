@@ -185,6 +185,8 @@
   /* Kopf: großer Titel des Bereichs (wie iOS) */
   .app-header { display: flex; min-height: 3rem; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 1rem; }
   .app-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 2rem; color: rgb(var(--c-fg)); }
+  /* Lange Bereichsnamen ("Тренировка") neben Coach und Einstellungen: kleiner statt abgeschnitten */
+  .app-title.is-long { font-size: clamp(1.1rem, 6.2vw, 2rem); }
   .header-btn {
     display: flex; height: 2.75rem; width: 2.75rem; align-items: center; justify-content: center; border-radius: 9999px;
     color: rgb(var(--c-fg-2)); background: rgb(var(--c-fg) / 0.06); transition: color 0.15s ease, transform 0.12s ease;
@@ -217,7 +219,7 @@
   .tabbar-wrap.is-hidden { transform: translateY(140%); opacity: 0; }
   .tabbar {
     position: relative; display: flex; width: 100%; max-width: 26rem; padding: 5px; pointer-events: auto;
-    border-radius: 9999px; background: rgb(var(--c-surface-2) / 0.94);
+    border-radius: 9999px; background: rgb(var(--c-surface-2)); /* deckend: sonst scheint Text durch die Beschriftung */
     border: var(--border-w) solid rgb(var(--c-fg) / 0.08);
     box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.45), 0 1px 0 rgb(var(--c-fg) / 0.04) inset;
   }
@@ -234,6 +236,8 @@
     transition: transform 0.22s var(--ease-out);
   }
   .tab-active, .tab-active:hover { color: rgb(var(--c-accent-text)); }
+  /* Laufende Einheit: Punkt am Bereich Training */
+  .tab-live { position: absolute; top: 5px; left: calc(50% + 11px); height: 7px; width: 7px; border-radius: 9999px; background: rgb(var(--c-accent-text)); }
   .tab-active .tab-icon { transform: translateY(-1px); }
 
   .subtab { @apply whitespace-nowrap px-2 py-2 text-xs font-bold caps text-slate-500 transition-all hover:text-slate-300; letter-spacing: var(--label-tracking); }
@@ -323,10 +327,12 @@
 .scrub-bar.is-scrubbing .tab-btn, .scrub-bar.is-scrubbing .data-tab { transition-duration: 0.08s; }
 
 /* Datenbereich: Leiste klebt oben (unter der Notch), Hintergrund erst wenn sie klebt */
+/* Messmarke direkt über der Leiste, um die Notch nach oben versetzt: die Leiste klebt unter der Notch, nicht am Bildschirmrand */
+.data-tabs-sentinel { position: relative; top: calc(-1 * env(safe-area-inset-top, 0px)); height: 1px; }
 .data-tabs {
   position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30;
   margin: 0 -1rem 1.5rem; padding: 0.5rem;
-  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+  /* Kein Übergang: beim schnellen Scrollen wäre die Leiste sonst kurz durchsichtig */
 }
 @media (min-width: 640px) { .data-tabs { margin-left: -2rem; margin-right: -2rem; padding-left: 2rem; padding-right: 2rem; } }
 .data-tabs.is-stuck {
@@ -603,6 +609,24 @@
 }
 .today-secondary:active { transform: scale(0.97); }
 .section-label { margin-bottom: 0.25rem; font-size: var(--fs-tiny); font-weight: 800; text-transform: var(--label-case); letter-spacing: var(--label-tracking); color: rgb(var(--c-subtle)); }
+/* Rundgang: der Schatten dunkelt alles außer der Taste ab */
+.tour-spot {
+  position: absolute; border-radius: 1.25rem; pointer-events: none; border: 2px solid rgb(var(--c-accent));
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.72); transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+.tour-bubble { background: rgb(var(--c-surface)); border: var(--border-w) solid rgb(var(--c-fg) / 0.12); }
+@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
+
+/* Start-Fragen: große Antwort-Flächen */
+.onboarding-option {
+  display: flex; width: 100%; min-height: 3.75rem; align-items: center; gap: 14px; border-radius: 1.1rem; padding: 0.75rem 1rem; text-align: left;
+  background: rgb(var(--c-fg) / 0.05); border: var(--border-w) solid rgb(var(--c-fg) / 0.1); transition: transform 0.12s ease;
+}
+.onboarding-option.is-on { border-color: rgb(var(--c-accent-text)); background: rgb(var(--c-accent) / 0.1); }
+.onboarding-option:active { transform: scale(0.985); }
+
+/* Nichts zu tun: auch keine Überschrift "Heute" */
+.today-list > .section-label:only-child { display: none; }
 .start-panel .routine-today, .start-panel .planned-today { margin-top: 0.75rem; }
 /* Дела дня */
 .todo-row { display: flex; min-height: 3.5rem; align-items: center; gap: 12px; border-radius: 1rem; padding: 8px 12px; border: var(--border-w) solid rgb(var(--c-fg) / 0.08); background: rgb(var(--c-fg) / 0.03); }
@@ -660,6 +684,10 @@
 .player-reps { display: flex; height: min(64vw, 15rem); width: min(64vw, 15rem); flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 9999px; border: 10px solid rgb(var(--c-fg) / 0.08); }
 .player-ctl { display: flex; height: 3.5rem; width: 3.5rem; align-items: center; justify-content: center; border-radius: 1rem; color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.06); border: var(--border-w) solid rgb(var(--c-fg) / 0.1); }
 .player-ctl:disabled { opacity: 0.35; }
+.player-adjust { min-height: 2.75rem; border-radius: 0.875rem; font-size: 0.8125rem; font-weight: 800; color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.06); touch-action: manipulation; }
+.player-adjust:active { transform: scale(0.96); }
+.player-adjust:disabled { opacity: 0.35; }
+.player-adjust:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
 .player-ctl:active { transform: scale(0.94); }
 .player-done-badge { position: relative; display: flex; height: 6rem; width: 6rem; align-items: center; justify-content: center; border-radius: 9999px; color: rgb(var(--c-bg)); background: rgb(var(--c-success)); animation: routine-pop 0.6s var(--ease-out, ease-out); }
 .player-done-badge > svg { height: 3rem; width: 3rem; stroke-dasharray: 24; animation: routine-draw 0.45s 0.2s ease-out both; }
@@ -872,7 +900,7 @@
 /* Überschriften leicht schräg = Tempo (Oswald hat keinen Kursivschnitt; Skew statt synthetischer Kursive) */
 [data-theme='striker'] .display { transform: skewX(-6deg); transform-origin: left bottom; }
 /* Tab-Leiste deckender, damit die Speedlines nicht durch die Beschriftungen laufen */
-[data-theme='striker'] .tabbar { background: rgb(var(--c-surface) / 0.9); }
+[data-theme='striker'] .tabbar { background: rgb(var(--c-surface)); }
 .st-decor { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .st-speed {
   position: absolute; top: 0; right: 0; width: min(100vw, 520px); aspect-ratio: 1 / 1; background-color: rgb(var(--c-accent) / 0.13);
@@ -1178,6 +1206,8 @@ input[type="number"] { -moz-appearance: textfield; }
 .body-ring-done { stroke: rgb(var(--c-success)); transition: stroke-dashoffset 0.5s ease; }
 .body-band { background: rgb(var(--c-success) / 0.1); border-top: 1px dashed rgb(var(--c-success) / 0.45); border-bottom: 1px dashed rgb(var(--c-success) / 0.45); }
 .chart-grid { stroke: rgb(var(--c-fg) / 0.08); stroke-width: 1; }
+.sleep-bar { fill: rgb(var(--c-fg) / 0.32); }
+.sleep-avg-line { stroke: rgb(var(--c-fg)); stroke-width: 1.5; stroke-dasharray: 4 4; }
 .chart-axis { fill: rgb(var(--c-subtle)); font-size: var(--fs-micro); font-family: var(--font-num, ui-monospace, monospace); }
 /* Uhr: Status-Pille, Datenweg, nummerierte Schritte */
 .watch-status { flex-shrink: 0; border-radius: 9999px; padding: 3px 10px; font-size: var(--fs-tiny); font-weight: 800; text-transform: var(--label-case); letter-spacing: var(--label-tracking); }

@@ -8,6 +8,9 @@ public class AthleteProfile
 {
     public int UserId { get; set; }
 
+    /// <summary>Womit der Nutzer trainiert: football, gym, home. null = nie gefragt (alle Konten vor dieser Frage) und gilt als Fußball.</summary>
+    public string? Sport { get; set; }
+
     /// <summary>Schlüssel: goalkeeper, defender, fullback, midfielder, winger, striker.</summary>
     public string? Position { get; set; }
     public int? BirthYear { get; set; }

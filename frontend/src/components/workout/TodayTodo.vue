@@ -6,20 +6,30 @@ import { storeToRefs } from 'pinia';
 import { t } from '@/i18n';
 import { useAppStore } from '@/stores/app';
 import { useAthleteStore } from '@/stores/athlete';
+import { useOnboardingStore } from '@/stores/onboarding';
 import { useHealthStore } from '@/stores/health';
+import AppIcon from '../AppIcon.vue';
 import TeamIcon from '../TeamIcon.vue';
 
 const app = useAppStore();
 const athlete = useAthleteStore();
 const health = useHealthStore();
 const { protein, due, testDay } = storeToRefs(athlete);
-const { todayPlan, teamLoggedToday } = storeToRefs(app);
+const { matchLoggedToday, todayPlan, teamLoggedToday } = storeToRefs(app);
 /** Heute Mannschaftstraining laut Wochenplan und noch nicht erfasst. */
-const teamDue = computed(() => !!todayPlan.value?.team && !teamLoggedToday.value);
+const teamDue = computed(() => football.value && !!todayPlan.value?.team && !teamLoggedToday.value);
+/** Spieltag laut Wochenplan und das Spiel noch nicht erfasst. */
+const matchDue = computed(() => football.value && todayPlan.value?.kind === 'match' && !matchLoggedToday.value);
 
 const proteinPct = computed(() => (protein.value.target ? Math.min(100, Math.round((protein.value.today / protein.value.target.goal) * 100)) : 0));
-const testsDue = computed(() => due.value.state === 'due' || due.value.state === 'overdue' || due.value.state === 'none');
+/** Spiel, Mannschaft und Fußball-Tests nur für Fußballer. */
+const { football } = storeToRefs(useOnboardingStore());
+/** Der erste Testtag ergibt erst Sinn, wenn jemand ein paar Mal trainiert hat. */
+const FIRST_TESTS_AFTER = 3;
+const showProtein = computed(() => app.settings.showProtein || athlete.proteinEntries.some((e) => e.pending !== 'delete') || athlete.daily.some((d) => (d.proteinG ?? 0) > 0));
+const testsDue = computed(() => football.value && (due.value.state === 'due' || due.value.state === 'overdue' || (due.value.state === 'none' && app.allWorkouts.length >= FIRST_TESTS_AFTER)));
 const watch = computed(() => health.offers[0] ?? null);
+const any = computed(() => showProtein.value || matchDue.value || teamDue.value || testsDue.value || !!testDay.value || !!watch.value);
 /** Training von der Uhr: erst RPE wählen, dann speichern. */
 const askRpe = ref(false);
 async function logTraining(rpe: number) {
@@ -31,9 +41,9 @@ function openAthlete() { app.tab = 'Data'; app.dataTab = 'athlete'; }
 </script>
 
 <template>
-  <div class="mt-3 space-y-2" data-test="today-todo">
+  <div v-if="any" class="mt-3 space-y-2" data-test="today-todo">
       <!-- Белок -->
-      <div class="todo-row" data-test="todo-protein">
+      <div v-if="showProtein" class="todo-row" data-test="todo-protein">
           <span class="todo-icon" aria-hidden="true">
               <svg viewBox="0 0 36 36" class="h-9 w-9 -rotate-90"><circle cx="18" cy="18" r="14" class="todo-ring-track" /><circle cx="18" cy="18" r="14" class="todo-ring-fill" :style="{ strokeDasharray: 88, strokeDashoffset: 88 * (1 - proteinPct / 100) }" /></svg>
           </span>
@@ -43,6 +53,15 @@ function openAthlete() { app.tab = 'Data'; app.dataTab = 'athlete'; }
           </button>
           <button type="button" class="protein-btn !min-h-[2.5rem] px-3" data-protein-quick @click="athlete.addProtein(30)">+30 {{ t('units.g') }}</button>
       </div>
+      <!-- Матч: записать после игры -->
+      <button v-if="matchDue" type="button" class="todo-row w-full text-left" data-test="todo-match" @click="app.openMatchModal()">
+          <span class="todo-icon is-gold" aria-hidden="true"><AppIcon name="field" class="h-5 w-5" /></span>
+          <span class="min-w-0 flex-1">
+              <span class="block text-sm font-bold text-white">{{ t('match.log') }}</span>
+              <span class="block truncate text-[11px] text-slate-400">{{ t('match.infoShort') }}</span>
+          </span>
+          <span class="text-slate-400" aria-hidden="true">›</span>
+      </button>
       <!-- Тренировка с командой: записать после тренировки (минуты × RPE идут в нагрузку) -->
       <button v-if="teamDue" type="button" class="todo-row w-full text-left" data-test="todo-team" @click="app.openTeamModal()">
           <span class="todo-icon" aria-hidden="true"><TeamIcon class="h-5 w-5 text-accent" /></span>

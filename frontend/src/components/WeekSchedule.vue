@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { t, intlLocale } from '@/i18n';
 import { useAppStore } from '@/stores/app';
+import { useOnboardingStore } from '@/stores/onboarding';
 import { countDays, cycleDay, hasSchedule, isTeamDay, kindOf, scheduleWarnings, suggestTrainingDays, toggleTeamDay, WEEKDAYS, weekdayOf, type DayKind, type Schedule } from '@/lib/schedule';
 import TeamIcon from './TeamIcon.vue';
 import { formatDate } from '@/lib/format';
@@ -15,6 +16,7 @@ const props = defineProps<{ program: TrainingProgram; sessionsPerWeek: number }>
 const app = useAppStore();
 const { clockDate, todayPlan } = storeToRefs(app);
 const { setSchedule } = app;
+const { football } = storeToRefs(useOnboardingStore());
 
 const editing = ref(false);
 const draft = ref<Schedule>({ trainingDays: 0, matchDays: 0, teamDays: 0 });
@@ -36,7 +38,7 @@ function startEdit() {
     : { trainingDays: suggestTrainingDays(props.sessionsPerWeek), matchDays: 0, teamDays: 0 };
   editing.value = true;
 }
-function tapDay(d: number) { if (editing.value) draft.value = cycleDay(draft.value, d); }
+function tapDay(d: number) { if (editing.value) draft.value = cycleDay(draft.value, d, football.value); }
 function tapTeam(d: number) { if (editing.value) draft.value = toggleTeamDay(draft.value, d); }
 function suggest() { draft.value = { ...draft.value, trainingDays: suggestTrainingDays(props.sessionsPerWeek, draft.value.matchDays) }; }
 async function save() {
@@ -86,7 +88,7 @@ const todayLine = computed(() => {
           </button>
       </div>
       <!-- Mannschaftstraining: im Bearbeiten antippbar, sonst nur Symbol an den Team-Tagen -->
-      <div v-if="editing || teamCount" class="mt-1.5 grid grid-cols-7 gap-1.5" role="group" :aria-label="t('schedule.teamRow')" data-test="schedule-team-row">
+      <div v-if="(editing && football) || teamCount" class="mt-1.5 grid grid-cols-7 gap-1.5" role="group" :aria-label="t('schedule.teamRow')" data-test="schedule-team-row">
           <button v-for="d in WEEKDAYS" :key="d" type="button" @click="tapTeam(d)" :disabled="!editing || kindOf(current, d) === 'match'" :data-team-day="d"
                   :aria-pressed="isTeamDay(current, d)" :aria-label="`${longLabel(d)}: ${t('schedule.kind.team')}`"
                   class="flex h-8 items-center justify-center rounded-lg border transition-colors disabled:cursor-default"
@@ -96,8 +98,8 @@ const todayLine = computed(() => {
       </div>
 
       <template v-if="editing">
-          <p class="mt-2 text-[11px] leading-relaxed text-slate-400">{{ t('schedule.teamHint') }}</p>
-          <p class="mt-2 text-[11px] leading-relaxed text-slate-400">{{ t('schedule.hint', { count: trainingCount, target: sessionsPerWeek }) }}</p>
+          <p v-if="football" class="mt-2 text-[11px] leading-relaxed text-slate-400">{{ t('schedule.teamHint') }}</p>
+          <p class="mt-2 text-[11px] leading-relaxed text-slate-400">{{ t(football ? 'schedule.hint' : 'schedule.hintSolo', { count: trainingCount, target: sessionsPerWeek }) }}</p>
           <ul v-if="warnings.length" class="mt-2 space-y-1" aria-live="polite">
               <li v-for="w in warnings" :key="w" class="text-[11px] font-bold text-orange-300">{{ t(`schedule.warnings.${w}`) }}</li>
           </ul>

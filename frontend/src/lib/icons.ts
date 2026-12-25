@@ -2,6 +2,8 @@
 // Der Coach hat bewusst eine Trillerpfeife statt der üblichen "KI-Funken": er ist ein Trainer, kein Zauber.
 
 export const ICONS = {
+  /** Haus */
+  home: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5', 'M10 20v-5.5h4V20'],
   /** Hantel */
   gym: ['M6.5 7v10', 'M17.5 7v10', 'M3.5 9.5v5', 'M20.5 9.5v5', 'M6.5 12h11'],
   /** Spielfeld von oben: Mittellinie und Mittelkreis */

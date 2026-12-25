@@ -110,11 +110,12 @@ export const usePlannedStore = defineStore('planned', () => {
   });
   const pushPending = () => sync.push();
 
+  /** Lokalen Stand lesen - sofort nach dem Anmelden, damit keine frühe Änderung Ausstehendes überschreibt. */
+  function hydrate() { const k = key(); if (k) items.value = readJson<PlannedWorkout[]>(k, []); }
+
   async function load() {
-    const k = key();
-    if (!k) return;
-    items.value = readJson<PlannedWorkout[]>(k, []);
-    if (app().online) await sync.pull();
+    hydrate();
+    if (key() && app().online) await sync.pull();
   }
 
   function write(p: PlannedWorkout) {
@@ -238,7 +239,7 @@ export const usePlannedStore = defineStore('planned', () => {
   function clear() { items.value = []; editor.value = { open: false, clientId: null, draft: emptyDraft(localDay()) }; }
 
   return {
-    connect, items, editor, today, schedule, forToday, replacementToday, next, recent, perDay, byId, conflictOf, load, pushPending,
+    connect, items, editor, today, schedule, forToday, replacementToday, next, recent, perDay, byId, conflictOf, hydrate, load, pushPending,
     upsert, setStatus, markDone, skip, restorePlanDay, move, start, applyFromCoach, openNew, openEdit, close, save, remove, clear,
   };
 });

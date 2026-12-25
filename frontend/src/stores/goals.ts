@@ -7,7 +7,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { t } from '../i18n';
 import { isApiError, type Api } from '../lib/api';
-import { isTemporaryError } from '../lib/clientSync';
+import { createAckLog, isTemporaryError, mergeFresh } from '../lib/clientSync';
 import { goalProgress, goalSessions, nextPrescription, reachesGoal, type GoalPrescription, type GoalProgress, type LiftGoal } from '../lib/goals';
 import { readJson, userKeys, writeJson } from '../lib/storage';
 import { eventLine } from '../lib/motivation';
@@ -95,16 +95,18 @@ export const useGoalsStore = defineStore('goals', () => {
     return { weight: v.next.weight, reps: v.next.reps };
   }
 
+  /** Lokalen Stand lesen - sofort nach dem Anmelden, damit keine frühe Änderung Ausstehendes überschreibt. */
+  function hydrate() { const k = storageKey(); if (k) goals.value = readJson<LiftGoal[]>(k, []); }
+
+  const acks = createAckLog();
   async function load() {
-    const k = storageKey();
-    if (!k) return;
-    goals.value = readJson<LiftGoal[]>(k, []);
-    if (!app().online) return;
+    hydrate();
+    if (!storageKey() || !app().online) return;
     try {
       await pushPending();
+      const newer = acks.start();
       const fresh = await app().api().get<LiftGoal[]>('/api/goals');
-      const pending = goals.value.filter((g) => g.pending);
-      goals.value = [...pending, ...fresh.filter((f) => !pending.some((p) => p.exerciseId === f.exerciseId))];
+      goals.value = mergeFresh(goals.value, fresh, (g) => g.exerciseId, newer);
       persist();
     } catch (e) {
       if (!isNetwork(e)) console.warn('[goals] load failed', e);
@@ -121,16 +123,19 @@ export const useGoalsStore = defineStore('goals', () => {
   }
 
   async function sendPending() {
+    const api = app().api(); // einmal: gilt nur für das Konto, dem diese Ziele gehören
     // Ziele auf offline angelegten Übungen warten, bis die Übung eine Server-ID hat (remapExercises)
     for (const g of goals.value.filter((x) => x.pending && x.exerciseId > 0)) {
       const sent = g.updatedAt;
       try {
         if (g.pending === 'delete') {
-          await app().api().del(`/api/goals/${g.exerciseId}`);
+          await api.del(`/api/goals/${g.exerciseId}`);
+          acks.ack(g.exerciseId);
           goals.value = goals.value.filter((x) => x !== g);
         } else {
           const { exerciseId, targetWeight, targetReps, increment, startE1RM, targetDate, achievedAt } = g;
-          await app().api().put(`/api/goals/${exerciseId}`, { targetWeight, targetReps, increment, startE1RM, targetDate: targetDate || null, achievedAt });
+          await api.put(`/api/goals/${exerciseId}`, { targetWeight, targetReps, increment, startE1RM, targetDate: targetDate || null, achievedAt });
+          acks.ack(exerciseId);
           // Inzwischen geändert (z. B. Ziel erreicht)? Dann bleibt es ausstehend
           if (g.updatedAt === sent) g.pending = undefined;
         }
@@ -222,5 +227,5 @@ export const useGoalsStore = defineStore('goals', () => {
 
   function clear() { goals.value = []; draft.value = emptyDraft(); }
 
-  return { connect, goals, draft, active, byExercise, views, viewFor, suggestionFor, estimateFor, load, pushPending, remapExercises, openGoal, openNewGoal, closeGoal, saveGoal, removeGoal, checkAchieved, clear };
+  return { connect, goals, draft, active, byExercise, views, viewFor, suggestionFor, estimateFor, hydrate, load, pushPending, remapExercises, openGoal, openNewGoal, closeGoal, saveGoal, removeGoal, checkAchieved, clear };
 });

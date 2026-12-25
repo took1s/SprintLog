@@ -3,15 +3,21 @@ using SprintLog.Api.Models;
 
 namespace SprintLog.Api.DTOs;
 
+/// <summary>Sportart einzeln: das Profil-Formular (auch einer älteren App-Version) kann sie so nicht überschreiben.</summary>
+public record SportDto(string? Sport)
+{
+    public static readonly string[] Sports = { "football", "gym", "home" };
+}
+
 public record AthleteProfileDto(
     string? Position = null, int? BirthYear = null, int? HeightCm = null, double? WeightKg = null, string? Level = null,
     string? Goals = null, string? Injuries = null, string? Equipment = null, int? SessionMinutes = null, string? Notes = null,
-    DateTime? UpdatedAt = null)
+    DateTime? UpdatedAt = null, string? Sport = null)
 {
     public static readonly string[] Positions = { "goalkeeper", "defender", "fullback", "midfielder", "winger", "striker" };
 
     public static AthleteProfileDto From(AthleteProfile p) =>
-        new(p.Position, p.BirthYear, p.HeightCm, p.WeightKg, p.Level, p.Goals, p.Injuries, p.Equipment, p.SessionMinutes, p.Notes, p.UpdatedAt);
+        new(p.Position, p.BirthYear, p.HeightCm, p.WeightKg, p.Level, p.Goals, p.Injuries, p.Equipment, p.SessionMinutes, p.Notes, p.UpdatedAt, p.Sport);
 
     public ValidationErrors Validate(int currentYear) => new ValidationErrors()
         .AddIf(Position is not null && !Positions.Contains(Position), "position", "Unknown position.")
@@ -25,11 +31,15 @@ public record AthleteProfileDto(
         .AddIf(SessionMinutes is < 10 or > 300, "sessionMinutes", "Session time must be 10-300 minutes.")
         .AddIf(Notes is { Length: > 400 }, "notes", "Notes must not exceed 400 characters.");
 
+    /// <summary>Nie gefragt (alle Konten vor der Start-Frage) zählt als Fußball - wie in der App.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool PlaysFootball => Sport is null or "football";
+
     /// <summary>Kurzfassung für den KI-Prompt (nur ausgefüllte Felder).</summary>
     public string ToPromptText(int currentYear)
     {
         var lines = new List<string>();
-        if (Position is not null) lines.Add($"Position: {Position}");
+        if (Position is not null && PlaysFootball) lines.Add($"Position: {Position}");
         if (BirthYear is { } y) lines.Add($"Age: about {currentYear - y}");
         if (HeightCm is { } h) lines.Add($"Height: {h} cm");
         if (WeightKg is { } w) lines.Add($"Body weight: {w:0.#} kg");

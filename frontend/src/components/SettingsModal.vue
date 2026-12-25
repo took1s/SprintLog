@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t, tn, locale, setLocale, SUPPORTED_LOCALES, LOCALE_NAMES } from '@/i18n';
 
-const TOGGLES = ['autoTimer', 'sound', 'duckMusic', 'countdown', 'vibration', 'wakeLock', 'showTechnique', 'useRir', 'rpePrompt', 'motivation'] as const;
+const TOGGLES = ['autoTimer', 'sound', 'duckMusic', 'countdown', 'vibration', 'wakeLock', 'showTechnique', 'rpePrompt', 'expertTerms', 'useRir', 'motivation', 'showProtein'] as const;
 import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useAppStore } from '@/stores/app';
@@ -11,11 +11,22 @@ import { appearance, activeScheme, inSeason, setScheme, setTheme, SCHEMES, THEME
 import { APP_ICON_CHOICES, appIconChoice, appIconNative, resolveAppIcon, setAppIcon, type AppIconChoice } from '@/lib/appIcon';
 import { isNative } from '@/lib/native';
 import { useAiStore, type POSITIONS } from '@/stores/ai';
+import { useOnboardingStore } from '@/stores/onboarding';
+import { SPORTS } from '@/lib/onboarding';
+import { useTourStore } from '@/stores/tour';
+import AppIcon from '@/components/AppIcon.vue';
 import { useRemindersStore } from '@/stores/reminders';
 import type { ReminderPrefs } from '@/lib/reminders';
 import { vSheetDrag } from '@/lib/gestures';
 type Position = (typeof POSITIONS)[number];
 const ai = useAiStore();
+/** RIR ist eine Spielart der Fachbegriffe - ohne sie gibt es nichts umzuschalten. */
+const toggles = computed(() => TOGGLES.filter((k) => k !== 'useRir' || useAppStore().settings.expertTerms));
+const onboarding = useOnboardingStore();
+function startTour() { useAppStore().settingsOpen = false; useTourStore().start(); }
+const shownSport = computed(() => onboarding.sport ?? 'football');
+/** Der Plan enthält noch Spiel- oder Team-Tage: nichts still ändern, nur darauf hinweisen. */
+const leftoverDays = computed(() => !!((useAppStore().activeProgram?.matchDays ?? 0) | (useAppStore().activeProgram?.teamDays ?? 0)));
 
 const app = useAppStore();
 const { deleteAccount, online, pendingCount, profile, settings, settingsOpen, syncing, user } = storeToRefs(app);
@@ -63,6 +74,19 @@ const setRowTime = (row: ReminderRow, value: string) => { if (value) reminders.u
                       <span class="block font-bold text-white">{{ t('ai.profile.open') }}</span>
                       <span class="block truncate text-xs text-slate-400">{{ ai.profileFilled ? [ai.profile.position ? t(`ai.profile.positions.${ai.profile.position as Position}`) : null, ai.profile.level].filter(Boolean).join(' · ') || t('ai.profile.intro') : t('ai.profile.hint') }}</span>
                   </span>
+                  <span class="text-slate-400" aria-hidden="true">›</span>
+              </button>
+
+              <h4 class="label-xs mb-3 text-accent">{{ t('settings.sport.title') }}</h4>
+              <div class="mb-2 flex gap-1 rounded-xl bg-white/5 p-1" role="radiogroup" :aria-label="t('settings.sport.title')" data-test="settings-sport">
+                  <button v-for="s in SPORTS" :key="s" type="button" role="radio" :aria-checked="shownSport === s" :data-sport-option="s" @click="onboarding.setSport(s)"
+                          class="min-h-[2.75rem] flex-1 rounded-lg py-2 text-xs font-bold transition-colors" :class="shownSport === s ? 'bg-surface text-white shadow-sm' : 'text-slate-400'">{{ t(`onboarding.sports.${s}.name`) }}</button>
+              </div>
+              <p class="mb-6 text-xs leading-relaxed text-slate-400" data-test="settings-sport-hint">{{ onboarding.football ? t('settings.sport.football') : leftoverDays ? t('settings.sport.leftover') : t('settings.sport.solo') }}</p>
+
+              <button type="button" class="mb-6 flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-left hover:border-white/20" data-test="settings-tour" @click="startTour">
+                  <AppIcon name="coach" class="h-5 w-5 flex-shrink-0 text-accent" />
+                  <span class="min-w-0 flex-1"><span class="block font-bold text-white">{{ t('tour.repeat') }}</span><span class="block text-xs text-slate-400">{{ t('tour.repeatHint') }}</span></span>
                   <span class="text-slate-400" aria-hidden="true">›</span>
               </button>
 
@@ -115,7 +139,7 @@ const setRowTime = (row: ReminderRow, value: string) => { if (value) reminders.u
                   </label>
               </div>
               <div class="mb-6 space-y-2">
-                  <label v-for="key in TOGGLES" :key="key"
+                  <label v-for="key in toggles" :key="key"
                          class="flex cursor-pointer items-center justify-between rounded-xl border border-white/5 bg-black/20 p-3">
                       <span class="text-sm text-slate-200">{{ t(`settings.toggles.${key}`) }}</span>
                       <input v-model="settings[key]" type="checkbox" class="h-5 w-5">

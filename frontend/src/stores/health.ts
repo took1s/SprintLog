@@ -126,8 +126,9 @@ export const useHealthStore = defineStore('health', () => {
       for (const d of days) {
         const cur = athlete.daily.find((x) => x.day === d.day);
         const patch = { sleepMinutes: d.sleepMinutes ?? null, restingHr: d.restingHr ?? null, hrv: d.hrv ?? null, steps: d.steps ?? null };
-        // Nur senden, wenn sich etwas geändert hat (kein Sync-Rauschen)
-        if (!cur || (Object.keys(patch) as (keyof typeof patch)[]).some((k) => (cur[k] ?? null) !== patch[k])) athlete.setDaily(d.day, patch);
+        // Nur senden, was sich geändert hat (kein Sync-Rauschen, Werte anderer Geräte bleiben stehen)
+        const changed = Object.fromEntries((Object.keys(patch) as (keyof typeof patch)[]).filter((k) => (cur?.[k] ?? null) !== patch[k]).map((k) => [k, patch[k]]));
+        if (Object.keys(changed).length) athlete.setDaily(d.day, changed);
       }
       const app = useAppStore();
       const { workouts } = await h.workouts({ days: 14 });
