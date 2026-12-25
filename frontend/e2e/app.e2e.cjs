@@ -3198,8 +3198,8 @@ test('match-day periodization: MD phase on the start screen and lighter plan day
   await api('PUT', `/api/programs/${plan.id}/schedule`, token, { trainingDays: 1 << wd(0), matchDays: 1 << wd(1) });
   await page.reload();
   await page.waitForSelector('[data-test=today-md]');
-  assert.match(await page.textContent('[data-test=today-md]'), /^MD-1/);
-  assert.match(await page.textContent('[data-test=today-details]'), /MD-1: −40% sets/);
+  assert.match(await page.textContent('[data-test=today-md]'), /^The day before the match: 40% fewer sets$/);
+  assert.doesNotMatch(await page.textContent('[data-test=start-panel]'), /MD[-+]\d/);
   await page.click('[data-test=start-plan]');
   await page.waitForSelector('[data-test=session-md]');
   assert.equal((await page.textContent('[data-test=session-md]')).trim(), 'MD-1');

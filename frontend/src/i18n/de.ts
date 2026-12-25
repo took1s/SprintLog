@@ -184,7 +184,7 @@ export const de: Messages = {
     sort: { fav: 'Favoriten', freq: 'Am häufigsten', recent: 'Zuletzt trainiert', az: 'A - Z', za: 'Z - A' },
   },
   plan: {
-    week: { lighter: '{when}: {pct} % weniger Sätze', nearMatch: { before1: 'Einen Tag vor dem Spiel', before2: 'Zwei Tage vor dem Spiel', after1: 'Einen Tag nach dem Spiel', after2: 'Zwei Tage nach dem Spiel' }, program: 'Plan', back: 'Zur Woche', notLogged: 'nicht eingetragen', noPlanTitle: 'Noch kein Plan', noPlanText: 'Beantworte 4 Fragen oder wähle einen fertigen Plan.', restNext: 'Nächstes Training: {day}', barHint: 'Balkenhöhe: Anzahl der Sätze', active: '{n} aktiv', none: 'noch keine', startToday: 'Heute starten' },
+    week: { program: 'Plan', back: 'Zur Woche', notLogged: 'nicht eingetragen', noPlanTitle: 'Noch kein Plan', noPlanText: 'Beantworte 4 Fragen oder wähle einen fertigen Plan.', restNext: 'Nächstes Training: {day}', barHint: 'Balkenhöhe: Anzahl der Sätze', active: '{n} aktiv', none: 'noch keine', startToday: 'Heute starten' },
     endDay: 'Plantag beenden',
     finish: 'Abschließen',
     sets: 'Sätze',
@@ -1235,8 +1235,9 @@ export const de: Messages = {
       match: 'Spieltag', recovery: 'Regenerationstag', rest: 'Pause oder locker', activation: 'Aktivierung, wenig Umfang',
       speed: 'Schnelligkeit & Wendigkeit', endurance: 'Umfang & Ausdauer', strength: 'Kraft & Schnellkraft',
     },
-    lighter: '{label}: −{pct} % Sätze',
-    toastAdjusted: '{name} gestartet - {label}: {pct} % weniger Sätze, etwas leichter',
+    when: { before1: 'Einen Tag vor dem Spiel', before2: 'Zwei Tage vor dem Spiel', before3: 'Drei Tage vor dem Spiel', before4: 'Vier Tage vor dem Spiel', after1: 'Am Tag nach dem Spiel', after2: 'Zwei Tage nach dem Spiel' },
+    lighter: '{when}: {pct} % weniger Sätze',
+    toastAdjusted: '{name} gestartet. {when}: {pct} % weniger Sätze, etwas leichter',
     adjusted: 'An das Spiel angepasst: {pct} % weniger Sätze',
   },
   goals: {

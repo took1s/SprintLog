@@ -4,7 +4,7 @@
 // geschätzt wird nichts.
 import { isWorkingSet, trackingOf } from './analytics';
 import { indexByDay } from './calendar';
-import { adjustForMd, mdInfo } from './matchDay';
+import { adjustForMd, mdInfo, type MdLabel } from './matchDay';
 import { displayStatus, type PlannedExercise, type PlannedWorkout } from './planned';
 import { currentWeek, dayForWeekday, effectivePrescription, type EffectivePrescription, type ProgramStatus } from './program';
 import { addDays, parseDay } from './routines';
@@ -18,7 +18,7 @@ export type WeekEvent =
   | { kind: 'match'; sets: null; open: boolean }
   | { kind: 'team'; sets: null; open: boolean }
   /** day = null: Trainingstag, aber welcher Plan-Tag dran ist, steht nicht fest */
-  | { kind: 'plan'; day: ProgramDay | null; exercises: EffectivePrescription[]; sets: number | null; lighter: { label: string; pct: number } | null; open: boolean }
+  | { kind: 'plan'; day: ProgramDay | null; exercises: EffectivePrescription[]; sets: number | null; lighter: { label: MdLabel; pct: number } | null; open: boolean }
   | { kind: 'extra'; item: PlannedWorkout; sets: number | null; open: boolean };
 
 export type BarTone = 'rest' | 'done' | 'planned' | 'missed';

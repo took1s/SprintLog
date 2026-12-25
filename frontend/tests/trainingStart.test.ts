@@ -51,6 +51,15 @@ describe('the plate', () => {
     expect(app.session.plan?.dayId).toBe(5);
   });
 
+  test('close to a match: plain words on both screens, no "MD-2"', () => {
+    const { w, details } = open({ programs: [plan({ matchDays: 0b1000000 })] }); // Spiel am Sonntag
+    const line = 'Two days before the match: 15% fewer sets';
+    expect(details().text()).toBe(line);
+    const home = mount(TodayHero);
+    expect(home.get('[data-test=today-md]').text()).toBe(line);
+    expect(w.text() + home.text()).not.toMatch(/MD[-+]\d/);
+  });
+
   test('minutes only when this day was trained before', () => {
     expect(open().w.find('[data-test=plate-minutes]').exists()).toBe(false);
     setActivePinia(createPinia());

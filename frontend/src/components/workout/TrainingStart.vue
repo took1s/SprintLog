@@ -10,6 +10,7 @@ import { useAppStore, MATCH, type TrainingArea } from '@/stores/app';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { usePlannedStore } from '@/stores/planned';
 import { formatRelative } from '@/lib/format';
+import { mdLighter } from '@/lib/matchDayText';
 import { headingSize, plainName, useTodaySession } from '@/lib/todaySession';
 import { usualMinutes } from '@/lib/workout';
 import AppIcon from '@/components/AppIcon.vue';
@@ -41,7 +42,7 @@ const heading = computed(() => {
 const details = computed(() => {
   const verdict = coach.value.kind === 'train' ? '' : t(`coach.kinds.${coach.value.kind}.title`);
   if (mode.value === 'replacement') return t('planned.replaceKicker');
-  if (mode.value === 'plan') return [mdAdjust.value ? t('md.lighter', { label: md.value!.label, pct: mdAdjust.value }) : '', coach.value.kind === 'light' ? verdict : ''].filter(Boolean).join(' · ');
+  if (mode.value === 'plan') return mdLighter(md.value?.label, mdAdjust.value) || (coach.value.kind === 'light' ? verdict : '');
   if (blank.value) return first.value ? t('start.first.text') : verdict;
   return [verdict, restInstead.value ? t('start.planRest') : nextPlanKicker.value].filter(Boolean).join(' · ');
 });

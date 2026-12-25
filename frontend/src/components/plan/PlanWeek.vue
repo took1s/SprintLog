@@ -8,6 +8,7 @@ import { formatNumber } from '@/lib/format';
 import { categoryName, dayName, exerciseName } from '@/i18n/content';
 import { useAppStore } from '@/stores/app';
 import { usePlannedStore } from '@/stores/planned';
+import { mdLighter } from '@/lib/matchDayText';
 import { groupSetsByExercise, isWorkingSet } from '@/lib/analytics';
 import { isMissed, planWeek, type PlanWeekDay, type WeekEvent } from '@/lib/planWeek';
 import { cycleWeek, prescriptionText, weekdayHints, type EffectivePrescription } from '@/lib/program';
@@ -87,12 +88,8 @@ function details(e: WeekEvent, d: PlanWeekDay): string {
     isMissed(e, d, today.value) ? t('plan.week.notLogged') : '',
   ].filter(Boolean).join(' · ');
 }
-const NEAR_MATCH = { 'MD-1': 'before1', 'MD-2': 'before2', 'MD+1': 'after1', 'MD+2': 'after2' } as const;
-/** Warum heute weniger Sätze: in Worten statt "MD-2". */
-function lighter(e: WeekEvent): string {
-  const near = e.kind === 'plan' && e.lighter ? NEAR_MATCH[e.lighter.label as keyof typeof NEAR_MATCH] : undefined;
-  return e.kind === 'plan' && e.lighter && near ? t('plan.week.lighter', { when: t(`plan.week.nearMatch.${near}`), pct: e.lighter.pct }) : '';
-}
+/** Warum heute weniger Sätze. */
+const lighter = (e: WeekEvent) => (e.kind === 'plan' && e.lighter ? mdLighter(e.lighter.label, e.lighter.pct) : '');
 const heading = (d: PlanWeekDay) => (d.isToday ? t('week.today') : long(d.date));
 function describe(d: PlanWeekDay): string {
   if (!d.events.length) return t('week.rest');

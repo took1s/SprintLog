@@ -185,7 +185,7 @@ export const ru: Messages = {
     sort: { fav: 'Избранное', freq: 'Чаще всего', recent: 'Недавние', az: 'А - Я', za: 'Я - А' },
   },
   plan: {
-    week: { lighter: '{when}: на {pct}% меньше подходов', nearMatch: { before1: 'За день до матча', before2: 'За 2 дня до матча', after1: 'На следующий день после матча', after2: 'Через 2 дня после матча' }, program: 'Программа', back: 'К неделе', notLogged: 'не записано', noPlanTitle: 'Плана пока нет', noPlanText: 'Ответь на 4 вопроса или выбери готовую программу.', restNext: 'Следующая тренировка: {day}', barHint: 'Высота столбика - число подходов', active: 'активных: {n}', none: 'пока нет', startToday: 'Начать сегодня' },
+    week: { program: 'Программа', back: 'К неделе', notLogged: 'не записано', noPlanTitle: 'Плана пока нет', noPlanText: 'Ответь на 4 вопроса или выбери готовую программу.', restNext: 'Следующая тренировка: {day}', barHint: 'Высота столбика - число подходов', active: 'активных: {n}', none: 'пока нет', startToday: 'Начать сегодня' },
     endDay: 'Завершить день плана',
     finish: 'Завершить',
     sets: 'подходы',
@@ -1241,8 +1241,9 @@ export const ru: Messages = {
       match: 'День матча', recovery: 'Восстановление', rest: 'Отдых или легко', activation: 'Активация, малый объём',
       speed: 'Скорость и ловкость', endurance: 'Объём и выносливость', strength: 'Сила и мощность',
     },
-    lighter: '{label}: −{pct}% подходов',
-    toastAdjusted: '{name}: начато - {label}, подходов на {pct}% меньше, полегче',
+    when: { before1: 'За день до матча', before2: 'За 2 дня до матча', before3: 'За 3 дня до матча', before4: 'За 4 дня до матча', after1: 'День после матча', after2: 'Через 2 дня после матча' },
+    lighter: '{when}: на {pct}% меньше подходов',
+    toastAdjusted: '{name}: начато. {when}: подходов на {pct}% меньше, полегче',
     adjusted: 'Подстроено под матч: подходов на {pct}% меньше',
   },
   goals: {

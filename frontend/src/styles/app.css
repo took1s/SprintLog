@@ -773,8 +773,7 @@
 .md-chip.is-low { color: rgb(var(--c-fg-2)); background: rgb(var(--c-fg) / 0.08); }
 .md-chip.is-moderate { color: rgb(var(--c-accent-text)); background: rgb(var(--c-accent) / 0.12); }
 .md-chip.is-high, .md-chip.is-peak { color: rgb(var(--c-warn-text)); background: rgb(var(--c-warn) / 0.14); }
-.week-md { min-height: 10px; white-space: nowrap; font-family: var(--font-num, ui-monospace, monospace); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: rgb(var(--c-subtle)); }
-.week-md.is-match { color: rgb(var(--c-gold-text)); }
+.week-md { min-height: 10px; white-space: nowrap; font-family: var(--font-num, ui-monospace, monospace); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: rgb(var(--c-gold-text)); }
 .week-day.is-today .week-md { color: rgb(var(--c-fg)); }
 
 /* Routine-Player: Vollbild, großer Ring mit Restzeit */
