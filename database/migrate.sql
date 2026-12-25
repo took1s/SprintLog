@@ -6980,3 +6980,159 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261225025336_BodyweightExercises') THEN
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (265, 'Gym', FALSE, NULL, FALSE, 'Core', 'Sit-up', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (266, 'Gym', FALSE, NULL, FALSE, 'Chest', 'Knee Push-ups', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (267, 'Gym', FALSE, NULL, FALSE, 'Core', 'Reverse Crunch', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (268, 'Gym', FALSE, NULL, FALSE, 'Core', 'Flutter Kicks', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (269, 'Gym', FALSE, NULL, FALSE, 'Core', 'Heel Taps', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (270, 'Gym', FALSE, NULL, FALSE, 'Core', 'Toe Touches', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (271, 'Gym', FALSE, NULL, FALSE, 'Core', 'Seated Knee Tucks', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (272, 'Gym', FALSE, NULL, FALSE, 'Core', 'L-Sit', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (273, 'Gym', FALSE, NULL, FALSE, 'Core', 'Boat Hold', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (274, 'Gym', FALSE, NULL, FALSE, 'Core', 'Dragon Flag', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (275, 'Gym', FALSE, NULL, FALSE, 'Core', 'High Plank', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (276, 'Gym', FALSE, NULL, FALSE, 'Core', 'Reverse Plank', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (277, 'Gym', FALSE, NULL, FALSE, 'Core', 'Shoulder Taps', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (278, 'Gym', FALSE, NULL, FALSE, 'Core', 'Up-Down Plank', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (279, 'Gym', FALSE, NULL, FALSE, 'Core', 'Side Plank Hip Lifts', TRUE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (280, 'Gym', FALSE, NULL, FALSE, 'Core', 'Bear Plank', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (281, 'Gym', FALSE, NULL, FALSE, 'Core', 'Bear Crawl', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (282, 'Gym', FALSE, NULL, FALSE, 'Core', 'Crab Walk', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (283, 'Gym', FALSE, NULL, FALSE, 'Core', 'Inchworm', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (284, 'Gym', FALSE, NULL, FALSE, 'Chest', 'Incline Push-ups', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (285, 'Gym', FALSE, NULL, FALSE, 'Chest', 'Wall Push-ups', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (286, 'Gym', FALSE, NULL, FALSE, 'Shoulders', 'Pike Push-ups', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (287, 'Gym', FALSE, NULL, FALSE, 'Explosive', 'Clap Push-ups', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (288, 'Gym', FALSE, NULL, FALSE, 'Chest', 'Hindu Push-ups', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (289, 'Gym', FALSE, NULL, FALSE, 'Chest', 'Spiderman Push-ups', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (290, 'Gym', FALSE, NULL, FALSE, 'Shoulders', 'Scapular Push-ups', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (291, 'Gym', FALSE, NULL, FALSE, 'Arms', 'Bodyweight Triceps Extension', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (292, 'Gym', FALSE, NULL, FALSE, 'Shoulders', 'Wall Handstand Hold', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (293, 'Gym', FALSE, NULL, FALSE, 'Core', 'Hanging Knee Raises', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (294, 'Gym', FALSE, NULL, FALSE, 'Back', 'Dead Hang', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (295, 'Gym', FALSE, NULL, FALSE, 'Back', 'Scapular Pull-ups', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (296, 'Gym', FALSE, NULL, FALSE, 'Back', 'Negative Pull-ups', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (297, 'Gym', FALSE, NULL, FALSE, 'Back', 'Muscle-ups', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (298, 'Gym', FALSE, NULL, FALSE, 'Back', 'Prone Y-T-W Raise', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (299, 'Gym', FALSE, NULL, FALSE, 'Back', 'Swimmers', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (300, 'Gym', FALSE, NULL, FALSE, 'Legs', 'Pistol Squats', TRUE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (301, 'Gym', FALSE, NULL, FALSE, 'Legs', 'Curtsy Lunges', TRUE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (302, 'Gym', FALSE, NULL, FALSE, 'Explosive', 'Jumping Lunges', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (303, 'Gym', FALSE, NULL, FALSE, 'Legs', 'Cossack Squats', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (304, 'Gym', FALSE, NULL, FALSE, 'Legs', 'Sumo Squats', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (305, 'Football', FALSE, NULL, FALSE, 'Mobility', 'Deep Squat Hold', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (306, 'Gym', FALSE, NULL, FALSE, 'Legs', 'Step-Downs', TRUE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (307, 'Gym', FALSE, NULL, FALSE, 'Legs', 'Donkey Kicks', TRUE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (308, 'Gym', FALSE, NULL, FALSE, 'Legs', 'Fire Hydrants', TRUE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (309, 'Gym', FALSE, NULL, FALSE, 'Legs', 'Clamshells', TRUE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (310, 'Gym', FALSE, NULL, FALSE, 'Legs', 'Side-Lying Leg Raises', TRUE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (311, 'Gym', FALSE, NULL, FALSE, 'Legs', 'Glute Bridge March', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (312, 'Gym', FALSE, NULL, FALSE, 'Legs', 'Feet-Elevated Glute Bridge', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (313, 'Gym', FALSE, NULL, FALSE, 'Legs', 'Sliding Leg Curl', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (314, 'Gym', FALSE, NULL, FALSE, 'Explosive', 'Tuck Jumps', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (315, 'Gym', FALSE, NULL, FALSE, 'Explosive', 'Star Jumps', FALSE, 'WeightReps', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (316, 'Football', FALSE, NULL, FALSE, 'Agility', 'Lateral Line Hops', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (317, 'Gym', FALSE, NULL, FALSE, 'Cardio', 'High Knees', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (318, 'Gym', FALSE, NULL, FALSE, 'Cardio', 'Butt Kicks', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (319, 'Gym', FALSE, NULL, FALSE, 'Cardio', 'Shadow Boxing', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (320, 'Football', FALSE, NULL, FALSE, 'Mobility', 'Downward Dog', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (321, 'Football', FALSE, NULL, FALSE, 'Mobility', 'Cobra Stretch', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (322, 'Football', FALSE, NULL, FALSE, 'Mobility', 'Child''s Pose', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (323, 'Football', FALSE, NULL, FALSE, 'Mobility', 'Pigeon Stretch', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (324, 'Football', FALSE, NULL, FALSE, 'Mobility', 'Standing Quad Stretch', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (325, 'Football', FALSE, NULL, FALSE, 'Mobility', 'Wall Calf Stretch', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (326, 'Football', FALSE, NULL, FALSE, 'Mobility', 'Butterfly Stretch', FALSE, 'Duration', NULL);
+    INSERT INTO "Exercises" ("Id", "Category", "CreatedByCoach", "Description", "IsAssisted", "MuscleGroup", "Name", "PerSide", "TrackingType", "UserId")
+    VALUES (327, 'Football', FALSE, NULL, FALSE, 'Mobility', 'Arm Circles', FALSE, 'Duration', NULL);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261225025336_BodyweightExercises') THEN
+    PERFORM setval(
+        pg_get_serial_sequence('"Exercises"', 'Id'),
+        GREATEST(
+            (SELECT MAX("Id") FROM "Exercises") + 1,
+            nextval(pg_get_serial_sequence('"Exercises"', 'Id'))),
+        false);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261225025336_BodyweightExercises') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261225025336_BodyweightExercises', '8.0.11');
+    END IF;
+END $EF$;
+COMMIT;
+
