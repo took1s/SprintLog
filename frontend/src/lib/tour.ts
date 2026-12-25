@@ -7,7 +7,7 @@ export const TOUR: readonly TourStep[] = [
   { id: 'start', tab: 'Home', targets: ['.start-panel .today-cta', '[data-test=start-plan]'] },
   // Läuft gerade eine Einheit, gibt es den Haken schon - sonst das Plus im Katalog
   { id: 'log', tab: 'Training', targets: ['[data-test=log-ghost]', '[data-add]'] },
-  { id: 'plan', tab: 'Plan', targets: ['[data-test=open-builder]', '[data-test=schedule-edit]', '[data-test=week-schedule]'] },
+  { id: 'plan', tab: 'Plan', targets: ['[data-test=open-builder]', '[data-test=plan-week]'] },
   { id: 'progress', tab: 'Data', targets: ['[data-test=coach-ask]', '[data-test=main-tabs] [aria-selected=true]'] },
 ];
 

@@ -184,6 +184,7 @@ export const de: Messages = {
     sort: { fav: 'Favoriten', freq: 'Am häufigsten', recent: 'Zuletzt trainiert', az: 'A - Z', za: 'Z - A' },
   },
   plan: {
+    week: { program: 'Plan', back: 'Zur Woche', notLogged: 'nicht eingetragen', noPlanTitle: 'Noch kein Plan', noPlanText: 'Beantworte 4 Fragen oder wähle einen fertigen Plan.', restNext: 'Nächstes Training: {day}', barHint: 'Balkenhöhe: Anzahl der Sätze', active: '{n} aktiv', none: 'noch keine', startToday: 'Heute starten' },
     endDay: 'Plantag beenden',
     finish: 'Abschließen',
     sets: 'Sätze',

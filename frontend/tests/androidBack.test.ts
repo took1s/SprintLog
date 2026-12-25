@@ -35,3 +35,14 @@ test('nur die Android-App bekommt die Brücke', () => {
   initAndroidBack();
   expect((window as Win).sprintlogBack).toBe(handleBack);
 });
+
+test('Unterseite offen: ihr Zurück-Knopf, aber erst nach den Fenstern', () => {
+  document.body.innerHTML = '<button data-back></button><div aria-modal="true"></div>';
+  const clicked = vi.fn();
+  document.querySelector('[data-back]')!.addEventListener('click', clicked);
+  expect(handleBack()).toBe(true);
+  expect(clicked).not.toHaveBeenCalled();
+  document.querySelector('[aria-modal]')!.remove();
+  expect(handleBack()).toBe(true);
+  expect(clicked).toHaveBeenCalledOnce();
+});
