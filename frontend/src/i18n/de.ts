@@ -1276,6 +1276,21 @@ export const de: Messages = {
     toast: { created: 'Ziel gesetzt - deine nächste Einheit ist vorausgefüllt.', updated: 'Ziel aktualisiert.', achieved: 'Ziel erreicht: {weight} kg × {reps}!' },
     confirm: { title: 'Ziel entfernen?', message: 'Deine Einheiten bleiben - nur das Ziel wird entfernt.' },
   },
+  hints: {
+    ok: 'Verstanden',
+    field: 'Trag hier Spiele und Mannschaftstraining ein: beides zählt zu deiner Belastung.',
+    plan: 'Hier liegen Wochenplan, Ziele und Routinen. Fang mit einem an: wähle einen Plan.',
+    data: 'Hier siehst du Verlauf und Fortschritt. Diagramme kommen nach ein paar Trainings.',
+  },
+  tour: {
+    count: '{n} von {total}', back: 'Zurück', next: 'Weiter', finish: 'Beenden',
+    repeat: 'Rundgang zeigen', repeatHint: 'Der Coach zeigt dir in einer Minute die wichtigsten Tasten',
+    start: { title: 'Hier startet dein Training', text: 'Eine Taste für jeden Tag. Mit Plan öffnet sich der richtige Tag, ohne Plan ein freies Training.' },
+    log: { title: 'Übung hinzufügen, Sätze abhaken', text: 'Das Plus fügt eine Übung hinzu. Nach dem Satz tippst du auf den Haken neben Gewicht und Wdh. - gespeichert, auch ohne Internet.' },
+    plan: { title: 'Hier ist deine Woche', text: 'Wähle einen fertigen Plan und deine Trainingstage. Auf „Start“ siehst du immer, was heute dran ist.' },
+    progress: { title: 'Fragen? Ruf den Coach', text: 'Du findest ihn auf jedem Bildschirm. Und hier unter „Daten“ sammeln sich Verlauf, Rekorde und Fortschritt.' },
+    progressSolo: 'Hier unter „Daten“ sammeln sich Verlauf, Rekorde und Fortschritt.', progressSoloTitle: 'Hier siehst du, wie du besser wirst',
+  },
   effort: {
     ask: 'Wie viele Wdh. hättest du noch geschafft?', left: 'noch {n} übrig', max: 'am Limit', target: '{n} Wdh. übrig lassen',
     sentence: { s6: 'Leicht, 4 oder mehr wären noch gegangen', s7: 'Okay, 3 Wdh. wären noch gegangen', s8: 'Schwer, aber 2 Wdh. wären noch gegangen', s9: 'Sehr schwer, 1 Wdh. wäre noch gegangen', s10: 'Am Limit, mehr ging nicht' },
@@ -1726,6 +1741,11 @@ export const de: Messages = {
     rehabNote: 'Reha beginnt mit Phase 1. Vorrang haben Arzt und Physio.',
   },
   summary: {
+    first: {
+      line: 'Geschafft, {sets} gespeichert.', nextPlan: 'Der nächste Tag deines Plans wartet auf „Start“.',
+      nextFree: 'Gönn dir ein, zwei Tage Pause und komm wieder. Einen Plan findest du auf „Start“.',
+      on0: 'Das nächste Training ist am Montag.', on1: 'Das nächste Training ist am Dienstag.', on2: 'Das nächste Training ist am Mittwoch.', on3: 'Das nächste Training ist am Donnerstag.', on4: 'Das nächste Training ist am Freitag.', on5: 'Das nächste Training ist am Samstag.', on6: 'Das nächste Training ist am Sonntag.',
+    },
     kicker: 'Trainingsbilanz',
     sets: 'Sätze',
     volume: 'Volumen',

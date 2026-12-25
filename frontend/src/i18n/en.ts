@@ -1275,6 +1275,21 @@ export const en = {
     toast: { created: 'Goal set - your next session is prefilled.', updated: 'Goal updated.', achieved: 'Goal reached: {weight} kg × {reps}!' },
     confirm: { title: 'Remove goal?', message: 'Your workouts stay - only the goal is removed.' },
   },
+  hints: {
+    ok: 'Got it',
+    field: 'Log matches and team training here: both count towards your load.',
+    plan: 'Your week plan, goals and routines live here. Start with one thing: choose a plan.',
+    data: 'History and progress live here. Charts show up after a few workouts.',
+  },
+  tour: {
+    count: '{n} of {total}', back: 'Back', next: 'Next', finish: 'Finish',
+    repeat: 'Show the tour', repeatHint: 'The coach shows you the main buttons in a minute',
+    start: { title: 'Your workout starts here', text: 'One button for every day. With a plan it opens the right day, without one a free workout.' },
+    log: { title: 'Add an exercise, tick off sets', text: 'The plus adds an exercise. After a set tap the check next to weight and reps - it is saved, even offline.' },
+    plan: { title: 'This is your week', text: 'Choose a ready-made plan and your training days. Home always shows what is on today.' },
+    progress: { title: 'Got a question? Call the coach', text: 'You find the coach on every screen. And here in "Data" your history, records and progress add up.' },
+    progressSolo: 'Here in "Data" your history, records and progress add up.', progressSoloTitle: 'See yourself improve here',
+  },
   effort: {
     ask: 'How many more reps could you have done?', left: '{n} left', max: 'at the limit', target: 'leave {n} in the tank',
     sentence: { s6: 'Easy, 4 or more left', s7: 'Fine, 3 more reps possible', s8: 'Hard, but 2 more reps possible', s9: 'Very hard, 1 more rep possible', s10: 'Limit, nothing left' },
@@ -1725,6 +1740,11 @@ export const en = {
     rehabNote: 'Rehab starts with phase 1. Follow your doctor or physio first.',
   },
   summary: {
+    first: {
+      line: 'Done, {sets} logged.', nextPlan: 'The next day of your plan is waiting on Home.',
+      nextFree: 'Rest a day or two and come back. You can pick a plan on Home.',
+      on0: 'Next workout is on Monday.', on1: 'Next workout is on Tuesday.', on2: 'Next workout is on Wednesday.', on3: 'Next workout is on Thursday.', on4: 'Next workout is on Friday.', on5: 'Next workout is on Saturday.', on6: 'Next workout is on Sunday.',
+    },
     kicker: 'Workout summary',
     sets: 'Sets',
     volume: 'Volume',

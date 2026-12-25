@@ -28,6 +28,7 @@ const athlete = useAthleteStore();
 import { appearance, PREVIOUS_DEFAULT_THEME, setTheme, themeMigrated } from '@/lib/theme';
 import { useUiStore } from '@/stores/ui';
 import { useOnboardingStore } from '@/stores/onboarding';
+import { useTourStore } from '@/stores/tour';
 
 // Seltener gebrauchte Teile als eigene Chunks (kleineres Start-Bundle; offline per Service-Worker-Cache verfügbar):
 // Auswertungen inkl. Chart.js, Plan, Satz-Dialog mit Animationen, Einstellungen, Editoren.
@@ -38,6 +39,7 @@ const PlanView = defineAsyncComponent(() => import('@/components/PlanView.vue'))
 const SetModal = defineAsyncComponent(() => import('@/components/SetModal.vue'));
 const CustomExerciseModal = defineAsyncComponent(() => import('@/components/CustomExerciseModal.vue'));
 const SettingsModal = defineAsyncComponent(() => import('@/components/SettingsModal.vue'));
+const TourOverlay = defineAsyncComponent(() => import('@/components/TourOverlay.vue'));
 const OnboardingSheet = defineAsyncComponent(() => import('@/components/OnboardingSheet.vue'));
 const ProgramEditor = defineAsyncComponent(() => import('@/components/ProgramEditor.vue'));
 const MatchModal = defineAsyncComponent(() => import('@/components/MatchModal.vue'));
@@ -68,10 +70,11 @@ const routines = useRoutinesStore();
 const planned = usePlannedStore();
 const aiStore = useAiStore();
 const onboarding = useOnboardingStore();
+const tour = useTourStore();
 const { booting, isAuthenticated, tab, authMode, sessionActive } = storeToRefs(app);
 
 /** Dialog-Chunks erst beim ersten Öffnen laden - danach bleiben sie gemountet (Schließen-Animation bleibt erhalten). */
-const used = reactive({ set: false, custom: false, settings: false, editor: false, match: false, team: false, codes: false, info: false, goal: false, routine: false, routineDetail: false, library: false, player: false, tests: false, testDay: false, planned: false, hold: false, builder: false, summary: false, ai: false, profile: false, memory: false, onboarding: false });
+const used = reactive({ set: false, custom: false, settings: false, editor: false, match: false, team: false, codes: false, info: false, goal: false, routine: false, routineDetail: false, library: false, player: false, tests: false, testDay: false, planned: false, hold: false, builder: false, summary: false, ai: false, profile: false, memory: false, onboarding: false, tour: false });
 watchEffect(() => {
   if (app.setModal.open) used.set = true;
   if (app.customModal.open) used.custom = true;
@@ -96,6 +99,7 @@ watchEffect(() => {
   if (aiStore.profileOpen) used.profile = true;
   if (aiStore.memoryOpen) used.memory = true;
   if (onboarding.open) used.onboarding = true;
+  if (tour.open) used.tour = true;
 });
 
 onMounted(() => { void app.init(); });
@@ -179,6 +183,7 @@ watch(() => reminders.focus, (f) => {
       <AthleteProfileSheet v-if="used.profile" />
       <CoachMemorySheet v-if="used.memory" />
       <OnboardingSheet v-if="used.onboarding" />
+      <TourOverlay v-if="used.tour" />
     </template>
 
     <RecoveryCodesModal v-if="used.codes" />

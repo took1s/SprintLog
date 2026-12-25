@@ -66,6 +66,8 @@ export const userKeys = (userId: number) => ({
   sport: `${PREFIX}:${userId}:sport`,
   /** 'pending' = gerade registriert, die Start-Fragen stehen noch aus. */
   onboarding: `${PREFIX}:${userId}:onboarding`,
+  /** Schon gesehene Ein-Satz-Hinweise (nur bei neuen Konten vorhanden). */
+  hints: `${PREFIX}:${userId}:hints`,
   routinePlayer: `${PREFIX}:${userId}:routinePlayer`,
   favoritesPending: `${PREFIX}:${userId}:favoritesPending`,
   schedulePending: `${PREFIX}:${userId}:schedulePending`,

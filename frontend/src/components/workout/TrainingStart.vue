@@ -9,6 +9,7 @@ import { useAppStore, MATCH, type TrainingArea } from '@/stores/app';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { formatRelative } from '@/lib/format';
 import AppIcon from '@/components/AppIcon.vue';
+import CoachHint from '@/components/CoachHint.vue';
 import TeamIcon from '@/components/TeamIcon.vue';
 
 const app = useAppStore();
@@ -54,6 +55,7 @@ const teamOpen = computed(() => !!todayPlan.value?.team && !teamLoggedToday.valu
           </span>
       </button>
 
+      <CoachHint v-if="football && area === 'Football'" id="field" class="mt-3 !mb-0" />
       <!-- Platz: Spiel und Mannschaftstraining ohne Sätze erfassen (zählen über Minuten × sRPE in die Last) -->
       <div v-if="football && area === 'Football'" class="mt-3 grid grid-cols-2 gap-3">
           <button type="button" @click="openMatchModal()" data-test="log-match"

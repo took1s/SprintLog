@@ -2,7 +2,8 @@
 // Direkt nach dem Speichern: ein Satz Motivation, die Eckdaten, die geschätzte Erholung je Bereich und wann es weitergeht.
 import { computed, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { t } from '@/i18n';
+import { t, tn } from '@/i18n';
+import { weekdayOf } from '@/lib/schedule';
 import { useAppStore } from '@/stores/app';
 import { formatDate, formatNumber, formatTime } from '@/lib/format';
 import { REGIONS } from '@/lib/recovery';
@@ -32,12 +33,20 @@ const fullyReady = computed(() => {
   return t('summary.fullyReady', { day: formatDate(at.toISOString(), { weekday: 'long' }), time: formatTime(at.toISOString()) });
 });
 
+// Allererste Einheit: sagen, was passiert ist und wann es weitergeht - statt Statistik zu erklären
+const firstLine = computed(() => t('summary.first.line', { sets: tn('units.sets', summary.value?.sets ?? 0) }));
+const firstNext = computed(() => {
+  const at = todayPlan.value?.nextTrainingAfterToday;
+  if (at) return t(`summary.first.on${weekdayOf(at) as 0 | 1 | 2 | 3 | 4 | 5 | 6}`);
+  return app.activeProgram ? t('summary.first.nextPlan') : t('summary.first.nextFree');
+});
+
 const next = computed(() => {
   const p = todayPlan.value;
   if (!p) return [];
   const day = (d: Date) => formatDate(d.toISOString(), { weekday: 'long' });
   const out: string[] = [];
-  if (p.nextTrainingAfterToday) out.push(t('summary.nextTraining', { day: day(p.nextTrainingAfterToday) }));
+  if (p.nextTrainingAfterToday && !summary.value?.first) out.push(t('summary.nextTraining', { day: day(p.nextTrainingAfterToday) }));
   if (p.nextMatch) out.push(t('summary.nextMatch', { day: day(p.nextMatch) }));
   return out;
 });
@@ -69,7 +78,8 @@ const stats = computed(() => {
                   <span class="finish-burst"><i v-for="n in 12" :key="n"></i></span>
                   <svg class="h-8 w-8 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path class="finish-check" pathLength="1" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
               </div>
-              <h2 class="display mt-1 break-words text-2xl leading-tight text-white" data-test="summary-line">{{ summary.line }}</h2>
+              <h2 class="display mt-1 break-words text-2xl leading-tight text-white" data-test="summary-line">{{ summary.first ? firstLine : summary.line }}</h2>
+              <p v-if="summary.first" class="mt-2 text-sm leading-relaxed text-slate-300" data-test="summary-first-next">{{ firstNext }}</p>
 
               <dl class="mt-5 grid grid-cols-4 gap-2">
                   <div v-for="s in stats" :key="s.label" class="min-w-0 rounded-xl border border-white/5 bg-black/20 px-1.5 py-3 text-center">

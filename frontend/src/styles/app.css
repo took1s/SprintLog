@@ -607,6 +607,14 @@
 }
 .today-secondary:active { transform: scale(0.97); }
 .section-label { margin-bottom: 0.25rem; font-size: var(--fs-tiny); font-weight: 800; text-transform: var(--label-case); letter-spacing: var(--label-tracking); color: rgb(var(--c-subtle)); }
+/* Rundgang: der Schatten dunkelt alles außer der Taste ab */
+.tour-spot {
+  position: absolute; border-radius: 1.25rem; pointer-events: none; border: 2px solid rgb(var(--c-accent));
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.72); transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+.tour-bubble { background: rgb(var(--c-surface)); border: var(--border-w) solid rgb(var(--c-fg) / 0.12); }
+@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
+
 /* Start-Fragen: große Antwort-Flächen */
 .onboarding-option {
   display: flex; width: 100%; min-height: 3.75rem; align-items: center; gap: 14px; border-radius: 1.1rem; padding: 0.75rem 1rem; text-align: left;
