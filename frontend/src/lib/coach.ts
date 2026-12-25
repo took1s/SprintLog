@@ -32,6 +32,8 @@ export interface CoachInput {
   daysSinceLast: number | null;
   trainedToday: boolean;
   rehab: boolean;
+  /** Läuft ein Programm? Ohne Plan darf der Coach nicht "mach deinen Plan" sagen. */
+  hasPlan: boolean;
   /** Name des nächsten Plan-Tags (falls ein Programm aktiv ist). */
   nextDay: string | null;
   /** Bereiche, die der nächste Plan-Tag hauptsächlich belastet. */
@@ -45,6 +47,8 @@ export interface CoachToday {
   reasons: Reason[];
   /** Darf der Plan-Tag gestartet werden (oder lieber nicht)? */
   startPlan: boolean;
+  /** Trainieren ja, aber es gibt (noch) keinen Plan. */
+  noPlan?: boolean;
 }
 
 const READY = 75;
@@ -96,7 +100,7 @@ export function coachToday(c: CoachInput): CoachToday {
     if (c.loadZone === 'low') reasons.push({ key: 'loadLow' });
     if (c.nextDay) reasons.push({ key: 'planNext', day: c.nextDay });
   }
-  return { kind, reasons, startPlan: kind === 'train' };
+  return kind === 'train' && !c.hasPlan ? { kind, reasons, startPlan: false, noPlan: true } : { kind, reasons, startPlan: kind === 'train' };
 }
 
 /** Hauptsächlich belastete Bereiche einer Übungsliste (für "passt der nächste Plan-Tag zur Erholung?"). */

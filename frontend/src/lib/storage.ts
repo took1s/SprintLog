@@ -61,6 +61,10 @@ export const userKeys = (userId: number) => ({
   fitnessTests: `${PREFIX}:${userId}:fitnessTests`,
   daily: `${PREFIX}:${userId}:daily`,
   testDay: `${PREFIX}:${userId}:testDay`,
+  /** Womit der Nutzer trainiert (Kopie + noch nicht gesendet). */
+  sport: `${PREFIX}:${userId}:sport`,
+  /** 'pending' = gerade registriert, die Start-Fragen stehen noch aus. */
+  onboarding: `${PREFIX}:${userId}:onboarding`,
   routinePlayer: `${PREFIX}:${userId}:routinePlayer`,
 });
 export type UserKeys = ReturnType<typeof userKeys>;

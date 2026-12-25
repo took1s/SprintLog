@@ -3,7 +3,7 @@ import { coachToday, regionsOf, type CoachInput } from '../src/lib/coach';
 
 const base: CoachInput = {
   now: new Date('2026-11-04T17:00:00'), todayKind: 'training', tomorrowKind: 'rest', loadZone: 'optimal', readiness: null,
-  recovery: [], daysSinceLast: 2, trainedToday: false, rehab: false, nextDay: 'Lower A', nextDayRegions: ['legs'],
+  recovery: [], daysSinceLast: 2, trainedToday: false, rehab: false, hasPlan: true, nextDay: 'Lower A', nextDayRegions: ['legs'],
 };
 
 describe('coach', () => {
@@ -12,6 +12,12 @@ describe('coach', () => {
     expect(r.kind).toBe('train');
     expect(r.startPlan).toBe(true);
     expect(r.reasons).toContainEqual({ key: 'planNext', day: 'Lower A' });
+  });
+
+  test('without a plan the coach does not tell the athlete to follow one', () => {
+    const r = coachToday({ ...base, todayKind: null, tomorrowKind: null, nextDay: null, nextDayRegions: [], hasPlan: false });
+    expect(r).toMatchObject({ kind: 'train', startPlan: false, noPlan: true });
+    expect(coachToday(base).noPlan).toBeUndefined();
   });
 
   test('team training: on a free day it is the session of the day, on a plan day a double day', () => {

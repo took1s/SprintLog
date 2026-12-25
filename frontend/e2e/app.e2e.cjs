@@ -1,15 +1,20 @@
 // End-to-End-Tests gegen das Mock-Backend (npm run test:e2e).
 // Prüft die kritischen Nutzerflüsse im echten Browser - inkl. Offline-Modus über den Service Worker.
-const { test, before, after } = require('node:test');
+const { test: nodeTest, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const PORT = 5199;
+const PORT = Number(process.env.E2E_PORT ?? 5199);
 const BASE = `http://localhost:${PORT}`;
 let server;
 let browser;
+
+// E2E_SHARD=1/4: nur jeder vierte Test - so laufen mehrere Prozesse parallel (je eigener E2E_PORT und Mock-Server).
+const [shard, shards] = (process.env.E2E_SHARD ?? '1/1').split('/').map(Number);
+let testIndex = 0;
+const test = (name, fn) => { if (testIndex++ % shards === shard - 1) nodeTest(name, fn); };
 
 before(async () => {
   server = spawn(process.execPath, [path.join(__dirname, '..', 'dev', 'mock-api.mjs')], { env: { ...process.env, PORT: String(PORT) }, stdio: 'pipe' });
@@ -51,7 +56,7 @@ async function newPage({ locale = 'en-US' } = {}) {
 const PASSWORD = 'secret-password';
 
 /** Registrierung über die UI. Liefert einen Bearer-Token für direkte API-Prüfungen und die Wiederherstellungscodes. */
-async function registerWithCodes(page, username) {
+async function registerWithCodes(page, username, { onboarding = false } = {}) {
   await page.goto(BASE);
   await page.click('[data-test=to-register]');
   await page.fill('#auth-user', username);
@@ -62,7 +67,13 @@ async function registerWithCodes(page, username) {
   const codes = await page.$$eval('[data-test=recovery-codes] li', (items) => items.map((li) => li.textContent.trim()));
   await page.check('text=I saved the codes somewhere safe');
   await page.click('button:has-text("Continue")');
-  await page.waitForSelector('h3:has-text("Bench Press")');
+  // Start-Fragen: haben einen eigenen Test, sonst überspringen
+  await page.waitForSelector('[data-test=onboarding]');
+  if (!onboarding) {
+    await page.click('[data-test=onboarding-skip]');
+    await page.waitForSelector('[data-test=onboarding]', { state: 'detached' });
+  }
+  await page.waitForSelector('[data-test=start-panel]');
   // Die Browser-Sitzung liegt in httpOnly-Cookies - JavaScript sieht keinen Token.
   assert.equal(await page.evaluate(() => localStorage.getItem('sprintlog_jwt')), null);
   assert.equal(await page.evaluate(() => document.cookie), '', 'session cookies are httpOnly');
@@ -72,6 +83,14 @@ async function registerWithCodes(page, username) {
 
 async function register(page, username) {
   return (await registerWithCodes(page, username)).token;
+}
+
+/** Fachbegriffe RPE/RIR statt "wie viele Wdh. wären noch gegangen?" */
+async function enableTerms(page, { rir = false } = {}) {
+  await page.click('button[aria-label=Settings]');
+  await page.click('text=Terms RPE and RIR instead of plain words');
+  if (rir) await page.click('text=Effort as RIR (reps in reserve) instead of RPE');
+  await page.click('button[aria-label="Close"]');
 }
 
 async function logoutViaSettings(page) {
@@ -102,7 +121,14 @@ async function addViaPicker(page, exercise, query = exercise) {
   await page.waitForSelector(`[data-block] h3:text-is("${exercise}")`);
 }
 
+/** Bereich Training öffnen und auf Gym/Platz stellen (ohne laufende Einheit). */
+async function openTraining(page, area = 'Gym') {
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  await page.click(`[data-area=${area}]`);
+}
+
 async function logSet(page, exercise) {
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
   await page.click(`h3:text-is("${exercise}")`);
   await page.waitForSelector('button:has-text("Log set")');
   await page.click('button:has-text("Log set")');
@@ -115,7 +141,6 @@ test('register, log gym + field sets, finish -> stored on server with client dat
 
   await logSet(page, 'Bench Press');
   await page.waitForSelector('[data-test=workout]'); // ab dem ersten Satz: Einheit als Blöcke
-  await page.click('nav >> text=FIELD');
   await addViaPicker(page, 'Running / Sprints', 'sprint');
   await page.click('[data-block] h3:text-is("Running / Sprints")');
   await page.fill('#in-distance', '40');
@@ -149,12 +174,12 @@ test('offline: app loads from service worker, saves workout locally and syncs on
   const token = await register(page, `offline_${Date.now()}`);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
-  await page.waitForSelector('h3:has-text("Bench Press")');
+  await page.waitForSelector('[data-test=start-panel]');
 
   await context.setOffline(true);
   await page.reload();
   await page.waitForSelector('text=Offline');
-  await page.waitForSelector('h3:has-text("Bench Press")'); // Katalog aus dem Cache
+  await page.waitForSelector('[data-test=start-panel]');
 
   await logSet(page, 'Bench Press');
   await finishWorkout(page);
@@ -190,6 +215,7 @@ test('custom exercise, favorites, delete workout', async () => {
   const { page, errors, context } = await newPage();
   const token = await register(page, `custom_${Date.now()}`);
 
+  await openTraining(page);
   await page.fill('input[type=search]', 'Tire Flip');
   await page.click('text=Create "Tire Flip"');
   await page.click('button:has-text("Distance + Time")');
@@ -215,8 +241,10 @@ test('custom exercise, favorites, delete workout', async () => {
 test('RPE, warm-up, session RPE and notes are saved; editing a workout updates it via PUT', async () => {
   const { page, errors, context } = await newPage();
   const token = await register(page, `edit_${Date.now()}`);
+  await enableTerms(page);
 
   // Aufwärmsatz + Arbeitssatz mit RPE
+  await openTraining(page);
   await page.click('h3:text-is("Bench Press")');
   await page.fill('#in-weight', '40');
   await page.check('text=Warm-up');
@@ -320,10 +348,8 @@ test('periodized template: week-1 prescription and notes, set note and RIR are s
   const { page, errors, context } = await newPage();
   const token = await register(page, `prev_${Date.now()}`);
 
-  // RIR statt RPE
-  await page.click('button[aria-label=Settings]');
-  await page.click('text=Effort as RIR (reps in reserve) instead of RPE');
-  await page.click('button[aria-label="Close"]');
+  // RIR statt einfacher Worte
+  await enableTerms(page, { rir: true });
 
   await page.click('nav >> text=PLAN');
   await page.click('button[role=radio]:text-is("Field & prevention")');
@@ -355,11 +381,89 @@ test('periodized template: week-1 prescription and notes, set note and RIR are s
   await context.close();
 });
 
+test('navigation: a running workout opens by itself after a restart, home leads back to it', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `nav_${Date.now()}`);
+  // Start zeigt den Tag, der Katalog liegt unter Training
+  assert.equal(await page.locator('[data-ex]').count(), 0);
+  await page.click('[data-test=start-empty]');
+  await page.click('[data-pick="1"]');
+  await page.click('[data-test=picker-add]');
+  await page.waitForSelector('[data-test=workout]');
+  await page.reload();
+  await page.waitForSelector('[data-test=workout]');
+  await page.waitForSelector('[data-test=tab-live]', { state: 'attached' });
+  await page.click('nav >> text=HOME');
+  assert.equal(await page.locator('[data-test=start-empty], [data-test=coach-build]').count(), 0, 'only one main action');
+  await page.click('[data-test=resume-workout]');
+  await page.waitForSelector('[data-test=workout]');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('newcomer: questions after registration, a fitting plan, the first set, other device knows the sport', async () => {
+  const { page, errors, context } = await newPage();
+  const username = `new_${Date.now()}`;
+  const { token } = await registerWithCodes(page, username, { onboarding: true });
+  await page.click('[data-sport=gym]');
+  await page.reload(); // mitten in den Fragen neu geladen: sie sind noch da
+  await page.click('[data-sport=gym]');
+  await page.click('[data-focus=fitness]');
+  await page.click('[data-days="3"]');
+  await page.click('[data-level=Beginner]');
+  await page.click('[data-test=onboarding] .btn-primary');
+  await page.waitForSelector('[data-test=onboarding]', { state: 'detached' });
+  const [program] = await api('GET', '/api/programs', token);
+  assert.equal(program.matchDays, 0);
+  assert.equal((await waitFor(async () => { const p = await api('GET', '/api/profile/athlete', token); return p.sport ? p : null; })).sport, 'gym');
+  await page.click('[data-test=start-plan]');
+  await page.waitForSelector('[data-test=workout]');
+  await page.click('[data-test=log-ghost] >> nth=0');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('newcomer without a plan: skipping leaves one clear button on Home', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `skip_${Date.now()}`);
+  await page.waitForSelector('[data-test=start-empty] >> text=Start first workout');
+  assert.equal(await page.locator('.start-panel .today-cta').count(), 1);
+  assert.equal(await page.locator('[data-test=today-todo], [data-test=recovery-card]').count(), 0);
+  await page.reload();
+  await page.waitForSelector('[data-test=start-panel]');
+  assert.equal(await page.locator('[data-test=onboarding]').count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('football can be switched off and on in the settings: pitch and matches disappear, nothing is deleted', async () => {
+  const { page, errors, context } = await newPage();
+  const username = `sport_${Date.now()}`;
+  const token = await register(page, username);
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  await page.waitForSelector('[data-test=area-switch]');
+  await page.click('button[aria-label=Settings]');
+  await page.click('[data-sport-option=gym]');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-test=area-switch]', { state: 'detached' });
+  assert.equal((await waitFor(async () => { const p = await api('GET', '/api/profile/athlete', token); return p.sport ? p : null; })).sport, 'gym');
+  await page.reload();
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  await page.waitForSelector('[data-test=start-empty]');
+  assert.equal(await page.locator('[data-test=area-switch]').count(), 0);
+  await page.click('button[aria-label=Settings]');
+  await page.click('[data-sport-option=football]');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-test=area-switch]');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('match without sets is saved, edited and counted; daily check-in is stored', async () => {
   const { page, errors, context } = await newPage();
   const token = await register(page, `match_${Date.now()}`);
 
-  await page.click('nav >> text=FIELD');
+  await openTraining(page, 'Football');
   await page.click('[data-test=log-match]');
   await page.fill('#match-minutes', '80');
   await page.click('[data-match-rpe="8"]');
@@ -413,6 +517,7 @@ test('language: browser language is detected, switching in settings translates t
   await page.click('button[aria-label="Закрыть"]');
   await page.waitForSelector('nav >> text=ПЛАН');
   // Standard-Übungen und Vorlagen werden übersetzt.
+  await openTraining(page);
   await page.waitForSelector('h3:text-is("Жим штанги лёжа")');
   await page.click('nav >> text=ПЛАН');
   await page.waitForSelector('h4:text-is("Сила для футболиста 2x")');
@@ -445,7 +550,7 @@ test('forgot password: recovery code and e-mail reset link, sessions are httpOnl
   await page.fill('#auth-code', codes[0].replace('-', '').toLowerCase());
   await page.fill('#auth-new', 'recovered-password-1');
   await page.click('button:has-text("Set new password")');
-  await page.waitForSelector('h3:has-text("Bench Press")');
+  await page.waitForSelector('[data-test=start-panel]');
   assert.equal((await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: PASSWORD }) })).status, 401);
 
   // 2. E-Mail hinterlegen und bestätigen
@@ -471,7 +576,7 @@ test('forgot password: recovery code and e-mail reset link, sessions are httpOnl
   await page.goto(reset.link);
   await page.fill('#auth-new', 'from-email-password-2');
   await page.click('button:has-text("Save new password")');
-  await page.waitForSelector('h3:has-text("Bench Press")');
+  await page.waitForSelector('[data-test=start-panel]');
   const login = await api('POST', '/api/auth/login', null, { username, password: 'from-email-password-2' });
   assert.ok(login.token);
   assert.deepEqual(errors, []);
@@ -488,7 +593,7 @@ test('older app versions with a token in localStorage are moved to a cookie sess
     localStorage.setItem('sprintlog:user', JSON.stringify(user));
   }, [registered.token, { userId: registered.userId, username }]);
   await page.reload();
-  await page.waitForSelector('h3:has-text("Bench Press")');
+  await page.waitForSelector('[data-test=start-panel]');
   await page.waitForFunction(() => !localStorage.getItem('sprintlog_jwt'));
   assert.ok((await context.cookies()).some((c) => c.name === 'sl_rt'), 'refresh cookie issued');
   // Schreiben funktioniert mit der neuen Cookie-Sitzung
@@ -561,7 +666,7 @@ test('one tap per set: add exercises, ghost rows are prefilled, repeat last work
   assert.deepEqual(history[0].sets.map((s) => [s.exerciseId, s.weight, s.reps]), [[1, 80, 5], [1, 80, 5], [63, 120, 3]]);
 
   // Wiederholen: gleiche Übungen, jeder Satz vorausgefüllt, nichts ist schon geloggt
-  await page.click('nav >> text=GYM');
+  await page.click('nav >> text=TRAINING');
   await page.click('[data-test=start-repeat]');
   await page.waitForSelector('[data-block="1"] [data-test=ghost-row]');
   assert.equal(await page.locator('[data-block="1"] [data-test=ghost-weight]').inputValue(), '80');
@@ -602,7 +707,7 @@ test('obsidian export: quality is saved, lines match the vault format and are co
   assert.equal(text, '- [ses:: gym] [min:: 60] [rpe:: 8] [qual:: 7] [part:: push]\n- [lift:: Bench Press] [kg:: 80] [reps:: 5] [sets:: 2] [rir:: ]');
   await page.click('[data-test=obsidian-copy]');
   await page.waitForSelector('text=Copied');
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text);
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText().then((x) => x.replaceAll('\r\n', '\n'))), text); // Windows liefert CRLF
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -630,9 +735,12 @@ test('workout UX: exercise info in picker, RPE right after the set, swipe delete
   await bench.locator('[data-test=log-ghost]').click();
   await page.click('button[aria-label="Stop timer"]');
   // RPE direkt unter dem Satz - ein Tipp, kein Dialog
+  // Einfache Worte: gefragt wird nach übrigen Wdh., gespeichert RPE
+  assert.match(await bench.locator('[data-test=rpe-strip]').innerText(), /How many more reps could you have done\?/);
+  assert.equal((await bench.locator('[data-test=rpe-strip] [data-rpe="8"]').innerText()).trim(), '2');
   await bench.locator('[data-test=rpe-strip] [data-rpe="8"]').click();
   await bench.locator('[data-test=rpe-strip]').waitFor({ state: 'detached' });
-  await bench.locator('[data-test=set-row]:has-text("@8")').waitFor();
+  await bench.locator('[data-test=set-row]:has-text("2 left")').waitFor();
 
   await bench.locator('[data-test=log-ghost]').click();
   await page.click('button[aria-label="Stop timer"]');
@@ -692,7 +800,7 @@ test('strength goal: set in the plan tab, synced, next session prefilled from it
   assert.deepEqual(goals.map((g) => [g.exerciseId, g.targetWeight, g.targetReps, g.startE1RM]), [[1, 100, 1, 90]]);
 
   // Die Einheit übernimmt die Vorgabe des Ziels
-  await page.click('nav >> text=GYM');
+  await page.click('nav >> text=HOME');
   await page.click('[data-test=start-empty]');
   await page.fill('[data-test=picker-search]', 'bench press');
   await page.click('[role=option]:has-text("Bench Press") >> nth=0');
@@ -829,10 +937,11 @@ test('offline at the gym: create a custom exercise without internet, it syncs wi
   const token = await register(page, `gymoffline_${Date.now()}`);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
-  await page.waitForSelector('h3:has-text("Bench Press")');
+  await page.waitForSelector('[data-test=start-panel]');
   await context.setOffline(true);
   await page.waitForSelector('text=Offline');
 
+  await openTraining(page);
   await page.fill('input[type=search]', 'Box Landmine Press');
   await page.click('text=Create "Box Landmine Press"');
   await page.click('button:has-text("Create & log")');
@@ -906,7 +1015,7 @@ test('coach + plan for me: 4 answers start a program with a week plan around the
   assert.equal(updated.matchDays, 64);
 
   // Start-Screen: Coach mit Empfehlung
-  await page.click('nav >> text=GYM');
+  await page.click('nav >> text=HOME');
   const kind = await page.getAttribute('[data-test=coach-card]', 'data-coach');
   assert.ok(['train', 'light', 'rest', 'match'].includes(kind), kind);
   assert.deepEqual(errors, []);
@@ -977,7 +1086,7 @@ test('today follows the weekday, coach replaces the plan day (no double day), pa
   await page.waitForSelector('[data-test=calendar-plan-day] >> text=Day today');
 
   // Start: die Ersatz-Einheit ist der Haupt-Knopf; "Plan-Tag wiederherstellen" macht es rückgängig
-  await page.click('nav >> text=GYM');
+  await page.click('nav >> text=HOME');
   await page.waitForSelector('[data-test=start-replacement] >> text=Lighter legs');
   assert.equal(await page.locator('[data-test=start-plan]').count(), 0);
   await page.click('[data-test=replacement-undo]');
@@ -1003,7 +1112,7 @@ test('today follows the weekday, coach replaces the plan day (no double day), pa
   assert.equal(w.exerciseNotes[0].pain, 4);
 
   // Erledigt -> der Plan zeigt den nächsten Trainingstag mit Datum
-  await page.click('nav >> text=GYM');
+  await page.click('nav >> text=HOME');
   await page.waitForSelector('[data-test=start-plan] >> text=Day early');
   assert.match((await page.textContent('[data-test=plan-kicker]')).trim(), /in your plan$/);
 
@@ -1187,7 +1296,7 @@ test('AI coach expert: edits the plan in chat with a day-by-day diff, retries a 
   assert.match(await card.innerText(), /Speed Block/);
   assert.equal(await card.locator('[data-diff=changed]').count(), 2);
   assert.equal(await card.locator('[data-diff=new]').count(), 1);
-  assert.match(await card.locator('[data-diff=changed]').first().innerText(), /Bench Press: 4×5 → 5×5 @RPE 8/);
+  assert.match(await card.locator('[data-diff=changed]').first().innerText(), /Bench Press: 4×5 → 5×5 · leave 2 in the tank/);
   assert.match(await card.locator('[data-diff=changed]').nth(1).innerText(), /Running \/ Sprints 4×20 m/);
   let [program] = await api('GET', '/api/programs', token);
   assert.equal(program.days.length, 2, 'nothing changed before confirming');
@@ -1217,6 +1326,7 @@ test('Motion: page stays put under sheets, pull down to close, long-press shortc
   await page.waitForFunction(() => !document.documentElement.hasAttribute('data-scroll-locked'));
 
   // Katalog-Karte gedrückt halten -> Technik/Info statt Satz-Dialog; die Seite darunter bleibt stehen
+  await openTraining(page);
   const card = page.locator('[data-ex="1"]');
   await card.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 120));
@@ -1278,7 +1388,7 @@ test('Motion: page stays put under sheets, pull down to close, long-press shortc
   // Tab-Marker gleitet mit
   await page.click('[role=tab] >> text=Plan');
   await page.waitForFunction(() => document.querySelector('.tab-indicator')?.style.transform.includes('200%'));
-  await page.click('[role=tab] >> text=Gym');
+  await page.click('[role=tab] >> text=Training');
 
   // Einheit: Satz loggen -> Zeile leuchtet auf; Übungstitel gedrückt halten -> Aktions-Menü
   await page.click('[data-add="1"]');
@@ -1412,14 +1522,15 @@ test('Stability: switching Gym/Field keeps the page alive, Escape closes every s
   const { page, errors, context } = await newPage();
   await register(page, `stab_${Date.now()}`);
   // Hin und her wie beim Absturz auf dem iPhone: Bereich bleibt gemountet (kein Übergang über den ganzen Katalog), keine Fehler
-  const marker = await page.evaluate(() => { const c = document.querySelector('[data-test=start-panel]'); c.dataset.probe = 'kept'; return true; });
+  await openTraining(page);
+  const marker = await page.evaluate(() => { const c = document.querySelector('[data-test=training-start]'); c.dataset.probe = 'kept'; return true; });
   assert.ok(marker);
   for (let i = 0; i < 10; i++) {
-    await page.click('[role=tab] >> nth=1');
-    await page.click('[role=tab] >> nth=0');
+    await page.click('[data-area=Football]');
+    await page.click('[data-area=Gym]');
   }
-  await page.waitForSelector('[data-test=start-panel]');
-  assert.equal(await page.getAttribute('[data-test=start-panel]', 'data-probe'), 'kept', 'start area not remounted on Gym/Field switch');
+  await page.waitForSelector('[data-test=training-start]');
+  assert.equal(await page.getAttribute('[data-test=training-start]', 'data-probe'), 'kept', 'training area not remounted on Gym/Field switch');
 
   const sheets = () => page.locator('[aria-modal="true"]').count();
   // Übungsauswahl (Picker) und Zusammenfassung haben keinen eigenen Tastatur-Handler - Escape schließt sie trotzdem
@@ -1542,11 +1653,11 @@ test('Tabs: hold and slide across the main bar and the data bar, swipe between d
     await page.mouse.move(x(to), y, { steps: 10 });
     await page.mouse.up();
   };
-  // Ziehen von "Gym" bis "Data": Wechsel erst beim Loslassen, dann genau einmal
+  // Ziehen von "Home" bis "Data": Wechsel erst beim Loslassen, dann genau einmal
   await slide('[data-test=main-tabs]', 0, 3, 4);
   await page.waitForSelector('[data-test=data-tabs]');
   assert.equal(await active(), 3);
-  // Halten ohne Bewegung, dann zurück zu "Field"
+  // Halten ohne Bewegung, dann zurück zu "Training"
   await slide('[data-test=main-tabs]', 3, 1, 4, { hold: 300 });
   await page.waitForFunction(() => document.querySelectorAll('[data-test=main-tabs] [role=tab]')[1].getAttribute('aria-selected') === 'true');
   // Normales Antippen funktioniert danach sofort wieder
@@ -1821,7 +1932,7 @@ test('routines: create in the plan tab, tick off on the start screen, coach prop
   assert.equal(Math.round((new Date(routine.endDate) - new Date(routine.startDate)) / 86400_000), 20);
 
   // Start-Bildschirm: heute fällig -> abhaken (geht zum Server), Schritte aufklappen, Animation öffnen
-  await page.click('nav >> text=GYM');
+  await page.click('nav >> text=HOME');
   await page.waitForSelector('[data-test=routines-today] >> text=0 of 1 done');
   await page.click('[data-test=routine-check]');
   await page.waitForSelector('[data-test=routines-today] >> text=All done for today');
@@ -1975,7 +2086,7 @@ test('extra sessions: never on a match day, double day allowed, start from the s
   assert.equal(res.status, 409);
 
   // Start-Bildschirm: heute geplant -> starten, Satz loggen, speichern -> Termin erledigt
-  await page.click('nav >> text=GYM');
+  await page.click('nav >> text=HOME');
   await page.click('[data-test=planned-today] [data-test=planned-start]');
   await page.waitForSelector('[data-test=finish-workout]');
   const block = page.locator('[data-block="1"]');
@@ -2005,7 +2116,7 @@ test('extra sessions: never on a match day, double day allowed, start from the s
   }
 
   // Coach: Einheit planen -> Karte, Übernehmen legt sie an einem freien Tag an
-  await page.click('nav >> text=GYM');
+  await page.click('nav >> text=HOME');
   await page.click('[data-test=coach-ask]');
   await page.waitForSelector('[data-test=ai-chat]');
   await page.fill('[data-test=ai-input]', 'Plan me an extra session this week');
@@ -2272,7 +2383,7 @@ test('athlete data: fitness tests with levels, protein, weight and match details
   assert.equal(daily.length, 1);
 
   // Spiel mit Position, Endstand und Selbsteinschätzung
-  await page.click('nav >> text=FIELD');
+  await openTraining(page, 'Football');
   await page.click('[data-test=log-match]');
   await page.fill('#match-minutes', '75');
   await page.click('[data-match-rpe="7"]');
@@ -2307,7 +2418,7 @@ test('team training: team days in the week plan, log from today, counted in load
   assert.equal(saved.trainingDays, 1 << wd, 'own training day stays');
 
   // Heute: Erinnerung -> Dialog mit Dauer, Härte, wie es lief, Inhalt, Teilnahme
-  await page.click('nav >> text=GYM');
+  await page.click('nav >> text=HOME');
   await page.click('[data-test=todo-team]');
   await page.waitForSelector('[data-test=team-modal]');
   await page.click('[data-team-min="75"]');
@@ -2328,7 +2439,7 @@ test('team training: team days in the week plan, log from today, counted in load
   await page.click('[data-subtab=history]');
   await page.click('[data-filter=Team]');
   await page.waitForSelector('[data-test=team-summary] >> text=Small-sided games');
-  await page.waitForSelector('text=75 min · RPE 7 · load 525');
+  await page.waitForSelector('text=75 min · effort 7/10 · load 525');
   await page.click('article >> button:text-is("Edit")');
   await page.waitForSelector('[data-test=team-modal]');
   await page.click('[data-team-min="90"]');
@@ -2337,7 +2448,7 @@ test('team training: team days in the week plan, log from today, counted in load
   assert.equal(edited[0].team.focus, 'game');
 
   // Feld-Tab: zwei Kacheln, Team mit "heute erfasst"
-  await page.click('nav >> text=FIELD');
+  await openTraining(page, 'Football');
   await page.waitForSelector('[data-test=log-team] >> text=Logged today');
   assert.deepEqual(errors, []);
   await context.close();
@@ -2539,7 +2650,7 @@ test('accessibility basics on the main screens (names, labels, unique ids, tap t
   await check('login');
   await register(page, `a11y_${Date.now()}`);
   await check('start');
-  for (const label of ['FIELD', 'PLAN', 'DATA']) { await page.click(`nav >> text=${label}`); await check(label); }
+  for (const label of ['TRAINING', 'PLAN', 'DATA']) { await page.click(`nav >> text=${label}`); await check(label); }
   for (const tab of ['Athlete', 'History', 'Progress', 'Records', 'Calendar']) {
     const loc = page.locator(`[role=tab] >> text=${tab}`);
     if (await loc.count()) { await loc.first().click(); await check(`data ${tab}`); }

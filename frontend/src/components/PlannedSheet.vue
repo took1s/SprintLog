@@ -6,12 +6,14 @@ import { storeToRefs } from 'pinia';
 import { intlLocale, t } from '@/i18n';
 import { categoryName, exerciseName, muscleName } from '@/i18n/content';
 import { useAppStore } from '@/stores/app';
+import { useOnboardingStore } from '@/stores/onboarding';
 import { cleanPlanned, usePlannedStore } from '@/stores/planned';
 import { MAX_PLANNED_EXERCISES, freeDays, planConflict } from '@/lib/planned';
 import { addDays, parseDay } from '@/lib/routines';
 import { vSheetDrag } from '@/lib/gestures';
 
 const app = useAppStore();
+const { football } = storeToRefs(useOnboardingStore());
 const planned = usePlannedStore();
 const { editor, schedule, items, today } = storeToRefs(planned);
 const { exercises } = storeToRefs(app);
@@ -102,11 +104,13 @@ function save() {
                   <label class="label-xs mb-2 mt-5" for="planned-title">{{ t('planned.sheet.name') }}</label>
                   <input id="planned-title" v-model="d.title" type="text" maxlength="60" class="field h-12 w-full rounded-xl px-4" :placeholder="t('planned.sheet.namePlaceholder')" data-test="planned-title">
 
+                  <template v-if="football || d.category === 'Football'">
                   <p class="label-xs mb-2 mt-5" id="planned-cat">{{ t('planned.sheet.category') }}</p>
                   <div class="grid grid-cols-2 gap-2" role="group" aria-labelledby="planned-cat">
                       <button v-for="c in (['Gym', 'Football'] as const)" :key="c" type="button" class="chip min-h-[2.75rem] justify-center" :class="d.category === c ? 'chip-active' : 'chip-idle'"
                               :aria-pressed="d.category === c" :data-category="c" @click="d.category = c">{{ categoryName(c) }}</button>
                   </div>
+                  </template>
 
                   <!-- Übungen -->
                   <p class="label-xs mb-2 mt-5">{{ t('planned.sheet.exercises') }}</p>
