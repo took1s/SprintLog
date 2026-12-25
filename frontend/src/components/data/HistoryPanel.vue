@@ -5,10 +5,11 @@
 // Suche über Übungen, Gegner, Notizen und Studio; Filter mit Anzahl.
 import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
+import { effortText } from '@/lib/effort';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { intlLocale, t, tn } from '@/i18n';
 import { exerciseName, categoryName } from '@/i18n/content';
-import { useAppStore, rpeText, sessionRpeLabel, setLabel, workoutStats } from '@/stores/app';
+import { useAppStore, sessionRpeLabel, setLabel, workoutStats } from '@/stores/app';
 import { describeSet, formatDuration, formatTime } from '@/lib/format';
 import { groupSetsByExercise, workoutKey } from '@/lib/analytics';
 import { groupByWeek, matchesSearch, mondayOf } from '@/lib/historyGroups';
@@ -20,7 +21,7 @@ const { football } = storeToRefs(useOnboardingStore());
 /** Ohne Fußball nur die Arten, die es im Verlauf wirklich gibt - alte Spiele bleiben auffindbar. */
 const filters = computed(() => (football.value ? FILTERS : FILTERS.filter((f) => f === 'all' || f === 'Gym' || app.allWorkouts.some((w) => w.workoutType === f))));
 const app = useAppStore();
-const { allWorkouts, failedCount, filteredHistory, historyFilter, historyLimit, pendingCount, settings, syncing } = storeToRefs(app);
+const { allWorkouts, failedCount, filteredHistory, historyFilter, historyLimit, pendingCount, syncing } = storeToRefs(app);
 const { deleteWorkout, editWorkout, openObsidian, programNameForDay, repeatWorkout, retryEntry, setBadges, syncNow } = app;
 
 // ---------- Suche, Filter, Wochen ----------
@@ -181,7 +182,7 @@ const kmh = (v: number) => v.toLocaleString(intlLocale(), { maximumFractionDigit
                                               <template v-for="(set, n) in group.sets" :key="set.index">
                                                   <span class="hist-set" :class="{ 'is-warmup': set.isWarmup, 'is-pr': setBadges(w, set.index).length }" :title="setLabel(group.sets, n)">
                                                       <span v-if="setBadges(w, set.index).length" aria-hidden="true">{{ setBadges(w, set.index)[0]!.icon }}</span>
-                                                      {{ describeSet(set, group.trackingType) }}<span v-if="set.rpe" class="ml-1 text-tiny text-orange-300">{{ rpeText(set.rpe, settings.useRir) }}</span>
+                                                      {{ describeSet(set, group.trackingType) }}<span v-if="set.rpe" class="ml-1 text-tiny text-orange-300">{{ effortText(set.rpe) }}</span>
                                                   </span>
                                               </template>
                                           </div>

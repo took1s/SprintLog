@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t, tn, locale, setLocale, SUPPORTED_LOCALES, LOCALE_NAMES } from '@/i18n';
 
-const TOGGLES = ['autoTimer', 'sound', 'duckMusic', 'countdown', 'vibration', 'wakeLock', 'showTechnique', 'useRir', 'rpePrompt', 'motivation', 'showProtein'] as const;
+const TOGGLES = ['autoTimer', 'sound', 'duckMusic', 'countdown', 'vibration', 'wakeLock', 'showTechnique', 'rpePrompt', 'expertTerms', 'useRir', 'motivation', 'showProtein'] as const;
 import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useAppStore } from '@/stores/app';
@@ -18,6 +18,8 @@ import type { ReminderPrefs } from '@/lib/reminders';
 import { vSheetDrag } from '@/lib/gestures';
 type Position = (typeof POSITIONS)[number];
 const ai = useAiStore();
+/** RIR ist eine Spielart der Fachbegriffe - ohne sie gibt es nichts umzuschalten. */
+const toggles = computed(() => TOGGLES.filter((k) => k !== 'useRir' || useAppStore().settings.expertTerms));
 const onboarding = useOnboardingStore();
 const shownSport = computed(() => onboarding.sport ?? 'football');
 /** Der Plan enthält noch Spiel- oder Team-Tage: nichts still ändern, nur darauf hinweisen. */
@@ -128,7 +130,7 @@ const setRowTime = (row: ReminderRow, value: string) => { if (value) reminders.u
                   </label>
               </div>
               <div class="mb-6 space-y-2">
-                  <label v-for="key in TOGGLES" :key="key"
+                  <label v-for="key in toggles" :key="key"
                          class="flex cursor-pointer items-center justify-between rounded-xl border border-white/5 bg-black/20 p-3">
                       <span class="text-sm text-slate-200">{{ t(`settings.toggles.${key}`) }}</span>
                       <input v-model="settings[key]" type="checkbox" class="h-5 w-5">

@@ -8,9 +8,10 @@ import AppIcon from '@/components/AppIcon.vue';
 import { computed, defineAsyncComponent, onBeforeUnmount, ref } from 'vue';
 import { painTone } from '@/lib/routines';
 import { storeToRefs } from 'pinia';
-import { t, tn, intlLocale } from '@/i18n';
+import { t, tn } from '@/i18n';
 import { dayName, exerciseName, muscleName, noteText, programName } from '@/i18n/content';
-import { useAppStore, rpeText, rpeToRir, SET_RPE } from '@/stores/app';
+import { useAppStore } from '@/stores/app';
+import { effortScale, effortSentence, effortText, optionLabel, quickOptions } from '@/lib/effort';
 import { useGoalsStore } from '@/stores/goals';
 import { useAiStore } from '@/stores/ai';
 import ElapsedClock from './ElapsedClock.vue';
@@ -172,14 +173,6 @@ function rowLabel(sets: readonly WorkoutSet[], i: number): string {
   return String(sets.slice(0, i + 1).filter((s) => !s.isWarmup).length);
 }
 
-/** Dezimaltrenner der Sprache (für die RIR/RPE-Anzeige). */
-const decimalSep = computed(() => (1.5).toLocaleString(intlLocale()).charAt(1));
-
-/** Schnellwahl unter dem Satz: RPE 7-10 (alles darunter ist kein Arbeitssatz - dafür gibt es den Dialog). */
-const QUICK_RPE = SET_RPE.filter((r) => r >= 7);
-
-/** RPE-Auswahl als RIR anzeigen, falls eingestellt (gespeichert wird immer RPE). */
-const effortLabel = (r: number) => (settings.value.useRir ? String(rpeToRir(r)).replace('.', decimalSep.value) : String(r).replace('.', decimalSep.value));
 </script>
 
 <template>
@@ -300,7 +293,7 @@ const effortLabel = (r: number) => (settings.value.useRir ? String(rpeToRir(r)).
                           <span class="text-center font-mono text-xs font-bold" :class="set.isWarmup ? 'text-orange-400' : 'text-slate-400'">{{ rowLabel(block.sets, si) }}</span>
                           <span class="truncate font-mono text-[11px] text-slate-500">
                               {{ prevText(set.isWarmup ? null : previousForRow(block.previous, block.sets.slice(0, si).filter((s) => !s.isWarmup).length), block.exercise.trackingType) }}
-                              <template v-if="set.rpe != null"> · <span class="text-orange-300">{{ rpeText(set.rpe, settings.useRir) }}</span></template>
+                              <template v-if="set.rpe != null"> · <span class="text-orange-300">{{ effortText(set.rpe) }}</span></template>
                               <template v-if="set.note"> · ✎</template>
                           </span>
                           <template v-if="block.exercise.trackingType === 'DistanceTime'">
@@ -326,12 +319,13 @@ const effortLabel = (r: number) => (settings.value.useRir ? String(rpeToRir(r)).
 
                   <!-- Wie schwer war's? Direkt unter dem gerade geloggten Satz -->
                   <transition name="fade">
-                      <div v-if="rpePrompt?.index === set.index" class="my-1 flex items-center gap-1 rounded-xl bg-white/[0.04] py-1 pl-2 pr-1" role="group" :aria-label="settings.useRir ? t('workout.rirAsk') : t('workout.rpeAsk')" data-test="rpe-strip">
-                          <span class="mr-1 flex-shrink-0 text-tiny font-bold caps text-slate-400 tracking-label">{{ settings.useRir ? t('set.rir') : t('set.rpe') }}</span>
-                          <div class="grid min-w-0 flex-1 grid-cols-7 gap-0.5">
-                              <button v-for="r in QUICK_RPE" :key="r" type="button" @click="setSetRpe(set.index, r)" :data-rpe="r"
+                      <div v-if="rpePrompt?.index === set.index" class="my-1 flex items-center gap-1 rounded-xl bg-white/[0.04] py-1 pl-2 pr-1" :class="{ 'flex-wrap': effortScale === 'words' }" role="group" :aria-label="effortScale === 'words' ? t('effort.ask') : effortScale === 'rir' ? t('workout.rirAsk') : t('workout.rpeAsk')" data-test="rpe-strip">
+                          <span v-if="effortScale === 'words'" class="w-full px-1 pt-1 text-xs text-slate-300">{{ t('effort.ask') }}</span>
+                          <span v-else class="mr-1 flex-shrink-0 text-tiny font-bold caps text-slate-400 tracking-label">{{ effortScale === 'rir' ? t('set.rir') : t('set.rpe') }}</span>
+                          <div class="grid min-w-0 flex-1 gap-0.5" :class="effortScale === 'words' ? 'grid-cols-5' : 'grid-cols-7'">
+                              <button v-for="r in quickOptions()" :key="r" type="button" @click="setSetRpe(set.index, r)" :data-rpe="r" :aria-label="effortScale === 'words' ? effortSentence(r) : undefined"
                                       class="h-10 min-w-0 rounded-lg font-mono text-[13px] font-bold text-slate-200 transition-colors hover:bg-orange-400/15 hover:text-orange-300 active:scale-95">
-                                  {{ effortLabel(r) }}
+                                  {{ optionLabel(r) }}
                               </button>
                           </div>
                           <button type="button" @click="dismissRpePrompt" class="flex h-10 w-9 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 hover:text-white" :aria-label="t('workout.rpeSkip')">✕</button>

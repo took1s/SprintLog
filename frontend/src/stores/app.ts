@@ -48,6 +48,7 @@ import { hasSchedule, isTeamDay, kindOf, nextDayOf, weekdayOf, type Schedule } f
 import { estimateRecovery, recoveryStatus, type RecoveryEstimate } from '../lib/recovery';
 import { dailyLine, eventLine, isMilestone, startTrigger } from '../lib/motivation';
 import { coachToday, regionsOf } from '../lib/coach';
+import { effortScale } from '../lib/effort';
 import { answersFor } from '../lib/onboarding';
 import { markNewcomer, useOnboardingStore } from './onboarding';
 import { recommendPlans, scheduleFor, type PlanAnswers } from '../lib/planBuilder';
@@ -72,6 +73,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   wakeLock: true,
   showTechnique: true,
   /** Anstrengung pro Satz als RIR (Wdh. in Reserve) statt RPE anzeigen/eingeben. Gespeichert wird immer RPE (RIR = 10 - RPE). */
+  /** Fachbegriffe (RPE, RIR) statt einfacher Worte. Aus für Neue; wer die App schon nutzte, behält sie (siehe init). */
+  expertTerms: false,
   useRir: false,
   /** Nach jedem Satz kurz RPE/RIR abfragen (eine Zeile unter dem Satz, ohne Dialog). */
   rpePrompt: true,
@@ -85,7 +88,6 @@ export type Settings = { -readonly [K in keyof typeof DEFAULT_SETTINGS]: (typeof
 const DEFAULTS = Object.freeze({ weight: 20, reps: 10, distance: 30, time: 4.5, duration: 60, cardio: 20 * 60 });
 
 /** RPE-Werte für Sätze (Reps in Reserve: 10 = Maximum, 8 = noch 2 Wiederholungen möglich). */
-export const SET_RPE = Object.freeze([6, 7, 7.5, 8, 8.5, 9, 9.5, 10]);
 
 /** Session-RPE nach Borg CR-10 (Foster). */
 export const SESSION_RPE = Object.freeze([
@@ -855,7 +857,9 @@ export const useAppStore = defineStore('app', () => {
       if (result.recoveryCodes?.length) recoveryCodes.value = result.recoveryCodes;
       if (mode === 'register') {
         markNewcomer(result.userId);
-        settings.value.showProtein = false; // Protein ist für Neulinge ein Extra: einschaltbar in den Einstellungen
+        // Protein und Fachbegriffe sind für Neulinge ein Extra: einschaltbar in den Einstellungen
+        settings.value.showProtein = false;
+        settings.value.expertTerms = false;
       }
       await completeSignIn({ userId: result.userId, username: result.username }, {
         login: t('auth.toast.login', { name: result.username }),
@@ -2942,6 +2946,7 @@ export const useAppStore = defineStore('app', () => {
   // =====================================================================
   // Watcher + Start
   // =====================================================================
+  watch(() => (settings.value.expertTerms ? (settings.value.useRir ? 'rir' : 'rpe') : 'words'), (scale) => { effortScale.value = scale; }, { immediate: true, flush: 'sync' });
   watch(settings, (value) => { writeJson(Keys.settings, value); updateWakeLock(); }, { deep: true });
   watch(sessionActive, updateWakeLock);
   // Suche im Katalog: Namen aller Sprachen nachladen (Suchindex rechnet danach neu)
@@ -2966,7 +2971,9 @@ export const useAppStore = defineStore('app', () => {
   async function init() {
     if (started) return;
     started = true;
-    settings.value = { ...DEFAULT_SETTINGS, ...readJson<Partial<Settings>>(Keys.settings, {}) };
+    const savedSettings = readJson<Partial<Settings> | null>(Keys.settings, null);
+    // Einstellungen aus der Zeit vor dem Schalter: dort stand immer RPE - das bleibt so
+    settings.value = { ...DEFAULT_SETTINGS, expertTerms: savedSettings !== null, ...savedSettings };
 
     window.addEventListener('online', () => { online.value = true; void refreshAll(); });
     window.addEventListener('offline', () => { online.value = false; });
@@ -3164,11 +3171,6 @@ export function setLabel(sets: readonly WorkoutSet[], n: number): string {
   if (sets[n]?.isWarmup) return t('history.warmupShort');
   return t('history.setLabel', { n: sets.slice(0, n + 1).filter((x) => !x.isWarmup).length });
 }
-/** Anstrengung eines Satzes: "@8" (RPE) oder "RIR 2" - gespeichert wird immer RPE. */
-export const rpeText = (value: number | null | undefined, useRir = false) =>
-  value ? (useRir ? t('history.rir', { value: formatNumber(Math.max(0, 10 - value), 1) }) : `@${formatNumber(value, 1)}`) : '';
-/** RIR (Wdh. in Reserve) <-> RPE: RIR 2 = RPE 8. */
-export const rpeToRir = (rpe: number) => Math.max(0, 10 - rpe);
 export const sessionRpeLabel = (value: number | null | undefined) => (SESSION_RPE.some((r) => r.value === value) ? tDynamic(`rpe.${value}`, '') : '');
 export function zoneClass(tone: string): string {
   return ({

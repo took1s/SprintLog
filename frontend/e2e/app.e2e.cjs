@@ -85,6 +85,14 @@ async function register(page, username) {
   return (await registerWithCodes(page, username)).token;
 }
 
+/** Fachbegriffe RPE/RIR statt "wie viele Wdh. wären noch gegangen?" */
+async function enableTerms(page, { rir = false } = {}) {
+  await page.click('button[aria-label=Settings]');
+  await page.click('text=Terms RPE and RIR instead of plain words');
+  if (rir) await page.click('text=Effort as RIR (reps in reserve) instead of RPE');
+  await page.click('button[aria-label="Close"]');
+}
+
 async function logoutViaSettings(page) {
   await page.click('button[aria-label=Settings]');
   await page.click('button:text-is("Log out")');
@@ -233,6 +241,7 @@ test('custom exercise, favorites, delete workout', async () => {
 test('RPE, warm-up, session RPE and notes are saved; editing a workout updates it via PUT', async () => {
   const { page, errors, context } = await newPage();
   const token = await register(page, `edit_${Date.now()}`);
+  await enableTerms(page);
 
   // Aufwärmsatz + Arbeitssatz mit RPE
   await openTraining(page);
@@ -339,10 +348,8 @@ test('periodized template: week-1 prescription and notes, set note and RIR are s
   const { page, errors, context } = await newPage();
   const token = await register(page, `prev_${Date.now()}`);
 
-  // RIR statt RPE
-  await page.click('button[aria-label=Settings]');
-  await page.click('text=Effort as RIR (reps in reserve) instead of RPE');
-  await page.click('button[aria-label="Close"]');
+  // RIR statt einfacher Worte
+  await enableTerms(page, { rir: true });
 
   await page.click('nav >> text=PLAN');
   await page.click('button[role=radio]:text-is("Field & prevention")');
@@ -728,9 +735,12 @@ test('workout UX: exercise info in picker, RPE right after the set, swipe delete
   await bench.locator('[data-test=log-ghost]').click();
   await page.click('button[aria-label="Stop timer"]');
   // RPE direkt unter dem Satz - ein Tipp, kein Dialog
+  // Einfache Worte: gefragt wird nach übrigen Wdh., gespeichert RPE
+  assert.match(await bench.locator('[data-test=rpe-strip]').innerText(), /How many more reps could you have done\?/);
+  assert.equal((await bench.locator('[data-test=rpe-strip] [data-rpe="8"]').innerText()).trim(), '2');
   await bench.locator('[data-test=rpe-strip] [data-rpe="8"]').click();
   await bench.locator('[data-test=rpe-strip]').waitFor({ state: 'detached' });
-  await bench.locator('[data-test=set-row]:has-text("@8")').waitFor();
+  await bench.locator('[data-test=set-row]:has-text("2 left")').waitFor();
 
   await bench.locator('[data-test=log-ghost]').click();
   await page.click('button[aria-label="Stop timer"]');
@@ -1278,7 +1288,7 @@ test('AI coach expert: edits the plan in chat with a day-by-day diff, retries a 
   assert.match(await card.innerText(), /Speed Block/);
   assert.equal(await card.locator('[data-diff=changed]').count(), 2);
   assert.equal(await card.locator('[data-diff=new]').count(), 1);
-  assert.match(await card.locator('[data-diff=changed]').first().innerText(), /Bench Press: 4×5 → 5×5 @RPE 8/);
+  assert.match(await card.locator('[data-diff=changed]').first().innerText(), /Bench Press: 4×5 → 5×5 · leave 2 in the tank/);
   assert.match(await card.locator('[data-diff=changed]').nth(1).innerText(), /Running \/ Sprints 4×20 m/);
   let [program] = await api('GET', '/api/programs', token);
   assert.equal(program.days.length, 2, 'nothing changed before confirming');
@@ -2421,7 +2431,7 @@ test('team training: team days in the week plan, log from today, counted in load
   await page.click('[data-subtab=history]');
   await page.click('[data-filter=Team]');
   await page.waitForSelector('[data-test=team-summary] >> text=Small-sided games');
-  await page.waitForSelector('text=75 min · RPE 7 · load 525');
+  await page.waitForSelector('text=75 min · effort 7/10 · load 525');
   await page.click('article >> button:text-is("Edit")');
   await page.waitForSelector('[data-test=team-modal]');
   await page.click('[data-team-min="90"]');
