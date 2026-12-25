@@ -11,7 +11,7 @@ import { createClientSync } from '../lib/clientSync';
 import { readJson, userKeys, writeJson } from '../lib/storage';
 import { localDay } from '../lib/wellness';
 import {
-  EVERY_DAY, MAX_TIMES_PER_DAY, ackDone, doneChanges, doneCount, fillTimes, markSent, newRoutineId, painOn, routineProgress, setDoneCount, setPainLevel, sortRoutines, tapCount,
+  EVERY_DAY, MAX_TIMES_PER_DAY, ackDone, ackPain, doneChanges, doneCount, fillTimes, markSent, newRoutineId, painChanges, painOn, routineProgress, setDoneCount, setPainLevel, sortRoutines, tapCount,
   todaysRoutines, tracksPain, withDone, type Routine, type RoutineKind, type RoutineStep,
 } from '../lib/routines';
 import { useUiStore } from './ui';
@@ -112,10 +112,10 @@ export const useRoutinesStore = defineStore('routines', () => {
     setItems: (list) => { routines.value = list.map(normalize); },
     persist,
     api: () => app().api(),
-    body: ({ title, kind, days, startDate, endDate, reason, steps, doneDates, doneBase, doneTried, source: by, timesPerDay, times, pain }) =>
-      ({ title, kind, days, startDate, endDate, reason, steps, doneDates, doneChanges: doneChanges({ doneDates, doneBase, doneTried }), source: by, timesPerDay, times, pain }),
+    body: ({ title, kind, days, startDate, endDate, reason, steps, doneDates, doneBase, doneTried, source: by, timesPerDay, times, pain, painEdited }) =>
+      ({ title, kind, days, startDate, endDate, reason, steps, doneDates, doneChanges: doneChanges({ doneDates, doneBase, doneTried }), source: by, timesPerDay, times, pain, painChanges: painChanges({ pain, painEdited }) }),
     onSend: markSent,
-    onAcked: ackDone,
+    onAcked: (current, sent) => ackPain(ackDone(current, sent), sent),
     onRejected: (r, e) => {
       console.warn('[routines] rejected', e);
       useUiStore().toast(t('routines.toast.rejected', { title: r.title }), 'error');
@@ -132,7 +132,9 @@ export const useRoutinesStore = defineStore('routines', () => {
     // Ältere lokale Stände ohne timesPerDay/times/pain: einmal täglich, ohne Zeiten
     // Ausstehendes aus einer Version ohne doneBase: unbekannt, was der Server hat -> alle Haken als neu melden (löscht nichts)
     routines.value = readJson<Routine[]>(k, []).map(normalize)
-      .map((r) => (r.pending === 'put' && !r.doneBase ? { ...r, doneBase: Object.fromEntries(r.doneDates.map((d) => [d, 0])) } : r));
+      .map((r) => (r.pending === 'put' && !r.doneBase ? { ...r, doneBase: Object.fromEntries(r.doneDates.map((d) => [d, 0])) } : r))
+      // Ebenso ohne painEdited: alle Schmerzwerte melden
+      .map((r) => (r.pending === 'put' && !r.painEdited ? { ...r, painEdited: r.pain.map((p) => p.day) } : r));
   }
 
   async function load() {
@@ -153,6 +155,7 @@ export const useRoutinesStore = defineStore('routines', () => {
       doneTried: existing?.doneTried,
       source: existing?.source ?? by,
       pain: keepDone ? existing?.pain ?? [] : [],
+      painEdited: keepDone ? existing?.painEdited ?? [] : (existing?.pain ?? []).map((p) => p.day),
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
       pending: 'put',
@@ -177,7 +180,7 @@ export const useRoutinesStore = defineStore('routines', () => {
     if (!r || day > today.value || doneCount(r, day) === n) return;
     const before = doneCount(r, day);
     const doneDates = setDoneCount(r, day, n);
-    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...withDone(x, doneDates), updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
+    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...withDone(x, doneDates), painEdited: x.painEdited ?? [], updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
     persist();
     void pushPending();
     // Reha: beim ersten Haken des Tages nach dem Schmerz fragen (einmal pro Tag, überspringbar)
@@ -195,7 +198,7 @@ export const useRoutinesStore = defineStore('routines', () => {
     const r = routines.value.find((x) => x.clientId === clientId);
     if (!r || day > today.value) return;
     const pain = setPainLevel(r.pain ?? [], day, level);
-    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...x, doneBase: x.doneBase ?? {}, pain, updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
+    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...x, doneBase: x.doneBase ?? {}, pain, painEdited: [...new Set([...(x.painEdited ?? []), day])], updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
     if (painAsk.value?.clientId === clientId) painAsk.value = null;
     persist();
     void pushPending();

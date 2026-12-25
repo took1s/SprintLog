@@ -774,7 +774,8 @@ async function handleApi(req, res, url) {
     const perDay = Math.max(1, Math.min(6, body.timesPerDay ?? 1));
     // Wie der Server: Zeiten sortiert/eindeutig/gekürzt; fehlen times/pain (ältere App), bleibt das Gespeicherte
     const times = [...new Set((body.times ?? old?.times ?? []).filter(isTime))].sort().slice(0, perDay);
-    const painMap = new Map((body.pain ?? old?.pain ?? []).map((x) => [x.day, x.level]));
+    const painMap = new Map((old?.pain ?? []).map((x) => [x.day, x.level]));
+    for (const { day, level } of (old && body.painChanges) || (body.pain ?? [])) if (level == null) painMap.delete(day); else painMap.set(day, level);
     const pain = [...painMap].map(([day, level]) => ({ day, level })).sort((a, b) => a.day.localeCompare(b.day));
     const routine = {
       userId: user.id, clientId: m[1], title: body.title.trim(), kind: body.kind, days: body.days, startDate: body.startDate, endDate: body.endDate ?? null,

@@ -206,6 +206,49 @@ describe('1b: Haken von zwei Geräten', () => {
   });
 });
 
+describe('Schmerzwerte von zwei Geräten', () => {
+  const store = (r: Routine) => { signedIn(); const s = useRoutinesStore(); s.routines = [r]; return s; };
+  const [y, d] = ['2026-11-10', '2026-11-11'];
+  const rehab = (over: Partial<Routine> = {}) => routine({ kind: 'rehab', pain: [{ day: y, level: 4 }], ...over });
+
+  it('ein Haken meldet keine Schmerzwerte, ein neuer Wert nur seinen Tag', async () => {
+    const puts = recordPuts();
+    const s = store(rehab());
+    s.setCount(ID, 1, d);
+    await tick(); await tick();
+    expect(puts[0]!.body.painChanges).toEqual([]);
+    s.setPain(ID, 2, d);
+    await tick(); await tick();
+    expect(puts[1]!.body.painChanges).toEqual([{ day: d, level: 2 }]);
+    s.setPain(ID, null, y);
+    await tick(); await tick();
+    expect(puts[2]!.body.painChanges).toEqual([{ day: y, level: null }]);
+  });
+
+  it('Wert während des Sendens geändert: nur der neue Wert bleibt offen', async () => {
+    let release!: () => void;
+    const puts = recordPuts((_u, n) => (n === 1 ? new Promise((r) => { release = () => r(json({})); }) : json({})));
+    const s = store(rehab({ pain: [] }));
+    s.setPain(ID, 5, y);
+    await tick();
+    s.setPain(ID, 3, y);
+    release();
+    await tick(); await tick(); await tick();
+    expect(puts[1]!.body.painChanges).toEqual([{ day: y, level: 3 }]);
+    s.setCount(ID, 1, d);
+    await tick(); await tick();
+    expect(puts[2]!.body.painChanges).toEqual([]);
+  });
+
+  it('offline eingetragene Werte aus der vorigen App-Version gehen beim Update nicht verloren', async () => {
+    const puts = recordPuts();
+    signedIn();
+    localStorage.setItem('sprintlog:7:routines', JSON.stringify([rehab({ doneBase: {}, pending: 'put' })]));
+    await useRoutinesStore().load();
+    expect(puts[0]!.body.painChanges).toEqual([{ day: y, level: 4 }]);
+  });
+});
+
 describe('1c: Durchgang über Mitternacht', () => {
   it('zählt für den Tag, an dem er begonnen wurde - auch der Schmerzwert', async () => {
     vi.useFakeTimers();

@@ -9,7 +9,7 @@ namespace SprintLog.Api.Endpoints;
 
 /// <summary>
 /// Routinen (Dehnen, Reha, Prävention): GET alle, PUT pro Client-Id (anlegen oder überschreiben, idempotent für die
-/// Offline-Queue), DELETE. Erledigte Durchgänge werden zusammengeführt (RoutineInput.MergeDone), bei den übrigen Feldern
+/// Offline-Queue), DELETE. Erledigte Durchgänge und Schmerzwerte werden zusammengeführt (RoutineInput.MergeDone, MergePain), bei den übrigen Feldern
 /// gewinnt das letzte Schreiben (ein Nutzer, wenige Geräte).
 /// </summary>
 public static class RoutineEndpoints
@@ -73,11 +73,7 @@ public static class RoutineEndpoints
         routine.DoneDates = (created ? input with { DoneChanges = null } : input).MergeDone(routine.DoneDates);
         // Uhrzeiten: fehlen sie im Request (ältere App), bleiben die gespeicherten
         routine.Times = RoutineInput.NormalizeTimes(input.Times ?? routine.Times, routine.TimesPerDay);
-        // Schmerz: ein Wert je Tag (der letzte gilt), neueste behalten
-        if (input.Pain is not null)
-            routine.Pain = input.Pain.GroupBy(p => p.Day).Select(g => new RoutinePain { Day = g.Key, Level = g.Last().Level })
-                .OrderByDescending(p => p.Day).Take(Routine.MaxPainEntries).OrderBy(p => p.Day).ToList();
-        routine.Pain ??= new();
+        routine.Pain = (created ? input with { PainChanges = null } : input).MergePain(routine.Pain);
         routine.UpdatedAt = now;
 
         try

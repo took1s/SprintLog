@@ -44,6 +44,8 @@ export interface Routine {
   doneBase?: Record<string, number>;
   /** Nur lokal: schon gesendete, aber unbestätigte Anzahl je Tag (-1 = verschiedene Werte gesendet). */
   doneTried?: Record<string, number>;
+  /** Nur lokal: Tage, deren Schmerzwert hier geändert und noch nicht bestätigt ist (siehe painChanges). */
+  painEdited?: string[];
 }
 
 /** Geänderter Tag: von der zuletzt bestätigten Anzahl auf die neue. */
@@ -342,6 +344,14 @@ export function setPainLevel(list: readonly PainEntry[], day: string, level: num
   if (level == null) return rest;
   return [...rest, { day, level: Math.max(0, Math.min(PAIN_MAX, Math.round(level))) }].sort((a, b) => a.day.localeCompare(b.day));
 }
+
+/** Was an Schmerzwerten gesendet wird: nur hier geänderte Tage (null = entfernt) - ein altes Gerät löscht so keine fremden Werte. */
+export const painChanges = (r: Pick<Routine, 'pain' | 'painEdited'>): { day: string; level: number | null }[] =>
+  (r.painEdited ?? []).map((day) => ({ day, level: painOn(r, day) }));
+
+/** Server hat `sent` gespeichert: offen bleiben nur Tage, deren Wert sich seitdem noch einmal geändert hat. */
+export const ackPain = <T extends Pick<Routine, 'pain' | 'painEdited'>>(current: T, sent: Pick<Routine, 'pain'>): T =>
+  ({ ...current, painEdited: (current.painEdited ?? []).filter((day) => painOn(current, day) !== painOn(sent, day)) });
 
 export type PainTrend = 'falling' | 'stable' | 'rising';
 

@@ -1916,6 +1916,7 @@ test('routine ticks from a stale second device neither erase nor bring back tick
 
   // Anderes Gerät: vorgestern gelöst, gestern abgehakt - diese Seite weiß davon nichts
   await put({ doneDates: [day(-1)], doneChanges: [{ day: day(-2), from: 1, to: 0 }, { day: day(-1), from: 0, to: 1 }] });
+  await put({ doneDates: [day(-1)], doneChanges: [], pain: [{ day: day(-1), level: 4 }] });
   await context.setOffline(true);
   await page.click('[data-routine=rt-e2etwodev] [data-test=routine-check]');
   await page.waitForSelector('[data-test=routines-today] >> text=All done for today');
@@ -1926,6 +1927,7 @@ test('routine ticks from a stale second device neither erase nor bring back tick
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await waitFor(async () => ((await done()).length === 2 ? true : null));
   assert.deepEqual(await done(), [day(-1), day(0)]);
+  assert.deepEqual((await api('GET', '/api/routines', token))[0].pain, [{ day: day(-1), level: 4 }], 'pain from the other device stays');
   assert.deepEqual(errors, []);
 });
 
