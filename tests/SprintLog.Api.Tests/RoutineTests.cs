@@ -66,6 +66,92 @@ public class RoutineTests
         Assert.Contains("timesPerDay", await HttpAssert.ValidationFieldsAsync(bad));
     }
 
+    // ---------- Zwei Geräte ----------
+
+    private static object Stretch(string[]? done = null, object[]? changes = null, int timesPerDay = 3) => new
+    {
+        title = "Dehnen", kind = "mobility", days = 127, timesPerDay, startDate = InDays(-3), endDate = InDays(10),
+        steps = new[] { new { name = "Hüftbeuger", dose = "2 x 45 s" } }, doneDates = done, doneChanges = changes,
+    };
+
+    private static object Change(string day, int from, int to) => new { day, from, to };
+
+    private static async Task<Dictionary<string, int>> PutStretchAsync(TestUser user, string id, object body)
+    {
+        var r = await HttpAssert.JsonAsync<RoutineResponse>(HttpStatusCode.OK, await user.Client.PutAsJsonAsync($"/api/routines/{id}", body));
+        return r.DoneDates.GroupBy(d => d).ToDictionary(g => g.Key.ToString("yyyy-MM-dd"), g => g.Count());
+    }
+
+    [Fact]
+    public async Task Stale_second_device_keeps_the_ticks_of_the_first()
+    {
+        var user = await _factory.CreateUserAsync();
+        var yesterday = InDays(-1);
+        await PutStretchAsync(user, "rt-twodev01", Stretch([yesterday, yesterday], [Change(yesterday, 0, 2)]));
+        // Gerät B kennt den Stand von gestern nicht und hakt heute ab
+        var done = await PutStretchAsync(user, "rt-twodev01", Stretch([Today], [Change(Today, 0, 1)]));
+        Assert.Equal(2, done[yesterday]);
+        Assert.Equal(1, done[Today]);
+        // Dieselbe Anfrage noch einmal (Antwort verloren): zählt nicht doppelt
+        done = await PutStretchAsync(user, "rt-twodev01", Stretch([Today], [Change(Today, 0, 1)]));
+        Assert.Equal(1, done[Today]);
+    }
+
+    [Fact]
+    public async Task Removed_tick_does_not_come_back_from_a_stale_device()
+    {
+        var user = await _factory.CreateUserAsync();
+        var yesterday = InDays(-1);
+        await PutStretchAsync(user, "rt-twodev02", Stretch([yesterday], [Change(yesterday, 0, 1)]));
+        await PutStretchAsync(user, "rt-twodev02", Stretch([], [Change(yesterday, 1, 0)]));
+        // Gerät B hat den gelösten Haken noch in seiner Liste, geändert hat es nur heute
+        var done = await PutStretchAsync(user, "rt-twodev02", Stretch([yesterday, Today], [Change(Today, 0, 1)]));
+        Assert.False(done.ContainsKey(yesterday));
+        Assert.Equal(1, done[Today]);
+    }
+
+    [Fact]
+    public async Task Stale_device_with_fewer_rounds_per_day_does_not_cut_other_days()
+    {
+        var user = await _factory.CreateUserAsync();
+        var yesterday = InDays(-1);
+        await PutStretchAsync(user, "rt-twodev03", Stretch([yesterday, yesterday, yesterday], [Change(yesterday, 0, 3)]));
+        var done = await PutStretchAsync(user, "rt-twodev03", Stretch([Today], [Change(Today, 0, 1)], timesPerDay: 1));
+        Assert.Equal(3, done[yesterday]);
+    }
+
+    [Fact]
+    public async Task Older_app_without_changes_can_add_but_not_erase_ticks()
+    {
+        var user = await _factory.CreateUserAsync();
+        var yesterday = InDays(-1);
+        await PutStretchAsync(user, "rt-twodev04", Stretch([yesterday, yesterday]));
+        var done = await PutStretchAsync(user, "rt-twodev04", Stretch([yesterday, Today]));
+        Assert.Equal(2, done[yesterday]);
+        Assert.Equal(1, done[Today]);
+    }
+
+    [Fact]
+    public async Task Simultaneous_ticks_from_two_devices_are_all_kept()
+    {
+        var user = await _factory.CreateUserAsync();
+        await PutStretchAsync(user, "rt-twodev05", Stretch([], []));
+        var days = Enumerable.Range(0, 12).Select(i => InDays(-i)).ToArray();
+        await Task.WhenAll(days.Select(d => PutStretchAsync(user, "rt-twodev05", Stretch([d], [Change(d, 0, 1)]))));
+        Assert.Equal(12, Assert.Single(await AllAsync(user)).DoneDates.Count);
+    }
+
+    [Fact]
+    public async Task Invalid_tick_changes_are_rejected()
+    {
+        var user = await _factory.CreateUserAsync();
+        foreach (var bad in new[] { Change(InDays(5), 0, 1), Change(Today, 0, 7), Change(Today, -1, 1) })
+        {
+            var res = await user.Client.PutAsJsonAsync("/api/routines/rt-twodev06", Stretch([], [bad]));
+            Assert.Contains("doneChanges", await HttpAssert.ValidationFieldsAsync(res));
+        }
+    }
+
     [Fact]
     public async Task Invalid_values_are_rejected_with_field_errors()
     {
