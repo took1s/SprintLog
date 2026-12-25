@@ -27,6 +27,8 @@ const index = computed(() => Math.max(0, TABS.findIndex((x) => x.key === tab.val
 const title = computed(() => t(TABS[index.value]!.label));
 /** «Главная» hat ihre Überschrift auf dem Himmel (TodayHero) - im Kopf steht dort nur das Datum. */
 const home = computed(() => tab.value === 'Home');
+/** «Тренировка» vor dem Start: die Einheit ist die Überschrift (TrainingStart), der Bereich steht klein darüber. */
+const small = computed(() => home.value || (tab.value === 'Training' && !sessionActive.value));
 const dateLabel = computed(() => clockDate.value.toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long' }));
 /** Über dem dunklen Boden von «Главная» ist auch die Leiste dunkel. */
 const barTheme = computed(() => (home.value && isSky(appearance.value.theme) ? { 'data-theme': appearance.value.theme, 'data-scheme': 'dark' } : {}));
@@ -54,8 +56,9 @@ onBeforeUnmount(() => { document.removeEventListener('focusin', onFocusIn); docu
 </script>
 
 <template>
-  <header class="app-header" :class="{ 'is-home': home }">
+  <header class="app-header" :class="{ 'is-home': small }">
       <p v-if="home" class="today-date" data-test="app-title"><span data-test="today-date">{{ dateLabel }}</span></p>
+      <p v-else-if="small" class="today-date" data-test="app-title"><span>{{ title }}</span></p>
       <h1 v-else class="app-title display" :class="{ 'is-long': title.length > 7 }" data-test="app-title">{{ title }}</h1>
       <div class="flex flex-shrink-0 items-center gap-2">
           <!-- Synchron: ein ruhiger Punkt. Offen/offline/Fehler: Text unter dem Titel, damit dieser ganz lesbar bleibt - Antippen sendet sofort. -->

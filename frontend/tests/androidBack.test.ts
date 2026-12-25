@@ -22,6 +22,17 @@ test('schließt nur die oberste Ebene, wie Escape', () => {
   expect(escapes).toEqual([document.getElementById('b')]);
 });
 
+test('Übungskatalog offen: zurück zur «Тренировка», ein Fenster darüber geht zuerst zu', () => {
+  document.body.innerHTML = '<button data-back></button><div id="a" aria-modal="true"></div>';
+  let back = 0;
+  document.querySelector('[data-back]')!.addEventListener('click', () => { back += 1; });
+  handleBack();
+  expect([escapes.length, back]).toEqual([1, 0]);
+  document.getElementById('a')!.remove();
+  expect(handleBack()).toBe(true);
+  expect([escapes.length, back]).toEqual([1, 1]);
+});
+
 test('Fokus im Fenster: das Ereignis beginnt dort (Fenster mit eigenem Escape)', () => {
   document.body.innerHTML = '<div aria-modal="true"><input id="i"></div>';
   document.getElementById('i')!.focus();

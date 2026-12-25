@@ -172,3 +172,18 @@ export function matchScore(query: string, haystacks: readonly string[]): number 
   }
   return score;
 }
+
+/**
+ * Übliche Dauer eines Plan-Tags in Minuten: Median der letzten drei Einheiten dieses Tags, auf 5 gerundet (null = noch nie gemessen).
+ * Median, damit ein vergessenes "Fertig" (drei Stunden) die Angabe nicht verbiegt.
+ */
+export function usualMinutes(workouts: readonly { date: string; programDayId?: number | null; durationSeconds?: number | null }[], dayId: number | null | undefined): number | null {
+  if (dayId == null) return null;
+  const last = workouts
+    .filter((w) => w.programDayId === dayId && (w.durationSeconds ?? 0) >= 300)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+    .slice(0, 3)
+    .map((w) => w.durationSeconds! / 60)
+    .sort((a, b) => a - b);
+  return last.length ? Math.round(last[Math.floor((last.length - 1) / 2)]! / 5) * 5 : null;
+}

@@ -123,14 +123,17 @@ async function addViaPicker(page, exercise, query = exercise) {
   await page.waitForSelector(`[data-block] h3:text-is("${exercise}")`);
 }
 
-/** Bereich Training öffnen und auf Gym/Platz stellen (ohne laufende Einheit). */
-async function openTraining(page, area = 'Gym') {
+/** Übungskatalog im Bereich Training öffnen und auf Gym/Platz stellen (ohne laufende Einheit). */
+async function openCatalog(page, area = 'Gym') {
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  await page.click('[data-test=open-catalog]');
   await page.click(`[data-area=${area}]`);
 }
 
 async function logSet(page, exercise) {
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  await page.waitForSelector('[data-test=open-catalog], [data-test=workout]');
+  if (await page.locator('[data-test=open-catalog]').count()) await page.click('[data-test=open-catalog]');
   await page.click(`h3:text-is("${exercise}")`);
   await page.waitForSelector('button:has-text("Log set")');
   await page.click('button:has-text("Log set")');
@@ -217,7 +220,7 @@ test('custom exercise, favorites, delete workout', async () => {
   const { page, errors, context } = await newPage();
   const token = await register(page, `custom_${Date.now()}`);
 
-  await openTraining(page);
+  await openCatalog(page);
   await page.fill('input[type=search]', 'Tire Flip');
   await page.click('text=Create "Tire Flip"');
   await page.click('button:has-text("Distance + Time")');
@@ -246,7 +249,7 @@ test('RPE, warm-up, session RPE and notes are saved; editing a workout updates i
   await enableTerms(page);
 
   // Aufwärmsatz + Arbeitssatz mit RPE
-  await openTraining(page);
+  await openCatalog(page);
   await page.click('h3:text-is("Bench Press")');
   await page.fill('#in-weight', '40');
   await page.check('text=Warm-up');
@@ -439,6 +442,25 @@ test('newcomer: questions after registration, a fitting plan, the first set, oth
   await context.close();
 });
 
+test('Training: plate, shortcuts and search fit on one screen, the catalog opens on tap and leads back', async () => {
+  const { page, errors, context } = await newPage();
+  await page.setViewportSize({ width: 390, height: 664 }); // iPhone 14 in Safari mit Leisten
+  await register(page, `plate_${Date.now()}`);
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  const find = await page.locator('[data-test=open-catalog]').boundingBox();
+  const bar = await page.locator('[data-test=main-tabs]').boundingBox();
+  assert.ok(find.y + find.height <= bar.y, `search row above the tab bar (${find.y + find.height} <= ${bar.y})`);
+  await page.click('[data-test=open-catalog]');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('type')), 'search');
+  await page.waitForSelector('[data-ex="1"]');
+  await page.click('[data-test=catalog-back]');
+  assert.equal(await page.locator('[data-ex]').count(), 0);
+  await page.click('[data-test=plate]');
+  await page.waitForSelector('[data-test=picker-search]');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('newcomer without a plan: skipping leaves one clear button on Home', async () => {
   const { page, errors, context } = await newPage();
   await register(page, `skip_${Date.now()}`);
@@ -457,20 +479,23 @@ test('football can be switched off and on in the settings: pitch and matches dis
   const username = `sport_${Date.now()}`;
   const token = await register(page, username);
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
-  await page.waitForSelector('[data-test=area-switch]');
+  await page.waitForSelector('[data-test=log-match]');
   await page.click('button[aria-label=Settings]');
   await page.click('[data-sport-option=gym]');
   await page.keyboard.press('Escape');
-  await page.waitForSelector('[data-test=area-switch]', { state: 'detached' });
+  await page.waitForSelector('[data-test=log-match]', { state: 'detached' });
   assert.equal((await waitFor(async () => { const p = await api('GET', '/api/profile/athlete', token); return p.sport ? p : null; })).sport, 'gym');
   await page.reload();
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
-  await page.waitForSelector('[data-test=start-empty]');
+  await page.waitForSelector('[data-test=plate]');
+  assert.equal(await page.locator('[data-test=log-match], [data-test=log-team]').count(), 0);
+  await page.click('[data-test=open-catalog]');
   assert.equal(await page.locator('[data-test=area-switch]').count(), 0);
+  await page.click('[data-test=catalog-back]');
   await page.click('button[aria-label=Settings]');
   await page.click('[data-sport-option=football]');
   await page.keyboard.press('Escape');
-  await page.waitForSelector('[data-test=area-switch]');
+  await page.waitForSelector('[data-test=log-match]');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -479,7 +504,7 @@ test('match without sets is saved, edited and counted; daily check-in is stored'
   const { page, errors, context } = await newPage();
   const token = await register(page, `match_${Date.now()}`);
 
-  await openTraining(page, 'Football');
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
   await page.click('[data-test=log-match]');
   await page.fill('#match-minutes', '80');
   await page.click('[data-match-rpe="8"]');
@@ -534,7 +559,7 @@ test('language: browser language is detected, switching in settings translates t
   await page.click('button[aria-label="Закрыть"]');
   await page.waitForSelector('nav >> text=ПЛАН');
   // Standard-Übungen und Vorlagen werden übersetzt.
-  await openTraining(page);
+  await openCatalog(page);
   await page.waitForSelector('h3:text-is("Жим штанги лёжа")');
   await page.click('nav >> text=ПЛАН');
   await page.waitForSelector('h4:text-is("Сила для футболиста 2x")');
@@ -1056,7 +1081,7 @@ test('offline at the gym: create a custom exercise without internet, it syncs wi
   await context.setOffline(true);
   await page.waitForSelector('text=Offline');
 
-  await openTraining(page);
+  await openCatalog(page);
   await page.fill('input[type=search]', 'Box Landmine Press');
   await page.click('text=Create "Box Landmine Press"');
   await page.click('button:has-text("Create & log")');
@@ -1448,7 +1473,7 @@ test('Motion: page stays put under sheets, pull down to close, long-press shortc
   await page.waitForFunction(() => !document.documentElement.hasAttribute('data-scroll-locked'));
 
   // Katalog-Karte gedrückt halten -> Technik/Info statt Satz-Dialog; die Seite darunter bleibt stehen
-  await openTraining(page);
+  await openCatalog(page);
   const card = page.locator('[data-ex="1"]');
   await card.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 120));
@@ -1511,6 +1536,7 @@ test('Motion: page stays put under sheets, pull down to close, long-press shortc
   await page.click('[role=tab] >> text=Plan');
   await page.waitForFunction(() => document.querySelector('.tab-indicator')?.style.transform.includes('200%'));
   await page.click('[role=tab] >> text=Training');
+  await page.click('[data-test=open-catalog]');
 
   // Einheit: Satz loggen -> Zeile leuchtet auf; Übungstitel gedrückt halten -> Aktions-Menü
   await page.click('[data-add="1"]');
@@ -1644,7 +1670,7 @@ test('Stability: switching Gym/Field keeps the page alive, Escape closes every s
   const { page, errors, context } = await newPage();
   await register(page, `stab_${Date.now()}`);
   // Hin und her wie beim Absturz auf dem iPhone: Bereich bleibt gemountet (kein Übergang über den ganzen Katalog), keine Fehler
-  await openTraining(page);
+  await openCatalog(page);
   const marker = await page.evaluate(() => { const c = document.querySelector('[data-test=training-start]'); c.dataset.probe = 'kept'; return true; });
   assert.ok(marker);
   for (let i = 0; i < 10; i++) {
@@ -2655,7 +2681,7 @@ test('athlete data: fitness tests with levels, protein, weight and match details
   assert.deepEqual(protein.map((p) => `${p.food}:${p.grams}`).sort(), ['null:40', 'quark:30']);
 
   // Spiel mit Position, Endstand und Selbsteinschätzung
-  await openTraining(page, 'Football');
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
   await page.click('[data-test=log-match]');
   await page.fill('#match-minutes', '75');
   await page.click('[data-match-rpe="7"]');
@@ -2719,9 +2745,9 @@ test('team training: team days in the week plan, log from today, counted in load
   const edited = await waitFor(async () => { const l = await api('GET', '/api/workouts/history', token); return l.length === 1 && l[0].durationSeconds === 5400 ? l : null; });
   assert.equal(edited[0].team.focus, 'game');
 
-  // Feld-Tab: zwei Kacheln, Team mit "heute erfasst"
-  await openTraining(page, 'Football');
-  await page.waitForSelector('[data-test=log-team] >> text=Logged today');
+  // Bereich Training: Team mit "erfasst"
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  await page.waitForSelector('[data-test=log-team] >> text=logged');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -2973,6 +2999,10 @@ test('no cut-off words: section title, tab bars and chart labels fit on every ph
               for (const b of document.querySelectorAll('[data-test=main-tabs] [role=tab], [data-test=data-tabs] [role=tab], [data-test=weekly-metric] button')) {
                 const label = b.querySelector('.tab-label, .data-tab-label') ?? b;
                 if (textWidth(label) > b.clientWidth || label.scrollWidth > label.clientWidth) out.push(`${theme}: ${label.textContent}`);
+              }
+              for (const el of document.querySelectorAll('.quick > *, .plate-text, .plate-hub')) {
+                const text = (range.selectNodeContents(el), range.getBoundingClientRect());
+                if (text.left < 0 || text.right > innerWidth || (el.matches('.plate-hub') && el.scrollWidth > el.clientWidth)) out.push(`${theme}: ${el.textContent}`);
               }
               if (document.documentElement.scrollWidth > innerWidth) out.push(`${theme}: page scrolls sideways`);
             }

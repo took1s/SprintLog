@@ -1,76 +1,143 @@
 <script setup lang="ts">
-// Bereich Training ohne laufende Einheit: Umschalter Gym/Platz und die Wege in eine Einheit.
-// Was heute dran ist (Plan-Tag, Coach), steht auf dem Startbildschirm - hier geht es nur ums Loslegen.
-import { computed, watch } from 'vue';
+// «Тренировка» ohne laufende Einheit: Name der Einheit, die Hantelscheibe als Startknopf, darunter die übrigen Wege hinein.
+// Der Übungskatalog (mit Umschalter Gym/Platz) ist eine Unterseite hinter der Suchzeile. Bewusst ohne Übergang und ohne
+// Fenster: Transform/Opacity über den ganzen Katalog brachte Safari auf dem iPhone zum Absturz.
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { t } from '@/i18n';
-import { exerciseName } from '@/i18n/content';
+import { t, tn } from '@/i18n';
+import { dayName, exerciseName } from '@/i18n/content';
 import { useAppStore, MATCH, type TrainingArea } from '@/stores/app';
 import { useOnboardingStore } from '@/stores/onboarding';
+import { usePlannedStore } from '@/stores/planned';
 import { formatRelative } from '@/lib/format';
+import { headingSize, plainName, useTodaySession } from '@/lib/todaySession';
+import { usualMinutes } from '@/lib/workout';
 import AppIcon from '@/components/AppIcon.vue';
 import CoachHint from '@/components/CoachHint.vue';
+import ExerciseCatalog from '@/components/ExerciseCatalog.vue';
 import TeamIcon from '@/components/TeamIcon.vue';
 
 const app = useAppStore();
-const { allWorkouts, area, clockDate, exercisesById, teamLoggedToday, todayPlan } = storeToRefs(app);
+const { activeProgram, allWorkouts, area, clockDate, coach, nextPlanKicker, search, teamLoggedToday, todayPlan } = storeToRefs(app);
+const { openMatchModal, openTeamModal, repeatWorkout, startProgramDay, startWorkout } = app;
+const planned = usePlannedStore();
 const { football } = storeToRefs(useOnboardingStore());
 // Ohne Fußball gibt es keinen Umschalter - dann darf auch kein "Platz" hängen bleiben
 watch([football, area], () => { if (!football.value) area.value = 'Gym'; }, { immediate: true });
-const { openMatchModal, openTeamModal, repeatWorkout, startWorkout } = app;
 
 const AREAS = [{ key: 'Gym', label: 'nav.gym', icon: 'gym' }, { key: 'Football', label: 'nav.field', icon: 'field' }] as const satisfies readonly { key: TrainingArea; label: string; icon: string }[];
 
-/** Server-Sätze tragen keine Kategorie - sie kommt aus dem Katalog. */
-const categoryOf = (s: { exerciseId?: number | null; category?: string }) => (s.exerciseId != null ? exercisesById.value.get(s.exerciseId)?.category : undefined) ?? s.category ?? 'Gym';
+// ---------- Einheit des Tages ----------
+const { first, md, mdAdjust, mode, next, replacement, restInstead } = useTodaySession();
+/** Nichts Vorbereitetes: die Scheibe öffnet die Übungsauswahl (wie "Leer"). */
+const blank = computed(() => !replacement.value && !next.value);
+/** Plan-Tag ist heute nicht dran (Ruhetag, Spiel, Team): startbar, aber ohne Signalfarbe. */
+const quiet = computed(() => mode.value === 'verdict' && !blank.value);
+const heading = computed(() => {
+  if (replacement.value) return replacement.value.title;
+  if (next.value) return plainName(dayName(activeProgram.value, next.value));
+  return first.value ? t('start.first.title') : t('start.title');
+});
+const details = computed(() => {
+  const verdict = coach.value.kind === 'train' ? '' : t(`coach.kinds.${coach.value.kind}.title`);
+  if (mode.value === 'replacement') return t('planned.replaceKicker');
+  if (mode.value === 'plan') return [mdAdjust.value ? t('md.lighter', { label: md.value!.label, pct: mdAdjust.value }) : '', coach.value.kind === 'light' ? verdict : ''].filter(Boolean).join(' · ');
+  if (blank.value) return first.value ? t('start.first.text') : verdict;
+  return [verdict, restInstead.value ? t('start.planRest') : nextPlanKicker.value].filter(Boolean).join(' · ');
+});
+const count = computed(() => (replacement.value ?? next.value)?.exercises.length ?? 0);
+/** Nur, wenn dieser Plan-Tag schon trainiert wurde - sonst raten wir keine Zeit. */
+const minutes = computed(() => (next.value ? usualMinutes(allWorkouts.value, next.value.id) : null));
+const plateLabel = computed(() => [`${t('start.begin')}: ${blank.value ? t('start.quick.emptyFull') : heading.value}`, count.value ? tn('units.exercises', count.value) : '', minutes.value ? t('start.usually', { n: minutes.value }) : ''].filter(Boolean).join(', '));
+function begin() {
+  if (replacement.value) void planned.start(replacement.value.clientId);
+  else if (next.value) void startProgramDay(next.value);
+  else void startWorkout();
+}
+
+// ---------- Übrige Wege ----------
 const lastWorkout = computed(() => allWorkouts.value
-  .filter((w) => w.workoutType !== MATCH && (w.sets ?? []).some((s) => !football.value || categoryOf(s) === area.value))
+  .filter((w) => w.workoutType !== MATCH && (w.sets ?? []).length)
   .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] ?? null);
+const lastWhen = computed(() => (lastWorkout.value ? formatRelative(lastWorkout.value.date, clockDate.value) : ''));
 const lastSummary = computed(() => {
-  const w = lastWorkout.value;
-  if (!w) return '';
-  const names = [...new Set((w.sets ?? []).map((s) => exerciseName(s.exerciseId ?? null, s.exerciseName ?? s.name)))];
+  const names = [...new Set((lastWorkout.value?.sets ?? []).map((s) => exerciseName(s.exerciseId ?? null, s.exerciseName ?? s.name)))];
   return names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '');
 });
 const teamOpen = computed(() => !!todayPlan.value?.team && !teamLoggedToday.value);
+
+// ---------- Katalog ----------
+const catalogOpen = ref(false);
+const root = useTemplateRef<HTMLElement>('root');
+async function openCatalog() {
+  catalogOpen.value = true;
+  await nextTick();
+  window.scrollTo(0, 0);
+  // Noch im selben Tippen: nur dann öffnet iOS die Tastatur
+  root.value?.querySelector<HTMLInputElement>('input[type=search]')?.focus({ preventScroll: true });
+}
+async function closeCatalog() {
+  catalogOpen.value = false;
+  search.value = '';
+  await nextTick();
+  window.scrollTo(0, 0);
+  root.value?.querySelector<HTMLElement>('[data-test=open-catalog]')?.focus({ preventScroll: true });
+}
 </script>
 
 <template>
-  <section class="mb-6" data-test="training-start">
-      <div v-if="football" class="mb-4 flex gap-1 rounded-2xl bg-white/5 p-1" role="radiogroup" :aria-label="t('start.area')" data-test="area-switch">
-          <button v-for="a in AREAS" :key="a.key" type="button" role="radio" :aria-checked="area === a.key" :data-area="a.key" @click="area = a.key"
-                  class="flex min-h-[2.75rem] flex-1 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-colors" :class="area === a.key ? 'bg-surface text-white shadow-sm' : 'text-slate-400'">
-              <AppIcon :name="a.icon" class="h-5 w-5" />{{ t(a.label) }}
-          </button>
-      </div>
+  <section ref="root" :class="catalogOpen ? 'mb-6' : 'training-start'" data-test="training-start">
+      <template v-if="catalogOpen">
+          <div class="mb-3 flex items-center gap-1">
+              <button type="button" class="-ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center text-white" :aria-label="t('onboarding.back')" data-back data-test="catalog-back" @click="closeCatalog">
+                  <AppIcon name="back" class="h-6 w-6" />
+              </button>
+              <h1 class="display min-w-0 text-2xl leading-tight text-white">{{ t('catalog.title') }}</h1>
+          </div>
+          <div v-if="football" class="mb-3 flex gap-1 rounded-2xl bg-white/5 p-1" role="radiogroup" :aria-label="t('start.area')" data-test="area-switch">
+              <button v-for="a in AREAS" :key="a.key" type="button" role="radio" :aria-checked="area === a.key" :data-area="a.key" @click="area = a.key"
+                      class="flex min-h-[2.75rem] flex-1 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-colors" :class="area === a.key ? 'bg-surface text-white shadow-sm' : 'text-slate-400'">
+                  <AppIcon :name="a.icon" class="h-5 w-5" />{{ t(a.label) }}
+              </button>
+          </div>
+          <ExerciseCatalog />
+      </template>
 
-      <button type="button" class="today-cta justify-center" data-test="start-empty" @click="startWorkout">
-          <span class="text-xl leading-none" aria-hidden="true">+</span> <span class="text-base font-bold">{{ t('start.empty') }}</span>
-      </button>
-      <button v-if="lastWorkout" type="button" class="today-next mt-2" data-test="start-repeat" @click="repeatWorkout(lastWorkout)">
-          <svg class="h-5 w-5 flex-shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 0113.7-5.7L20 8.6M20 4v4.6h-4.6M20 12a8 8 0 01-13.7 5.7L4 15.4M4 20v-4.6h4.6"/></svg>
-          <span class="min-w-0 flex-1 text-left">
-              <span class="block text-sm font-bold">{{ t('start.repeat') }}</span>
-              <span class="line-clamp-2 break-words text-xs text-slate-400">{{ formatRelative(lastWorkout.date, clockDate) }} · {{ lastSummary }}</span>
-          </span>
-      </button>
+      <template v-else>
+          <h1 class="today-title display" :class="headingSize(heading)" data-test="training-title">{{ heading }}</h1>
+          <p v-if="details" class="today-text" data-test="training-details">{{ details }}</p>
 
-      <CoachHint v-if="football && area === 'Football'" id="field" class="mt-3 !mb-0" />
-      <!-- Platz: Spiel und Mannschaftstraining ohne Sätze erfassen (zählen über Minuten × sRPE in die Last) -->
-      <div v-if="football && area === 'Football'" class="mt-3 grid grid-cols-2 gap-3">
-          <button type="button" @click="openMatchModal()" data-test="log-match"
-                  class="glass-panel flex min-w-0 flex-col items-start rounded-2xl px-4 py-4 text-left transition-colors hover:border-accent/60">
-              <span class="display text-lg leading-tight text-white">{{ t('match.log') }}</span>
-              <span class="mt-1 font-mono text-tiny text-slate-400">{{ t('match.infoShort') }}</span>
+          <div class="flex flex-1 py-5">
+              <button type="button" class="plate" :class="{ 'is-quiet': quiet }" :aria-label="plateLabel" data-test="plate" @click="begin">
+                  <span v-if="count" class="plate-text is-top">{{ tn('units.exercises', count) }}</span>
+                  <span class="plate-hub">{{ t('start.begin') }}</span>
+                  <span v-if="minutes" class="plate-text is-bottom" data-test="plate-minutes">~{{ minutes }} {{ t('units.min') }}</span>
+              </button>
+          </div>
+
+          <div class="quick-row">
+              <button v-if="lastWorkout" type="button" class="quick" :aria-label="`${t('start.repeat')}: ${lastWhen}, ${lastSummary}`" data-test="start-repeat" @click="repeatWorkout(lastWorkout)">
+                  <AppIcon name="repeat" class="quick-icon" /><span>{{ t('start.quick.repeat') }}</span><small>{{ lastWhen }}</small>
+              </button>
+              <button v-if="!blank" type="button" class="quick" :aria-label="t('start.quick.emptyFull')" data-test="start-empty" @click="startWorkout">
+                  <AppIcon name="plus" class="quick-icon" /><span>{{ t('start.quick.empty') }}</span>
+              </button>
+              <!-- Spiel und Mannschaftstraining ohne Sätze erfassen (zählen über Minuten × sRPE in die Last) -->
+              <template v-if="football">
+                  <button type="button" class="quick" :aria-label="t('match.log')" data-test="log-match" @click="openMatchModal()">
+                      <AppIcon name="match" class="quick-icon" /><span>{{ t('start.quick.match') }}</span>
+                  </button>
+                  <button type="button" class="quick" :class="{ 'is-due': teamOpen }" :aria-label="`${t('team.log')}${teamOpen ? `: ${t('team.today')}` : teamLoggedToday ? `: ${t('team.loggedToday')}` : ''}`" data-test="log-team" @click="openTeamModal()">
+                      <TeamIcon class="quick-icon" /><span>{{ t('start.quick.team') }}</span>
+                      <small v-if="teamOpen || teamLoggedToday">{{ teamOpen ? t('start.quick.teamToday') : t('start.quick.teamLogged') }}</small>
+                  </button>
+              </template>
+          </div>
+
+          <button type="button" class="find-row" data-test="open-catalog" @click="openCatalog">
+              <AppIcon name="search" class="h-6 w-6 flex-shrink-0" />{{ t('start.find') }}
           </button>
-          <button type="button" @click="openTeamModal()" data-test="log-team"
-                  class="glass-panel relative flex min-w-0 flex-col items-start rounded-2xl px-4 py-4 text-left transition-colors hover:border-accent/60"
-                  :class="teamOpen ? 'border-accent/60' : ''">
-              <span class="display flex max-w-full items-center gap-1.5 text-lg leading-tight text-white"><TeamIcon class="hidden h-5 w-5 flex-shrink-0 text-accent min-[360px]:block" /><span class="min-w-0">{{ t('team.log') }}</span></span>
-              <span class="mt-1 font-mono text-tiny" :class="teamOpen ? 'font-bold text-accent' : 'text-slate-400'">
-                  {{ todayPlan?.team ? (teamLoggedToday ? t('team.loggedToday') : t('team.today')) : t('team.infoShort') }}
-              </span>
-          </button>
-      </div>
+          <CoachHint v-if="football" id="field" class="mt-4 !mb-0" />
+      </template>
   </section>
 </template>

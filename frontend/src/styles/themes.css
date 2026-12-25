@@ -342,7 +342,16 @@
   --c-red-1: 255 138 112;
   --c-red-2: 236 58 46;
   --c-red-3: 150 14 26;
+  /* Hantelscheibe in «Тренировка»: Gummi bleibt auch am Tag dunkel; Nabe = Hauptaktion des Themes */
+  --c-plate: 20 22 26;
+  --c-plate-2: 38 41 47;
+  --c-plate-shine: 104 109 118;
+  --c-plate-text: 236 238 242;
+  --c-plate-hub: var(--c-accent);
+  --c-plate-on-hub: var(--c-on-accent);
 }
+[data-theme='sky'] { --c-plate: 16 26 54; --c-plate-2: 27 41 78; --c-plate-shine: 107 127 174; --c-plate-hub: 255 255 255; --c-plate-on-hub: 10 22 56; }
+[data-theme='redmoon'] { --c-plate-hub: 222 220 221; --c-plate-on-hub: 22 3 5; }
 [data-theme='redmoon'] { --c-crater: 96 8 16; }
 .sky-swatch { --sw-1: 127 178 236; --sw-2: 220 236 253; --sw-3: 21 41 106; --sw-orb: 255 244 214; }
 .sky-swatch[data-mode='auto'] { --sw-2: 12 26 68; }

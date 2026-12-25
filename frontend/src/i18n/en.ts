@@ -1299,7 +1299,7 @@ export const en = {
     count: '{n} of {total}', back: 'Back', next: 'Next', finish: 'Finish',
     repeat: 'Show the tour', repeatHint: 'The coach shows you the main buttons in a minute',
     start: { title: 'Your workout starts here', text: 'One button for every day. With a plan it opens the right day, without one a free workout.' },
-    log: { title: 'Add an exercise, tick off sets', text: 'The plus adds an exercise. After a set tap the check next to weight and reps - it is saved, even offline.' },
+    log: { title: 'Start and tick off sets', text: 'The weight plate starts your workout. After a set tap the check next to weight and reps - it is saved, even offline.' },
     plan: { title: 'This is your week', text: 'Choose a ready-made plan and your training days. Home always shows what is on today.' },
     progress: { title: 'Got a question? Call the coach', text: 'You find the coach on every screen. And here in "Data" your history, records and progress add up.' },
     progressSolo: 'Here in "Data" your history, records and progress add up.', progressSoloTitle: 'See yourself improve here',
@@ -1338,6 +1338,9 @@ export const en = {
     planTomorrow: 'Tomorrow in your plan',
     planOn: '{date} in your plan',
     repeat: 'Repeat last',
+    quick: { repeat: 'Repeat', empty: 'Empty', emptyFull: 'Empty workout', match: 'Match', team: 'Team', teamToday: 'today', teamLogged: 'logged' },
+    find: 'Find an exercise',
+    usually: 'Usually about {n} min',
   },
   appearance: {
     title: 'Appearance',
