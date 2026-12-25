@@ -771,6 +771,8 @@ async function handleApi(req, res, url) {
     if (Object.keys(errors).length) return problem(res, 400, 'One or more validation errors occurred.', errors);
     const now = new Date().toISOString();
     const old = db.routines.find((r) => r.userId === user.id && r.clientId === m[1]);
+    // Nur abgehakt (contentChanged = false): Texte, Tage und Zeiten bleiben wie gespeichert
+    if (old && body.contentChanged === false) for (const k of ['title', 'kind', 'days', 'startDate', 'endDate', 'reason', 'steps', 'timesPerDay', 'times']) body[k] = old[k];
     const perDay = Math.max(1, Math.min(6, body.timesPerDay ?? 1));
     // Wie der Server: Zeiten sortiert/eindeutig/gekürzt; fehlen times/pain (ältere App), bleibt das Gespeicherte
     const times = [...new Set((body.times ?? old?.times ?? []).filter(isTime))].sort().slice(0, perDay);

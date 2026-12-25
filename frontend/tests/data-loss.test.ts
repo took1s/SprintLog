@@ -249,6 +249,65 @@ describe('Schmerzwerte von zwei Geräten', () => {
   });
 });
 
+describe('Routine-Texte von zwei Geräten', () => {
+  const store = (r: Routine) => { signedIn(); const s = useRoutinesStore(); s.routines = [r]; return s; };
+  const settle = async () => { for (let i = 0; i < 4; i++) await tick(); };
+
+  it('Haken und Schmerz melden die Texte als unverändert, Bearbeiten und Neuanlegen als geändert', async () => {
+    const puts = recordPuts();
+    const s = store(routine({ kind: 'rehab' }));
+    s.setCount(ID, 1, '2026-11-10');
+    await settle();
+    s.setPain(ID, 3, '2026-11-10');
+    await settle();
+    s.openEdit(ID); s.editor.draft.title = 'Neu'; s.save();
+    await settle();
+    s.setCount(ID, 2, '2026-11-10');
+    await settle();
+    expect(puts.map((p) => p.body.contentChanged)).toEqual([false, false, true, false]);
+    s.openNew({ title: 'Zweite', steps: [{ name: 'Plank', dose: null }] }); s.save();
+    await settle();
+    expect(puts.at(-1)!.body).toMatchObject({ title: 'Zweite', contentChanged: true });
+  });
+
+  it('offline bearbeitet und danach abgehakt: die Texte gehen trotzdem mit', async () => {
+    const s = store(routine());
+    const puts = recordPuts();
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    s.openEdit(ID); s.editor.draft.title = 'Neu'; s.save();
+    s.setCount(ID, 1, '2026-11-10');
+    onLine.mockReturnValue(true);
+    await s.pushPending();
+    expect(puts).toHaveLength(1);
+    expect(puts[0]!.body).toMatchObject({ title: 'Neu', contentChanged: true });
+  });
+
+  it('während des Sendens abgehakt: zweites Senden meldet keine Texte; noch einmal bearbeitet: schon', async () => {
+    const release: (() => void)[] = [];
+    const puts = recordPuts(() => new Promise((r) => { release.push(() => r(json({}))); }));
+    const s = store(routine());
+    s.openEdit(ID); s.editor.draft.title = 'Neu'; s.save();
+    await tick();
+    s.setCount(ID, 1, '2026-11-10');
+    release[0]!();
+    await settle();
+    expect(puts[1]!.body.contentChanged).toBe(false);
+    s.openEdit(ID); s.editor.draft.title = 'Neuer'; s.save();
+    release[1]!();
+    await settle();
+    expect(puts[2]!.body).toMatchObject({ title: 'Neuer', contentChanged: true });
+    release[2]!();
+  });
+
+  it('ausstehende Änderung aus der vorigen App-Version: Texte vorsichtshalber mitsenden', async () => {
+    const puts = recordPuts();
+    signedIn();
+    localStorage.setItem('sprintlog:7:routines', JSON.stringify([routine({ doneBase: {}, pending: 'put' })]));
+    await useRoutinesStore().load();
+    expect(puts[0]!.body.contentChanged).toBe(true);
+  });
+});
+
 describe('1c: Durchgang über Mitternacht', () => {
   it('zählt für den Tag, an dem er begonnen wurde - auch der Schmerzwert', async () => {
     vi.useFakeTimers();

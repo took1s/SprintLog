@@ -15,7 +15,7 @@ public record RoutineDoneChange(DateOnly Day, int From, int To);
 
 public record RoutineInput(string? Title, string? Kind, int Days, DateOnly StartDate, DateOnly? EndDate, string? Reason, List<RoutineStepDto>? Steps,
     List<DateOnly>? DoneDates = null, string? Source = null, int TimesPerDay = 1, List<string>? Times = null, List<RoutinePainDto>? Pain = null,
-    List<RoutineDoneChange>? DoneChanges = null, List<RoutinePainChange>? PainChanges = null)
+    List<RoutineDoneChange>? DoneChanges = null, List<RoutinePainChange>? PainChanges = null, bool? ContentChanged = null)
 {
     /// <summary>Uhrzeit "HH:mm" (24 h).</summary>
     public static bool IsTime(string? s) =>

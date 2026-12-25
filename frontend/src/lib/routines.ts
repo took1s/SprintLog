@@ -46,6 +46,8 @@ export interface Routine {
   doneTried?: Record<string, number>;
   /** Nur lokal: Tage, deren Schmerzwert hier geändert und noch nicht bestätigt ist (siehe painChanges). */
   painEdited?: string[];
+  /** Nur lokal: Texte, Tage oder Zeiten hier bearbeitet und noch nicht bestätigt (sonst behält der Server seine neueren). */
+  contentEdited?: boolean;
 }
 
 /** Geänderter Tag: von der zuletzt bestätigten Anzahl auf die neue. */
@@ -352,6 +354,13 @@ export const painChanges = (r: Pick<Routine, 'pain' | 'painEdited'>): { day: str
 /** Server hat `sent` gespeichert: offen bleiben nur Tage, deren Wert sich seitdem noch einmal geändert hat. */
 export const ackPain = <T extends Pick<Routine, 'pain' | 'painEdited'>>(current: T, sent: Pick<Routine, 'pain'>): T =>
   ({ ...current, painEdited: (current.painEdited ?? []).filter((day) => painOn(current, day) !== painOn(sent, day)) });
+
+/** Alles, was im Editor steht - ohne Haken, Schmerz und Verwaltungsfelder. */
+const contentOf = (r: Routine): string => JSON.stringify([r.title, r.kind, r.days, r.startDate, r.endDate, r.reason, r.steps, r.timesPerDay, r.times]);
+
+/** Server hat `sent` gespeichert: Der Inhalt bleibt nur offen, wenn er seitdem noch einmal bearbeitet wurde. */
+export const ackContent = (current: Routine, sent: Routine): Routine =>
+  ({ ...current, contentEdited: !!current.contentEdited && contentOf(current) !== contentOf(sent) });
 
 export type PainTrend = 'falling' | 'stable' | 'rising';
 

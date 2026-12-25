@@ -9,8 +9,8 @@ namespace SprintLog.Api.Endpoints;
 
 /// <summary>
 /// Routinen (Dehnen, Reha, Prävention): GET alle, PUT pro Client-Id (anlegen oder überschreiben, idempotent für die
-/// Offline-Queue), DELETE. Erledigte Durchgänge und Schmerzwerte werden zusammengeführt (RoutineInput.MergeDone, MergePain), bei den übrigen Feldern
-/// gewinnt das letzte Schreiben (ein Nutzer, wenige Geräte).
+/// Offline-Queue), DELETE. Erledigte Durchgänge und Schmerzwerte werden zusammengeführt (RoutineInput.MergeDone, MergePain). Bei den übrigen
+/// Feldern gewinnt das letzte Bearbeiten: Ein Gerät, das nur abhakt (ContentChanged = false), ändert sie nicht.
 /// </summary>
 public static class RoutineEndpoints
 {
@@ -56,23 +56,10 @@ public static class RoutineEndpoints
             return new ValidationErrors().Add("routine", $"At most {MaxRoutines} routines are allowed.").ToResult();
 
         routine ??= db.Routines.Add(new Routine { UserId = userId.Value, ClientId = clientId, CreatedAt = now, Source = input.Source ?? "user" }).Entity;
-        routine.Title = input.Title!.Trim();
-        routine.Kind = input.Kind!;
-        routine.Days = input.Days;
-        routine.StartDate = input.StartDate;
-        routine.EndDate = input.EndDate;
-        routine.Reason = string.IsNullOrWhiteSpace(input.Reason) ? null : input.Reason.Trim();
-        routine.Steps = input.Steps!.Select(s => new RoutineStep
-        {
-            Name = s.Name!.Trim(),
-            Dose = string.IsNullOrWhiteSpace(s.Dose) ? null : s.Dose.Trim(),
-            ExerciseId = s.ExerciseId is { } id && known.Contains(id) ? id : null,
-        }).ToList();
-        routine.TimesPerDay = input.TimesPerDay;
+        // Ältere App ohne ContentChanged: wie bisher alles übernehmen
+        if (created || input.ContentChanged != false) ApplyContent(routine, input, known);
         // Neu angelegt (oder auf einem anderen Gerät gelöscht): den ganzen mitgeschickten Verlauf übernehmen
-        routine.DoneDates = (created ? input with { DoneChanges = null } : input).MergeDone(routine.DoneDates);
-        // Uhrzeiten: fehlen sie im Request (ältere App), bleiben die gespeicherten
-        routine.Times = RoutineInput.NormalizeTimes(input.Times ?? routine.Times, routine.TimesPerDay);
+        routine.DoneDates = (input with { TimesPerDay = routine.TimesPerDay, DoneChanges = created ? null : input.DoneChanges }).MergeDone(routine.DoneDates);
         routine.Pain = (created ? input with { PainChanges = null } : input).MergePain(routine.Pain);
         routine.UpdatedAt = now;
 
@@ -89,6 +76,26 @@ public static class RoutineEndpoints
             return await Upsert(clientId, input, http, db, time, ct);
         }
         return Results.Ok(RoutineResponse.From(routine));
+    }
+
+    /// <summary>Alles aus dem Editor übernehmen (Texte, Tage, Schritte, Zeiten).</summary>
+    private static void ApplyContent(Routine routine, RoutineInput input, IReadOnlySet<int> known)
+    {
+        routine.Title = input.Title!.Trim();
+        routine.Kind = input.Kind!;
+        routine.Days = input.Days;
+        routine.StartDate = input.StartDate;
+        routine.EndDate = input.EndDate;
+        routine.Reason = string.IsNullOrWhiteSpace(input.Reason) ? null : input.Reason.Trim();
+        routine.Steps = input.Steps!.Select(s => new RoutineStep
+        {
+            Name = s.Name!.Trim(),
+            Dose = string.IsNullOrWhiteSpace(s.Dose) ? null : s.Dose.Trim(),
+            ExerciseId = s.ExerciseId is { } id && known.Contains(id) ? id : null,
+        }).ToList();
+        routine.TimesPerDay = input.TimesPerDay;
+        // Uhrzeiten: fehlen sie im Request (ältere App), bleiben die gespeicherten
+        routine.Times = RoutineInput.NormalizeTimes(input.Times ?? routine.Times, routine.TimesPerDay);
     }
 
     private static async Task<IResult> Delete(string clientId, HttpContext http, AppDbContext db, CancellationToken ct)

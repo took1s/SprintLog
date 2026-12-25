@@ -180,6 +180,31 @@ public class RoutineTests
     }
 
     [Fact]
+    public async Task Tick_from_a_stale_device_keeps_the_newer_texts()
+    {
+        var user = await _factory.CreateUserAsync();
+        object Body(string title, int days, int timesPerDay, string step, string[] times, bool? contentChanged, object[] changes) => new
+        {
+            title, kind = "mobility", days, timesPerDay, times, startDate = InDays(-3), endDate = InDays(10),
+            steps = new[] { new { name = step } }, doneChanges = changes, contentChanged,
+        };
+        const string url = "/api/routines/rt-content1";
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, await user.Client.PutAsJsonAsync(url, Body("Alt", 127, 1, "Alt", ["08:00"], true, [])));
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, await user.Client.PutAsJsonAsync(url, Body("Neu", 31, 3, "Neu", ["07:00", "12:00", "20:00"], true, [Change(Today, 0, 2)])));
+
+        // Gerät B kennt nur den alten Text (1x am Tag) und hakt gestern ab
+        var r = await HttpAssert.JsonAsync<RoutineResponse>(HttpStatusCode.OK,
+            await user.Client.PutAsJsonAsync(url, Body("Alt", 127, 1, "Alt", ["08:00"], false, [Change(InDays(-1), 0, 1)])));
+        Assert.Equal(("Neu", 31, 3, "Neu"), (r.Title, r.Days, r.TimesPerDay, r.Steps.Single().Name));
+        Assert.Equal(new[] { "07:00", "12:00", "20:00" }, r.Times);
+        Assert.Equal(3, r.DoneDates.Count);
+
+        // Ältere App ohne contentChanged: wie bisher gilt der letzte Stand
+        r = await HttpAssert.JsonAsync<RoutineResponse>(HttpStatusCode.OK, await user.Client.PutAsJsonAsync(url, Body("Älter", 127, 3, "Neu", ["07:00"], null, [])));
+        Assert.Equal("Älter", r.Title);
+    }
+
+    [Fact]
     public async Task Invalid_tick_changes_are_rejected()
     {
         var user = await _factory.CreateUserAsync();
