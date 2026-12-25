@@ -25,6 +25,7 @@ const goal = (exerciseId: number, pending?: 'put') => ({
   exerciseId, targetWeight: 100, targetReps: 1, increment: 2.5, startE1RM: null, targetDate: null, createdAt: '1', updatedAt: '1', achievedAt: null, pending,
 });
 const wellness = (date: string, pending: boolean) => ({ date, sleep: 4, energy: 4, soreness: 2, mood: 4, sleepHours: 8, note: null, pending });
+const fitnessTest = (id: string, pending?: 'put') => ({ clientId: id, day: '2026-11-10', test: 'cmj', value: 40, notes: null, updatedAt: '1', pending });
 const localExercise = { id: -5, name: 'Eigene', category: 'Gym', muscleGroup: null, trackingType: 'WeightReps' };
 
 /** Je ein gesendeter und ein noch nicht gesendeter Eintrag. */
@@ -35,6 +36,8 @@ function seed(user: number) {
   put(user, 'wellness', [wellness('2026-11-12', false), wellness('2026-11-13', true)]);
   put(user, 'exercises', [{ ...localExercise, id: 1, name: 'Bench Press' }, localExercise]);
   put(user, 'athlete', { heightCm: 180, pending: true });
+  put(user, 'fitnessTests', [fitnessTest('ft-sent0001'), fitnessTest('ft-open0001', 'put')]);
+  put(user, 'daily', [{ day: '2026-11-12', weightKg: 80, pending: false }, { day: '2026-11-13', proteinG: 30, pending: true, edited: ['proteinG'] }]);
 }
 
 type Handler = (method: string, url: string, body: any) => Response | Promise<Response> | undefined;
@@ -71,6 +74,8 @@ function expectOnlyUnsent(user: number) {
   expect(stored(user, 'wellness').map((r: any) => r.date)).toEqual(['2026-11-13']);
   expect(stored(user, 'exercises').map((r: any) => r.id)).toEqual([-5]);
   expect(stored(user, 'athlete')).toMatchObject({ heightCm: 180 });
+  expect(stored(user, 'fitnessTests').map((r: any) => r.clientId)).toEqual(['ft-open0001']);
+  expect(stored(user, 'daily').map((r: any) => r.day)).toEqual(['2026-11-13']);
 }
 
 describe('nicht Gesendetes überlebt das Abmelden', () => {
@@ -130,8 +135,8 @@ describe('nicht Gesendetes überlebt das Abmelden', () => {
     await settle();
     const leaving = app.logout();
     const ui = useUiStore();
-    // Routine, geplante Einheit, Ziel, Befinden, eigene Übung, Profil, Tageswert
-    expect(ui.dialog.message).toContain('7');
+    // Routine, geplante Einheit, Ziel, Befinden, eigene Übung, Profil, Leistungstest, Tageswert
+    expect(ui.dialog.message).toContain('8');
     ui.resolveDialog(false);
     await leaving;
     expect(app.user).not.toBeNull();

@@ -12,6 +12,8 @@ const LISTS = {
   planned: pending,
   goals: pending,
   wellness: pending,
+  fitnessTests: pending,
+  daily: pending,
   exercises: (x: unknown) => isLocalExerciseId((x as Exercise).id), // offline angelegt - Einheiten in der Warteschlange brauchen sie
 } satisfies Partial<Record<keyof UserKeys, (x: unknown) => boolean>>;
 
@@ -30,7 +32,6 @@ export function keepOnlyUnsent(k: UserKeys): void {
 /** Anzahl nicht gesendeter Änderungen (Einheiten, Routinen, Ziele, Tageswerte ...) - für die Warnung beim Abmelden. */
 export function countUnsent(k: UserKeys): number {
   const lists = (Object.keys(LISTS) as (keyof typeof LISTS)[]).reduce((n, name) => n + list(k[name]).filter(LISTS[name]).length, 0);
-  const daily = [...list(k.fitnessTests), ...list(k.daily)].filter(pending).length;
   const maps = [k.favoritesPending, k.schedulePending].reduce((n, key) => n + Object.keys(readJson<object>(key, {})).length, 0);
-  return list(k.queue).length + lists + daily + maps + (pending(readJson(k.athlete)) ? 1 : 0);
+  return list(k.queue).length + lists + maps + (pending(readJson(k.athlete)) ? 1 : 0);
 }
