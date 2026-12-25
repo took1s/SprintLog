@@ -55,7 +55,7 @@ const bar = (value: number | null) => ({ good: 'bg-emerald-400', ok: 'bg-white/3
           </div>
           <div class="grid grid-cols-3 gap-3">
               <label class="block"><span class="label-xs mb-1">{{ t('wellness.sleepHours') }}</span>
-                  <DecimalInput v-model="checkIn.sleepHours" class="cyber-input w-full rounded-xl p-2.5 text-sm" placeholder="8" /></label>
+                  <DecimalInput v-model="checkIn.sleepHours" class="cyber-input w-full rounded-xl p-2.5 text-sm" placeholder="8" data-test="check-in-hours" /></label>
               <label class="col-span-2 block"><span class="label-xs mb-1">{{ t('wellness.note') }}</span>
                   <input v-model="checkIn.note" maxlength="200" class="cyber-input w-full rounded-xl p-2.5 text-sm" :placeholder="t('wellness.notePlaceholder')"></label>
           </div>

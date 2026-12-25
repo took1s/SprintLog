@@ -43,6 +43,7 @@ export const de: Messages = {
     sessions: { one: '{n} Einheit', other: '{n} Einheiten' },
     exercises: { one: '{n} Übung', other: '{n} Übungen' },
     days: { one: '{n} Tag', other: '{n} Tage' },
+    nights: { one: '{n} Nacht', other: '{n} Nächte' },
     weeks: { one: '{n} Woche', other: '{n} Wochen' },
     kg: 'kg',
     m: 'm',
@@ -1549,6 +1550,15 @@ export const de: Messages = {
     info: 'Spiele zählen zur Trainingsbelastung (Minuten × RPE).',
     errors: { minutes: 'Gib die gespielten Minuten ein (1-180).', rpe: 'Bewerte, wie anstrengend das Spiel war.' },
     toast: { saved: 'Spiel gespeichert - es zählt zur Trainingsbelastung.' },
+  },
+  sleep: {
+    title: 'Schlaf',
+    range: 'Zeitraum',
+    ranges: { week: '7 Tage', month: '30 Tage', all: 'Gesamt' },
+    chart: 'Schlafstunden',
+    caption: { day: 'Stunden pro Nacht, gestrichelt = Durchschnitt. Nächte ohne Daten zählen nicht.', week: 'Durchschnitt pro Woche, gestrichelt = alle Nächte.', month: 'Durchschnitt pro Monat, gestrichelt = alle Nächte.' },
+    empty: 'Noch keine Schlafdaten. Trag deine Stunden im täglichen Check-in ein (Tab Plan) oder verbinde unten deine Uhr.',
+    none: 'Keine Nächte in diesem Zeitraum.',
   },
   wellness: {
     today: 'Heute',

@@ -1182,6 +1182,8 @@ input[type="number"] { -moz-appearance: textfield; }
 .body-ring-done { stroke: rgb(var(--c-success)); transition: stroke-dashoffset 0.5s ease; }
 .body-band { background: rgb(var(--c-success) / 0.1); border-top: 1px dashed rgb(var(--c-success) / 0.45); border-bottom: 1px dashed rgb(var(--c-success) / 0.45); }
 .chart-grid { stroke: rgb(var(--c-fg) / 0.08); stroke-width: 1; }
+.sleep-bar { fill: rgb(var(--c-fg) / 0.32); }
+.sleep-avg-line { stroke: rgb(var(--c-fg)); stroke-width: 1.5; stroke-dasharray: 4 4; }
 .chart-axis { fill: rgb(var(--c-subtle)); font-size: var(--fs-micro); font-family: var(--font-num, ui-monospace, monospace); }
 /* Uhr: Status-Pille, Datenweg, nummerierte Schritte */
 .watch-status { flex-shrink: 0; border-radius: 9999px; padding: 3px 10px; font-size: var(--fs-tiny); font-weight: 800; text-transform: var(--label-case); letter-spacing: var(--label-tracking); }

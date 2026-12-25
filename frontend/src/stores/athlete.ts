@@ -285,7 +285,7 @@ export const useAthleteStore = defineStore('athlete', () => {
     await proteinSync.pull();
     try {
       await pushDaily();
-      const fresh = await app().api().get<DailyLog[]>('/api/daily?days=180');
+      const fresh = await app().api().get<DailyLog[]>('/api/daily?days=1830');
       const pending = daily.value.filter((d) => d.pending);
       daily.value = [...pending, ...fresh.filter((f) => !pending.some((p) => p.day === f.day))].sort((a, b) => a.day.localeCompare(b.day));
       persistDaily();

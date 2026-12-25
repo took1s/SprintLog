@@ -2354,7 +2354,7 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   // Körper steht über den Tests
   await page.waitForSelector('[data-test=athlete-panel] [data-test=health]');
   const order = await page.$$eval('[data-test=athlete-panel] > section', (els) => els.map((e) => e.getAttribute('data-test')));
-  assert.deepEqual(order, ['body-card', 'body-trends', 'tests-card', 'health']);
+  assert.deepEqual(order, ['body-card', 'body-trends', 'sleep-card', 'tests-card', 'health']);
   // Heute wiegen, gestern nachtragen (±0,1 vom letzten Wert)
   await page.fill('[data-test=weight-input]', '76.4');
   await page.click('[data-test=weight-save]');
@@ -2398,10 +2398,18 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   await page.click('[data-test=check-in-missed]');
   assert.equal(await page.getAttribute(`[data-test=check-in-days] [data-day="${day(-1)}"]`, 'aria-checked'), 'true');
   await page.click('[data-wellness="sleep-2"]');
+  await page.fill('[data-test=check-in-hours]', '6.5');
   await page.click('button:has-text("Save check-in")');
   const wellness = await waitFor(async () => (await api('GET', '/api/wellness', token)).find((w) => w.date === day(-1)));
   assert.equal(wellness.sleep, 2);
   assert.equal(await page.locator('[data-test=check-in-missed]').count(), 0);
+  // Schlafstunden landen in der Schlaf-Karte (Woche, Monat, gesamt)
+  await page.click('nav >> text=DATA');
+  await page.click('[role=tab] >> text=Athlete');
+  await page.waitForSelector('[data-test=sleep-chart]');
+  assert.deepEqual(await page.locator('[data-test=sleep-avg]').allInnerTexts(), ['6:30', '6:30', '6:30']);
+  await page.click('[data-sleep-range=all]');
+  assert.equal(await page.locator('[data-test=sleep-chart] .sleep-bar').count(), 1);
 
   // Verlauf: zwei Einheiten, neueste offen, Suche
   await api('POST', '/api/workouts', token, { clientId: crypto.randomUUID(), date: new Date(Date.now() - 86400_000).toISOString(), workoutType: 'Gym', durationSeconds: 3600, sessionRpe: 6,

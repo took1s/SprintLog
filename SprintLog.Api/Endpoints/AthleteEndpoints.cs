@@ -13,7 +13,7 @@ namespace SprintLog.Api.Endpoints;
 /// </summary>
 public static class AthleteEndpoints
 {
-    public const int MaxDailyDays = 400;
+    public const int MaxDailyDays = 1830; // 5 Jahre ("gesamte Zeit" beim Schlaf)
 
     public static void MapAthleteEndpoints(this IEndpointRouteBuilder app)
     {

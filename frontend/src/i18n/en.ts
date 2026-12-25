@@ -42,6 +42,7 @@ export const en = {
     sessions: { one: '{n} session', other: '{n} sessions' },
     exercises: { one: '{n} exercise', other: '{n} exercises' },
     days: { one: '{n} day', other: '{n} days' },
+    nights: { one: '{n} night', other: '{n} nights' },
     weeks: { one: '{n} week', other: '{n} weeks' },
     kg: 'kg',
     m: 'm',
@@ -1548,6 +1549,15 @@ export const en = {
     info: 'Matches count towards your training load (minutes × RPE).',
     errors: { minutes: 'Enter the minutes played (1-180).', rpe: 'Rate how hard the match was.' },
     toast: { saved: 'Match saved - it counts towards your training load.' },
+  },
+  sleep: {
+    title: 'Sleep',
+    range: 'Period',
+    ranges: { week: '7 days', month: '30 days', all: 'All time' },
+    chart: 'Hours of sleep',
+    caption: { day: 'Hours per night, dashed line = average. Nights without data are left out.', week: 'Average per week, dashed line = average of all nights.', month: 'Average per month, dashed line = average of all nights.' },
+    empty: 'No sleep data yet. Enter your hours in the daily check-in (Plan tab) or connect your watch below.',
+    none: 'No nights in this period.',
   },
   wellness: {
     today: 'Today',

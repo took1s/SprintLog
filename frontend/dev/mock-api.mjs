@@ -1027,7 +1027,7 @@ function seedDemo() {
   // Tageswerte: Gewicht 8 Wochen leicht fallend, Eiweiß und Apple-Health-Werte der letzten Tage
   for (let d = -55; d <= 0; d++) {
     const row = { userId: user.id, day: dayKey(d), weightKg: d % 2 === 0 ? Math.round((76.2 - d * 0.025 + Math.sin(d) * 0.4) * 10) / 10 : null,
-      proteinG: d > -10 && d < 0 ? 95 + ((d * 37) % 50 + 50) % 55 : null, sleepMinutes: d > -14 ? 420 + ((d * 53) % 70 + 70) % 70 : null,
+      proteinG: d > -10 && d < 0 ? 95 + ((d * 37) % 50 + 50) % 55 : null, sleepMinutes: 390 + ((d * 53) % 100 + 100) % 100,
       restingHr: d > -14 ? 52 + ((d * 7) % 4 + 4) % 4 : null, hrv: d > -14 ? 62 + ((d * 11) % 14 + 14) % 14 : null, steps: d > -14 ? 7000 + ((d * 997) % 5000 + 5000) % 5000 : null, updatedAt: created };
     if (Object.entries(row).some(([k, v]) => !['userId', 'day', 'updatedAt'].includes(k) && v != null)) db.daily.push(row);
   }

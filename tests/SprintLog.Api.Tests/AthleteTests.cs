@@ -68,6 +68,10 @@ public class AthleteTests
         await HttpAssert.StatusAsync(HttpStatusCode.NoContent, await user.Client.PutAsJsonAsync($"/api/daily/{Iso(Today.AddDays(-5))}", new { }));
         Assert.Equal(2, (await HttpAssert.JsonAsync<List<DailyLogResponse>>(HttpStatusCode.OK, await user.Client.GetAsync("/api/daily"))).Count);
 
+        // "Gesamte Zeit" beim Schlaf: auch Nächte, die länger als ein Jahr her sind
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, await user.Client.PutAsJsonAsync($"/api/daily/{Iso(Today.AddDays(-500))}", new { sleepMinutes = 430 }));
+        Assert.Equal(3, (await HttpAssert.JsonAsync<List<DailyLogResponse>>(HttpStatusCode.OK, await user.Client.GetAsync("/api/daily?days=1830"))).Count);
+
         var bad = await user.Client.PutAsJsonAsync($"/api/daily/{Iso(Today)}", new { weightKg = 10.0, restingHr = 300 });
         var fields = await HttpAssert.ValidationFieldsAsync(bad);
         Assert.Contains("weightKg", fields);

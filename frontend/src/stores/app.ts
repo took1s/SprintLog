@@ -23,6 +23,7 @@ import { exportCsv, exportJson } from '../lib/export';
 import { BODYWEIGHT_EXERCISES } from '../lib/bodyweight';
 import { blockOrder, ghostFor, matchScore, normalize, previousSets, type GhostValues } from '../lib/workout';
 import { exerciseAliases } from '../i18n/aliases';
+import { roundedWatchHours, sleepNights } from '../lib/sleep';
 import { localDay, readiness, readinessAdvice, readinessTrend, weeklyAverage, type WellnessEntry, type WellnessField } from '../lib/wellness';
 import {
   programStatus, suggestTarget, setsDone, loadStatus, ZONE_INFO, effectivePrescription, programProgress,
@@ -2384,6 +2385,9 @@ export const useAppStore = defineStore('app', () => {
   const readinessDays = computed(() => readinessTrend(wellness.value, 14, clockDate.value));
   const readinessHint = computed(() => readinessAdvice(readinessToday.value, loadInfo.value.zone));
 
+  /** Alle Nächte mit Schlafdauer (Uhr + Check-in), älteste zuerst. */
+  const nights = computed(() => sleepNights(athleteStore.daily, wellness.value));
+
   function persistWellness() { if (keys.value) writeJson(keys.value.wellness, wellness.value); }
 
   async function loadWellness() {
@@ -2392,7 +2396,7 @@ export const useAppStore = defineStore('app', () => {
     if (!online.value) return;
     try {
       await pushPendingWellness();
-      const fresh = await api().get<WellnessEntry[]>('/api/wellness?days=56');
+      const fresh = await api().get<WellnessEntry[]>('/api/wellness?days=1830');
       const pending = wellness.value.filter((w) => w.pending);
       wellness.value = [...pending, ...fresh.filter((f) => !pending.some((p) => p.date === f.date))].sort((a, b) => b.date.localeCompare(a.date));
       persistWellness();
@@ -2426,7 +2430,7 @@ export const useAppStore = defineStore('app', () => {
     checkIn.value = {
       open: true, date: day, busy: false,
       sleep: entry?.sleep ?? 3, energy: entry?.energy ?? 3, soreness: entry?.soreness ?? 3, mood: entry?.mood ?? 3,
-      sleepHours: entry?.sleepHours ?? (watchSleep ? Math.round((watchSleep / 60) * 2) / 2 : null), note: entry?.note ?? '',
+      sleepHours: entry?.sleepHours ?? (watchSleep ? roundedWatchHours(watchSleep) : null), note: entry?.note ?? '',
     };
   }
 
@@ -3119,7 +3123,7 @@ export const useAppStore = defineStore('app', () => {
     isAuthenticated, keys, exercisesById, allWorkouts, records, prInfo, usage, clockDate,
     calendarFocus, openCalendarDay, activeProgram, otherPrograms, programInfo, nextPlanKicker, loadInfo, loadZone, planTargets, planProgress, exerciseGroups,
     planWeek, isDeloadNow, currentPrescription, templateFilter, filteredTemplates,
-    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, setWorkoutHealth, logWatchSession, wellness, checkIn, todayWellness, readinessToday, readinessWeek, readinessDays, readinessHint,
+    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, setWorkoutHealth, logWatchSession, wellness, nights, checkIn, todayWellness, readinessToday, readinessWeek, readinessDays, readinessHint,
     loadWellness, openCheckIn, setWellnessValue, saveCheckIn, checkInDays, missedYesterday, progressInPlan,
     pendingCount, failedCount, syncState,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,
