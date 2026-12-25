@@ -6,7 +6,7 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const PORT = 5199;
+const PORT = Number(process.env.E2E_PORT) || 5199; // anderer Port, wenn parallel schon ein Lauf aktiv ist
 const BASE = `http://localhost:${PORT}`;
 let server;
 let browser;
