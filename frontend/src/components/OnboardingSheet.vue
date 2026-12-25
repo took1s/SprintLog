@@ -12,7 +12,9 @@ import { WEEKDAYS } from '@/lib/schedule';
 import { tap } from '@/lib/native';
 import type { PlanFocus, PlanLevel } from '@/lib/planBuilder';
 import type { ProgramTemplate } from '@/types';
+import { appearance, isSky } from '@/lib/theme';
 import AppIcon from '@/components/AppIcon.vue';
+import CoachPicture from '@/components/decor/CoachPicture.vue';
 
 const app = useAppStore();
 const onboarding = useOnboardingStore();
@@ -28,7 +30,8 @@ const LEVELS: PlanLevel[] = ['Beginner', 'Intermediate', 'Advanced'];
 const DAYS = [2, 3, 4, 5] as const;
 const SPORT_ICONS = { football: 'field', gym: 'gym', home: 'home' } as const;
 // 1.1.2024 war ein Montag
-const dayName = (d: number) => new Date(2024, 0, 1 + d).toLocaleDateString(intlLocale(), { weekday: 'long' });
+const dayName = (d: number, weekday: 'long' | 'short' = 'long') => new Date(2024, 0, 1 + d).toLocaleDateString(intlLocale(), { weekday }).replace('.', '');
+const picture = computed(() => isSky(appearance.value.theme));
 
 function answer(change: () => void) { tap(); change(); onboarding.go(1); }
 const pickSport = (s: Sport) => answer(() => { onboarding.setSport(s); });
@@ -52,26 +55,27 @@ watch([step, visible], () => { if (visible.value) void nextTick(() => title.valu
 
 <template>
   <transition name="sheet">
-      <div v-if="visible" class="onboarding fixed inset-0 z-[80] flex justify-center bg-ink" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" data-test="onboarding" :data-step="step">
-          <div class="flex h-full w-full max-w-md flex-col px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
-              <div class="flex min-h-[2.75rem] items-center justify-between gap-3">
-                  <button v-if="index > 0" type="button" class="-ml-2 min-h-[2.75rem] px-2 text-sm font-bold text-slate-300" data-test="onboarding-back" @click="onboarding.go(-1)">‹ {{ t('onboarding.back') }}</button>
+      <div v-if="visible" class="onboarding fixed inset-0 z-[80] flex justify-center bg-ink" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" :class="{ 'has-pic': picture }" data-test="onboarding" :data-step="step">
+          <div class="flex h-full w-full max-w-md flex-col px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
+              <div class="relative z-[2] flex min-h-[2.75rem] items-center justify-between gap-3">
+                  <button v-if="index > 0" type="button" class="-ml-2 min-h-[2.75rem] px-2 text-sm font-bold text-white" data-test="onboarding-back" @click="onboarding.go(-1)">‹ {{ t('onboarding.back') }}</button>
                   <span v-else></span>
-                  <button v-if="step !== 'plan'" type="button" class="-mr-2 min-h-[2.75rem] px-2 text-sm font-bold text-slate-400" data-test="onboarding-skip" @click="onboarding.finish()">{{ t('onboarding.skip') }}</button>
+                  <button v-if="step !== 'plan'" type="button" class="-mr-2 min-h-[2.75rem] px-2 text-sm font-bold text-white" data-test="onboarding-skip" @click="onboarding.finish()">{{ t('onboarding.skip') }}</button>
               </div>
-              <div class="mt-2 flex gap-1.5" role="progressbar" :aria-valuemin="1" :aria-valuemax="steps.length" :aria-valuenow="index + 1" :aria-label="t('onboarding.progress', { n: index + 1, total: steps.length })">
-                  <span v-for="(s, i) in steps" :key="s" class="h-1 flex-1 rounded-full" :class="i <= index ? 'bg-accent' : 'bg-white/10'"></span>
+              <div class="relative z-[2] mt-2 flex gap-1.5" role="progressbar" :aria-valuemin="1" :aria-valuemax="steps.length" :aria-valuenow="index + 1" :aria-label="t('onboarding.progress', { n: index + 1, total: steps.length })">
+                  <span v-for="(s, i) in steps" :key="s" class="h-1 flex-1 rounded-full" :class="i <= index ? 'bg-accent' : 'bg-white/20'"></span>
               </div>
 
-              <div class="mt-8 flex items-start gap-3">
-                  <span class="mt-0.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-white/5 text-accent" aria-hidden="true"><AppIcon name="coach" class="h-6 w-6" /></span>
+              <CoachPicture v-if="picture" />
+              <div class="relative flex items-start gap-3" :class="picture ? 'mt-4' : 'mt-8'">
+                  <span v-if="!picture" class="mt-0.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-white/5 text-accent" aria-hidden="true"><AppIcon name="coach" class="h-6 w-6" /></span>
                   <div class="min-w-0">
                       <h2 id="onboarding-title" ref="title" tabindex="-1" class="display text-2xl leading-tight text-white outline-none">{{ t(`onboarding.${step}.title`) }}</h2>
                       <p class="mt-1 text-sm leading-relaxed text-slate-400">{{ step === 'days' && !onboarding.football ? t('onboarding.days.textSolo') : t(`onboarding.${step}.text`) }}</p>
                   </div>
               </div>
 
-              <div class="-mx-1 mt-6 flex min-h-0 flex-1 flex-col overflow-y-auto px-1">
+              <div class="relative -mx-1 flex min-h-0 flex-col overflow-y-auto px-1" :class="picture ? 'mt-3 flex-shrink' : 'mt-6 flex-1'">
                   <div class="mt-auto space-y-2 pb-1">
                       <template v-if="step === 'sport'">
                           <button v-for="s in SPORTS" :key="s" type="button" class="onboarding-option" :class="{ 'is-on': sport === s }" :aria-pressed="sport === s" :data-sport="s" @click="pickSport(s)">
@@ -87,8 +91,8 @@ watch([step, visible], () => { if (visible.value) void nextTick(() => title.valu
                       </template>
                       <template v-else-if="step === 'match'">
                           <button type="button" class="onboarding-option font-bold text-white" :class="{ 'is-on': a.matchDay === null }" :aria-pressed="a.matchDay === null" data-match="none" @click="pickMatch(null)">{{ t('onboarding.noMatch') }}</button>
-                          <div class="grid grid-cols-2 gap-2">
-                              <button v-for="d in WEEKDAYS" :key="d" type="button" class="onboarding-option font-bold capitalize text-white" :class="{ 'is-on': a.matchDay === d }" :aria-pressed="a.matchDay === d" :data-match="d" @click="pickMatch(d)">{{ dayName(d) }}</button>
+                          <div class="grid grid-cols-4 gap-2">
+                              <button v-for="d in WEEKDAYS" :key="d" type="button" class="onboarding-option is-day font-bold capitalize text-white" :aria-label="dayName(d)" :class="{ 'is-on': a.matchDay === d }" :aria-pressed="a.matchDay === d" :data-match="d" @click="pickMatch(d)">{{ dayName(d, 'short') }}</button>
                           </div>
                       </template>
                       <template v-else-if="step === 'level'">

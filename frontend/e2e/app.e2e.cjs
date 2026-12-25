@@ -129,6 +129,21 @@ async function openPlan(page, section) {
   if (section) await page.click(`[data-plan-row=${section}]`);
 }
 
+/** Im Browser: schlechtester Kontrast eines Bildes (PNG, base64) zu einer Schriftfarbe. */
+const minContrast = async ([data, css]) => {
+  const img = new Image();
+  img.src = `data:image/png;base64,${data}`;
+  await img.decode();
+  const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+  c.drawImage(img, 0, 0);
+  const px = c.getImageData(0, 0, img.width, img.height).data;
+  const lum = (r, g, b) => { const [x, y, z] = [r, g, b].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
+  const t = lum(...css.match(/[\d.]+/g).slice(0, 3).map(Number));
+  let min = 21;
+  for (let i = 0; i < px.length; i += 4) { const l = lum(px[i], px[i + 1], px[i + 2]); min = Math.min(min, (Math.max(l, t) + 0.05) / (Math.min(l, t) + 0.05)); }
+  return min;
+};
+
 /** Seite im Datenbereich öffnen, egal ob gerade die Kacheln oder eine andere Seite offen ist. */
 async function openData(page, section) {
   await page.waitForSelector('[data-test=data-tiles], [data-test=data-page]');
@@ -1892,19 +1907,7 @@ test('frame on an iPhone with a notch: both bars stay put, their text stays read
     await page.evaluate((sel) => { document.querySelector(sel).style.visibility = 'hidden'; }, bar);
     const png = (await page.screenshot({ clip: { x: row.x, y: row.y + 2, width: row.width, height: row.height - 4 } })).toString('base64');
     await page.evaluate((sel) => { document.querySelector(sel).style.visibility = ''; }, bar);
-    return lab.evaluate(async ([data, css]) => {
-      const img = new Image();
-      img.src = `data:image/png;base64,${data}`;
-      await img.decode();
-      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
-      c.drawImage(img, 0, 0);
-      const px = c.getImageData(0, 0, img.width, img.height).data;
-      const lum = (r, g, b) => { const [x, y, z] = [r, g, b].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
-      const t = lum(...css.match(/[\d.]+/g).slice(0, 3).map(Number));
-      let min = 21;
-      for (let i = 0; i < px.length; i += 4) { const l = lum(px[i], px[i + 1], px[i + 2]); min = Math.min(min, (Math.max(l, t) + 0.05) / (Math.min(l, t) + 0.05)); }
-      return min;
-    }, [png, color]);
+    return lab.evaluate(minContrast, [png, color]);
   };
   const bad = [];
   for (const [theme, scheme] of [['sky', 'dark'], ['sky', 'light'], ['redmoon', 'dark'], ['matchday', 'light']]) {
@@ -3210,7 +3213,7 @@ test('look: four modes in the settings colour the whole app, the picture is only
   // Ohne Netz: das Bild kommt aus dem Vorrat, auch das des anderen Modus
   await page.evaluate(() => navigator.serviceWorker.ready);
   const stored = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat().filter((u) => u.endsWith('.webp')));
-  assert.deepEqual(stored.map((u) => u.match(/\w+-(?:day|night)/)[0]).sort(), ['core', 'data', 'field', 'general', 'home', 'legs', 'plan', 'press', 'pull'].flatMap((n) => [`${n}-day`, `${n}-night`]));
+  assert.deepEqual(stored.map((u) => u.match(/\w+-(?:day|night)/)[0]).sort(), ['coach', 'core', 'data', 'field', 'general', 'home', 'legs', 'plan', 'press', 'pull'].flatMap((n) => [`${n}-day`, `${n}-night`]));
   assert.deepEqual(errors, []);
   assert.deepEqual(await page.evaluate(() => window.__cspViolations), []);
   await context.close();
@@ -3237,12 +3240,66 @@ test('update: an unchanged picture comes from the old version\'s cache, a broken
     for (const r of await cache.keys()) if (r.url.endsWith('.webp')) { const x = await cache.match(r); out[r.url.match(/\w+-(?:day|night)/)[0]] = [x.headers.get('content-type'), (await x.blob()).size]; }
     return out;
   });
-  assert.equal(Object.keys(got).length, 18);
+  assert.equal(Object.keys(got).length, 20);
   for (const [name, [type, size]] of Object.entries(got)) {
     if (name.endsWith('night')) assert.deepEqual([type, size], ['image/webp', 4], `${name}: kept, not downloaded again`);
     else assert.ok(type === 'image/webp' && size > 10000, `${name}: the broken entry was replaced`);
   }
   await context.close();
+});
+
+test('coach picture: first questions and empty chat only, the chat says an AI answers, controls stay readable', async () => {
+  const { page, errors, context } = await newPage();
+  const lab = await (await browser.newContext()).newPage();
+  const picture = page.locator('[data-test=coach-picture]');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await registerWithCodes(page, `coachpic_${Date.now()}`, { onboarding: true });
+  await page.waitForSelector('[data-test=coach-picture]');
+  await page.click('[data-sport=football]');
+  // «Hauptziel» hat die meisten Antworten: dort steht die Tribüne hinter «Zurück» und «Überspringen»
+  const bad = [];
+  for (const [theme, scheme] of [['sky', 'light'], ['sky', 'dark'], ['redmoon', 'dark']]) {
+    await page.evaluate(([t, s]) => localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: t, scheme: s, v: 3 })), [theme, scheme]);
+    await page.reload();
+    await page.click('[data-sport=football]');
+    await page.waitForSelector('[data-focus]');
+    for (const height of [640, 844]) {
+      await page.setViewportSize({ width: height === 640 ? 360 : 390, height });
+      await page.waitForTimeout(400); // Fenster fertig eingeblendet
+      for (const sel of ['[data-test=onboarding-back]', '[data-test=onboarding-skip]', '#onboarding-title']) {
+        const el = page.locator(sel);
+        const clip = await el.boundingBox();
+        const color = await el.evaluate((e) => { const c = getComputedStyle(e).color; e.style.visibility = 'hidden'; return c; });
+        const png = (await page.screenshot({ clip })).toString('base64');
+        await el.evaluate((e) => { e.style.visibility = ''; });
+        const c = await lab.evaluate(minContrast, [png, color]);
+        if (c < 4.5) bad.push(`${theme} ${scheme} ${height} ${sel}: ${c.toFixed(2)}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+  await page.click('[data-test=onboarding-skip]');
+  await page.click('[data-test=tour-finish]');
+  await page.click('[data-test=coach-ask]');
+  await page.waitForSelector('[data-test=ai-chat]');
+  assert.match(await page.innerText('[data-test=ai-empty]'), /An AI answers here, not a person/);
+  await page.waitForFunction(() => document.querySelector('[data-test=coach-picture]')?.getBoundingClientRect().height > 150);
+  // Tastatur offen (lib/scrollLock setzt das Merkmal) oder kein Platz: kein Bild, alle Fragen bleiben erreichbar
+  await page.evaluate(() => { document.documentElement.dataset.keyboard = ''; });
+  assert.equal(await picture.isVisible(), false);
+  await page.evaluate(() => { delete document.documentElement.dataset.keyboard; });
+  await page.setViewportSize({ width: 360, height: 640 });
+  assert.equal(await picture.isVisible(), false);
+  assert.equal(await page.locator('[data-suggestion]').count(), 5);
+  // Letzter Vorschlag per Wischen, danach ein Gespräch: das Bild ist weg
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('[data-suggestion=plateau]');
+  await page.waitForSelector('[data-role=assistant]');
+  assert.equal(await picture.count(), 0);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(await page.evaluate(() => window.__cspViolations), []);
+  await context.close();
+  await lab.context().close();
 });
 
 test('inner pages: name with the way back on top, one sheet below, nothing sticks out (de, ru)', async () => {

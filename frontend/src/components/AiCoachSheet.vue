@@ -1,5 +1,7 @@
 <script setup lang="ts">
 // Chat mit dem KI-Coach. Antworten sind reiner Text (kein HTML/Markdown-Rendering - sicher und CSP-konform).
+import { appearance, isSky } from '@/lib/theme';
+import CoachPicture from '@/components/decor/CoachPicture.vue';
 import AppIcon from '@/components/AppIcon.vue';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
@@ -229,8 +231,10 @@ const close = () => {
 
               <!-- Kein aria-live auf dem Verlauf (würde beim Öffnen/eigenen Fragen alles vorlesen) - Ansage über die Region unten -->
               <div ref="list" class="flex flex-1 flex-col overflow-y-auto px-4 py-4" data-test="ai-messages">
+                  <!-- Nur im leeren Chat: in einem Gespräch soll niemand glauben, ein Mensch antwortet -->
+                  <CoachPicture v-if="!messages.length && !live && isSky(appearance.theme)" />
                   <!-- mt-auto: Inhalt hängt unten am Eingabefeld - Vorschläge und neue Antworten liegen im Daumenbereich -->
-                  <div class="mt-auto space-y-3">
+                  <div class="relative mt-auto space-y-3">
                       <!-- Im Training: Hinweis, dass der Coach die Einheit sieht, und passende Schnellfragen -->
                       <div v-if="live" class="rounded-2xl border border-accent/40 bg-accent/5 px-3.5 py-3" data-test="ai-live">
                           <p class="flex items-center gap-2 text-tiny font-bold caps text-accent tracking-label">
@@ -243,14 +247,17 @@ const close = () => {
                           </div>
                       </div>
                       <template v-if="!messages.length">
-                          <p class="text-sm leading-relaxed text-slate-300">{{ t('ai.empty') }}</p>
+                          <div>
+                              <h3 class="display text-2xl leading-tight text-white">{{ t('ai.emptyTitle') }}</h3>
+                              <p class="mt-1 text-sm leading-relaxed text-slate-300" data-test="ai-empty">{{ t('ai.empty') }}</p>
+                          </div>
                           <button v-if="!profileFilled" type="button" @click="ai.openProfile()" class="flex min-h-[2.75rem] w-full items-center gap-3 rounded-2xl border border-accent/40 bg-accent/5 px-3.5 py-2.5 text-left text-sm leading-snug text-slate-200" data-test="ai-profile-hint">
                               <svg class="h-5 w-5 flex-shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path stroke-linecap="round" d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>
                               <span>{{ t('ai.profile.hint') }}</span>
                           </button>
-                          <div v-if="!live" class="flex flex-wrap gap-2 pt-1">
+                          <div v-if="!live" class="no-scrollbar ai-asks" data-own-swipe data-test="ai-asks">
                               <button v-for="s in SUGGESTIONS" :key="s.key" type="button" @click="send(t(`ai.suggestions.${s.key}`), s.mode)" :disabled="busy || !online || !affordable(s.mode)"
-                                      class="min-h-[2.75rem] rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-left text-sm leading-snug text-slate-200 hover:border-white/20 disabled:opacity-50" :data-suggestion="s.key">{{ t(`ai.suggestions.${s.key}`) }}</button>
+                                      class="ai-ask" :data-suggestion="s.key">{{ t(`ai.suggestions.${s.key}`) }}</button>
                           </div>
                       </template>
 

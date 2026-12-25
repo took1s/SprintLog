@@ -1809,7 +1809,8 @@ export const de: Messages = {
     stages: { reading: 'Liest deine Frage', data: 'Schaut in dein Training', analysing: 'Wägt Belastung und Fortschritt ab', writing: 'Schreibt die Antwort' },
     thinkingTime: '{s} s',
     remaining: 'Heute noch {n} Fragen',
-    empty: 'Frag alles zu heute, Erholung, deinem Plan oder deiner Verletzung. Der Coach sieht deine Einheiten, deinen Wochenplan, die Erholung und dein Befinden.',
+    emptyTitle: 'Wobei kann ich helfen?',
+    empty: 'Hier antwortet eine KI, kein Mensch. Sie sieht Training, Plan und Befinden, kann sich aber irren.',
     suggestions: {
       today: 'Was soll ich heute machen?',
       week: 'Bewerte meine letzte Woche',
