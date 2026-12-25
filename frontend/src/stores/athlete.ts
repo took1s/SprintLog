@@ -190,12 +190,13 @@ export const useAthleteStore = defineStore('athlete', () => {
   async function pushDaily(): Promise<void> {
     while (pushing) await pushing;
     if (!daily.value.some((d) => d.pending)) return;
+    const api = app().api(); // einmal: gilt nur für das Konto, dem diese Werte gehören
     pushing = (async () => {
       for (const d of daily.value.filter((x) => x.pending)) {
         const sent = d.updatedAt;
         try {
           const body = Object.fromEntries(DAILY_FIELDS.map((f) => [f, d[f] ?? null]));
-          await app().api().put(`/api/daily/${d.day}`, body);
+          await api.put(`/api/daily/${d.day}`, body);
           daily.value = daily.value.map((x) => (x.day === d.day && x.updatedAt === sent ? { ...x, pending: false } : x));
         } catch (e) {
           if (isNetworkError(e)) break;
@@ -229,13 +230,18 @@ export const useAthleteStore = defineStore('athlete', () => {
 
   // ---------- Laden ----------
 
-  async function load() {
+  /** Lokalen Stand lesen - sofort nach dem Anmelden, damit keine frühe Änderung Ausstehendes überschreibt. */
+  function hydrate() {
     const k = keys();
     if (!k) return;
     tests.value = readJson<TestResult[]>(k.fitnessTests, []);
     testDay.value = readJson<TestDaySession | null>(k.testDay, null);
     daily.value = readJson<DailyLog[]>(k.daily, []);
-    if (!app().online) return;
+  }
+
+  async function load() {
+    hydrate();
+    if (!keys() || !app().online) return;
     await testSync.pull();
     try {
       await pushDaily();
@@ -254,7 +260,7 @@ export const useAthleteStore = defineStore('athlete', () => {
 
   return {
     connect, tests, daily, today, due, todayLog, testSheet, latestWeight, protein,
-    saveResults, removeResult, openTests, closeTests, setDaily, addProtein, load, pushPending, clear,
+    saveResults, removeResult, openTests, closeTests, setDaily, addProtein, hydrate, load, pushPending, clear,
     testDay, testDayOpen, startTestDay, patchTestDay, finishTestDay, discardTestDay, openTestDay, closeTestDay,
     RETEST_DUE,
   };

@@ -128,11 +128,12 @@ describe('nicht Gesendetes überlebt das Abmelden', () => {
     const app = useAppStore();
     await login('anna');
     await settle();
+    const leaving = app.logout();
+    const ui = useUiStore();
     // Routine, geplante Einheit, Ziel, Befinden, eigene Übung, Profil, Tageswert
-    expect(app.unsentCount).toBe(7);
-    const confirm = vi.spyOn(useUiStore(), 'confirm').mockResolvedValue(false);
-    await app.logout();
-    expect(confirm.mock.calls[0]![0].message).toContain('7');
+    expect(ui.dialog.message).toContain('7');
+    ui.resolveDialog(false);
+    await leaving;
     expect(app.user).not.toBeNull();
   });
 });

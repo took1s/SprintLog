@@ -62,6 +62,8 @@ export const userKeys = (userId: number) => ({
   daily: `${PREFIX}:${userId}:daily`,
   testDay: `${PREFIX}:${userId}:testDay`,
   routinePlayer: `${PREFIX}:${userId}:routinePlayer`,
+  favoritesPending: `${PREFIX}:${userId}:favoritesPending`,
+  schedulePending: `${PREFIX}:${userId}:schedulePending`,
 });
 export type UserKeys = ReturnType<typeof userKeys>;
 

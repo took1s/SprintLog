@@ -4,8 +4,9 @@
 import { closeTopSheet } from '@/lib/gestures';
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import { createApi, type Api, type FieldErrors, isApiError } from '../lib/api';
+import { createApi, type Api, type FieldErrors, forAccount, isApiError } from '../lib/api';
 import { Keys, userKeys, readJson, writeJson, remove, decodeToken, newClientId } from '../lib/storage';
+import { countUnsent, keepOnlyUnsent } from '../lib/unsent';
 import { syncQueue, queueAsWorkouts, migrateLegacyQueue, QueueStatus, isUpdate } from '../lib/sync';
 import { fetchChanges, mergeChanges, sortHistory } from '../lib/history';
 import {
@@ -425,12 +426,12 @@ export const useAppStore = defineStore('app', () => {
   // Kraft-Ziele lesen Historie, Katalog und API über diese Quelle (kein Store-Import im Ziel-Store -> kein Typ-Zirkel)
   goalsStore.connect(() => ({
     userId: user.value?.userId ?? null, online: online.value, allWorkouts: allWorkouts.value,
-    exercisesById: exercisesById.value, clockDate: clockDate.value, api: () => client,
+    exercisesById: exercisesById.value, clockDate: clockDate.value, api,
   }));
-  routinesStore.connect(() => ({ userId: user.value?.userId ?? null, online: online.value, clockDate: clockDate.value, api: () => client }));
-  athleteStore.connect(() => ({ userId: user.value?.userId ?? null, online: online.value, clockDate: clockDate.value, api: () => client }));
+  routinesStore.connect(() => ({ userId: user.value?.userId ?? null, online: online.value, clockDate: clockDate.value, api }));
+  athleteStore.connect(() => ({ userId: user.value?.userId ?? null, online: online.value, clockDate: clockDate.value, api }));
   plannedStore.connect(() => ({
-    userId: user.value?.userId ?? null, online: online.value, clockDate: clockDate.value, api: () => client,
+    userId: user.value?.userId ?? null, online: online.value, clockDate: clockDate.value, api,
     schedule: activeProgram.value ? { trainingDays: activeProgram.value.trainingDays ?? 0, matchDays: activeProgram.value.matchDays ?? 0 } : null,
     start: startPlannedSession,
   }));
@@ -560,7 +561,7 @@ export const useAppStore = defineStore('app', () => {
   const keepPending = (e: unknown) => isNetworkError(e) || (isApiError(e) && e.isRetryable);
   // ---------- Wochenplan + Erholung ----------
   /** Wochenplan offline ändern: lokal sofort, Server beim nächsten Sync (PUT ist idempotent). */
-  const schedulePendingKey = () => (user.value ? `sprintlog:${user.value.userId}:schedulePending` : null);
+  const schedulePendingKey = () => keys.value?.schedulePending ?? null;
   const pendingSchedules = (): Record<number, Schedule> => { const k = schedulePendingKey(); return k ? readJson(k, {}) : {}; };
   const savePendingSchedules = (v: Record<number, Schedule>) => { const k = schedulePendingKey(); if (k) writeJson(k, v); };
   function applyPendingSchedules(list: TrainingProgram[]): TrainingProgram[] {
@@ -568,8 +569,9 @@ export const useAppStore = defineStore('app', () => {
     return list.map((x) => (p[x.id] ? { ...x, ...p[x.id] } : x));
   }
   async function pushPendingSchedules() {
+    const client = api(); // einmal: gilt nur für dieses Konto
     for (const [id, sch] of Object.entries(pendingSchedules())) {
-      try { await api().put(`/api/programs/${id}/schedule`, sch); } catch (e) { if (keepPending(e)) break; }
+      try { await client.put(`/api/programs/${id}/schedule`, sch); } catch (e) { if (keepPending(e)) break; }
       // Erst nach der Antwort neu lesen: eine neuere Änderung in der Zwischenzeit nicht überschreiben
       const now = pendingSchedules();
       if (JSON.stringify(now[Number(id)]) === JSON.stringify(sch)) { delete now[Number(id)]; savePendingSchedules(now); }
@@ -780,12 +782,17 @@ export const useAppStore = defineStore('app', () => {
   // Auth
   // =====================================================================
   // Eine Instanz für die ganze App: gleichzeitige 401 teilen sich genau einen Refresh.
+  /** Zählt An- und Abmeldungen: Anfragen eines früheren Kontos erkennen sich daran als veraltet. */
+  let accountEpoch = 0;
+  const account = () => accountEpoch;
   const client = createApi({
+    account,
     onUnauthorized: () => handleUnauthorized(),
     getLegacyToken: readLegacyToken,
     onLegacyTokenUsed: removeLegacyToken,
   });
-  function api(): Api { return client; }
+  /** Gilt für das jetzt angemeldete Konto; in Schleifen einmal vorher holen (siehe forAccount). */
+  function api(): Api { return forAccount(client, account); }
 
   async function submitAuth() {
     authError.value = '';
@@ -875,6 +882,7 @@ export const useAppStore = defineStore('app', () => {
   }
 
   function setAuth(newUser: AuthUser) {
+    accountEpoch += 1;
     user.value = newUser;
     writeJson(Keys.user, newUser);
   }
@@ -896,10 +904,11 @@ export const useAppStore = defineStore('app', () => {
   }
 
   async function logout() {
-    if (queue.value.length) {
+    const unsent = keys.value ? countUnsent(keys.value) : 0;
+    if (unsent) {
       const ok = await confirm({
         title: t('settings.confirm.unsyncedTitle'),
-        message: tn('settings.confirm.unsyncedMessage', queue.value.length),
+        message: tn('settings.confirm.unsyncedMessage', unsent),
         confirmText: t('settings.confirm.logout'),
       });
       if (!ok) return;
@@ -912,21 +921,17 @@ export const useAppStore = defineStore('app', () => {
   }
 
   function clearAuth() {
-    // Cache der Historie entfernen (geteilte Geräte); Queue + laufende Einheit bleiben für dieses Konto erhalten.
+    accountEpoch += 1;
+    // Kopien vom Gerät entfernen (geteilte Geräte); nicht Gesendetes + laufende Einheit bleiben für dieses Konto erhalten.
     const k = keys.value;
     if (k) {
       remove(k.history);
       remove(k.historyToken);
-      remove(k.exercises);
       remove(k.favorites);
       remove(k.programs);
-      remove(k.wellness);
-      remove(k.goals);
-      remove(k.routines);
-      remove(k.planned);
+      keepOnlyUnsent(k);
       remove(k.aiChat); // Gespräche mit dem KI-Coach sind privat (geteilte Geräte)
       remove(k.aiAnalysis);
-      remove(k.athlete);
       remove(k.aiMemory); // Gedächtnis des Coachs: Kopie auf dem Gerät (das Original bleibt im Konto)
     }
     goalsStore.clear();
@@ -938,6 +943,7 @@ export const useAppStore = defineStore('app', () => {
     remove(Keys.user);
     user.value = null;
     recoveryCodes.value = null;
+    wellness.value = [];
     exercises.value = [];
     history.value = [];
     favorites.value = [];
@@ -964,6 +970,8 @@ export const useAppStore = defineStore('app', () => {
     timer.value = readJson<Timer>(k.timer, { endAt: null, duration: 0 });
     programs.value = readJson<TrainingProgram[]>(k.programs, []);
     templates.value = readJson<ProgramTemplate[]>(k.templates, []);
+    wellness.value = readJson<WellnessEntry[]>(k.wellness, []);
+    for (const store of [goalsStore, routinesStore, plannedStore, athleteStore]) store.hydrate();
     migrateLegacyStorage();
   }
 
@@ -1111,18 +1119,21 @@ export const useAppStore = defineStore('app', () => {
       const local = exercises.value.filter((e) => isLocalExerciseId(e.id));
       if (!local.length) return true;
       const mapping = new Map<number, number>();
+      const client = api();
+      const epoch = accountEpoch;
       for (const ex of local) {
         try {
-          const created = await api().post<Exercise>('/api/exercises', { name: ex.name, category: ex.category, muscleGroup: ex.muscleGroup || null, trackingType: ex.trackingType, isAssisted: !!ex.isAssisted, perSide: !!ex.perSide });
+          const created = await client.post<Exercise>('/api/exercises', { name: ex.name, category: ex.category, muscleGroup: ex.muscleGroup || null, trackingType: ex.trackingType, isAssisted: !!ex.isAssisted, perSide: !!ex.perSide });
           mapping.set(ex.id, created.id);
           exercises.value = exercises.value.map((e) => (e.id === ex.id ? created : e));
         } catch (e) {
+          if (epoch !== accountEpoch) return false; // abgemeldet: bleibt für das alte Konto auf dem Gerät
           if (isNetworkError(e)) { online.value = false; break; }
           // Name schon vergeben (z. B. auf einem anderen Gerät angelegt): die vorhandene Übung übernehmen
           const sameName = (list: readonly Exercise[]) => list.find((x) => !isLocalExerciseId(x.id) && x.name.toLowerCase() === ex.name.toLowerCase());
           let same = sameName(exercises.value);
           if (!same) {
-            try { same = sameName(await api().get<Exercise[]>('/api/exercises')); } catch { /* nächster Versuch beim nächsten Sync */ }
+            try { same = sameName(await client.get<Exercise[]>('/api/exercises')); } catch { /* nächster Versuch beim nächsten Sync */ }
           }
           if (same) {
             const match = same;
@@ -1131,7 +1142,7 @@ export const useAppStore = defineStore('app', () => {
           } else console.warn('[exercises] offline exercise rejected', e);
         }
       }
-      if (mapping.size) applyExerciseMapping(mapping);
+      if (mapping.size && epoch === accountEpoch) applyExerciseMapping(mapping);
       return !exercises.value.some((e) => isLocalExerciseId(e.id));
     })().finally(() => { pushingExercises = null; });
     return pushingExercises;
@@ -1255,16 +1266,17 @@ export const useAppStore = defineStore('app', () => {
   // Favoriten / Übungsliste
   // =====================================================================
   /** Favoriten-Änderungen ohne Netz: lokal sofort, an den Server beim nächsten Sync (letzter Stand je Übung zählt). */
-  const favoritesPendingKey = () => (user.value ? `sprintlog:${user.value.userId}:favoritesPending` : null);
+  const favoritesPendingKey = () => keys.value?.favoritesPending ?? null;
   function pendingFavorites(): Record<number, 'add' | 'remove'> { const k = favoritesPendingKey(); return k ? readJson(k, {}) : {}; }
   function setPendingFavorites(v: Record<number, 'add' | 'remove'>) { const k = favoritesPendingKey(); if (k) writeJson(k, v); }
 
   async function pushPendingFavorites() {
+    const client = api(); // einmal: gilt nur für dieses Konto
     for (const [id, op] of Object.entries(pendingFavorites())) {
       if (isLocalExerciseId(Number(id))) continue;
       try {
-        if (op === 'remove') await api().del(`/api/favorites/${id}`);
-        else await api().post(`/api/favorites/${id}`);
+        if (op === 'remove') await client.del(`/api/favorites/${id}`);
+        else await client.post(`/api/favorites/${id}`);
       } catch (e) {
         if (keepPending(e)) break;
       }
@@ -2381,10 +2393,11 @@ export const useAppStore = defineStore('app', () => {
   }
 
   async function pushPendingWellness() {
+    const client = api(); // einmal: gilt nur für dieses Konto
     for (const entry of wellness.value.filter((w) => w.pending)) {
       const { date, pending: _pending, updatedAt: _updated, ...body } = entry;
       try {
-        await api().put(`/api/wellness/${date}`, body);
+        await client.put(`/api/wellness/${date}`, body);
         entry.pending = false;
       } catch (e) {
         if (isNetworkError(e)) return;
@@ -3058,7 +3071,8 @@ export const useAppStore = defineStore('app', () => {
   });
 
   async function logoutEverywhere() {
-    const ok = await confirm({ title: t('security.confirm.title'), message: t('security.confirm.message'), confirmText: t('security.confirm.action'), danger: true });
+    const unsent = keys.value ? countUnsent(keys.value) : 0;
+    const ok = await confirm({ title: t('security.confirm.title'), message: unsent ? `${t('security.confirm.message')} ${tn('settings.confirm.unsyncedMessage', unsent)}` : t('security.confirm.message'), confirmText: t('security.confirm.action'), danger: true });
     if (!ok) return;
     try {
       await api().post('/api/auth/logout-all');

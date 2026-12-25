@@ -40,9 +40,9 @@ export function createClientSync<T extends ClientSynced>(o: ClientSyncOptions<T>
    * Server-Stand holen; lokal Ausstehendes gewinnt. Ebenso alles, was erst NACH dem Start dieses GET bestätigt wurde:
    * Die Antwort kann noch den Stand davor enthalten und würde einen frischen Haken wieder wegnehmen.
    */
-  async function merge(): Promise<void> {
+  async function merge(api = o.api()): Promise<void> {
     const start = acks;
-    const fresh = await o.api().get<T[]>(o.path);
+    const fresh = await api.get<T[]>(o.path);
     const newer = (id: string) => (ackedAt.get(id) ?? 0) > start;
     const local = o.items().filter((x) => x.pending || newer(x.clientId));
     o.setItems([...local, ...fresh.filter((f) => !newer(f.clientId) && !local.some((p) => p.clientId === f.clientId))]);
@@ -50,6 +50,7 @@ export function createClientSync<T extends ClientSynced>(o: ClientSyncOptions<T>
 
   async function run(): Promise<void> {
     let rejected = false;
+    const api = o.api(); // einmal: gilt nur für das Konto, dem diese Einträge gehören
     for (const id of o.items().filter((x) => x.pending).map((x) => x.clientId)) {
       let item = o.items().find((x) => x.clientId === id && x.pending);
       if (!item) continue;
@@ -61,12 +62,12 @@ export function createClientSync<T extends ClientSynced>(o: ClientSyncOptions<T>
       const sent = item.updatedAt;
       try {
         if (item.pending === 'delete') {
-          await o.api().del(`${o.path}/${id}`);
+          await api.del(`${o.path}/${id}`);
           ackedAt.set(id, ++acks);
           o.setItems(o.items().filter((x) => x.clientId !== id || x.pending !== 'delete'));
         } else {
           const acked = item;
-          await o.api().put(`${o.path}/${id}`, o.body(item));
+          await api.put(`${o.path}/${id}`, o.body(item));
           ackedAt.set(id, ++acks);
           // Inzwischen erneut geändert (z. B. Haken während des Sendens)? Dann bleibt der Eintrag ausstehend
           o.setItems(o.items().map((x) => {
@@ -85,7 +86,7 @@ export function createClientSync<T extends ClientSynced>(o: ClientSyncOptions<T>
         rejected = true;
       }
     }
-    if (rejected) await merge().catch((e) => console.warn(`[sync ${o.path}] refetch`, e));
+    if (rejected) await merge(api).catch((e) => console.warn(`[sync ${o.path}] refetch`, e));
     o.persist();
   }
 

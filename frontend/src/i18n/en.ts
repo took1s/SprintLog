@@ -1445,8 +1445,8 @@ export const en = {
     errors: { password: 'Enter your password to confirm.' },
     toast: { accountDeleted: 'Account and all data deleted.' },
     confirm: {
-      unsyncedTitle: 'Unsynced workouts',
-      unsyncedMessage: { one: '{n} workout is not synced yet. It stays on this device and syncs after your next login.', other: '{n} workouts are not synced yet. They stay on this device and sync after your next login.' },
+      unsyncedTitle: 'Not synced yet',
+      unsyncedMessage: { one: '{n} change is not synced yet. It stays on this device and syncs after your next login.', other: '{n} changes are not synced yet. They stay on this device and sync after your next login.' },
       logout: 'Log out',
     },
   },

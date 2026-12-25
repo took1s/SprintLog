@@ -1446,8 +1446,8 @@ export const de: Messages = {
     errors: { password: 'Gib zur Bestätigung dein Passwort ein.' },
     toast: { accountDeleted: 'Konto und alle Daten gelöscht.' },
     confirm: {
-      unsyncedTitle: 'Nicht synchronisierte Einheiten',
-      unsyncedMessage: { one: '{n} Einheit ist noch nicht synchronisiert. Sie bleibt auf diesem Gerät und wird nach der nächsten Anmeldung synchronisiert.', other: '{n} Einheiten sind noch nicht synchronisiert. Sie bleiben auf diesem Gerät und werden nach der nächsten Anmeldung synchronisiert.' },
+      unsyncedTitle: 'Noch nicht synchronisiert',
+      unsyncedMessage: { one: '{n} Änderung ist noch nicht synchronisiert. Sie bleibt auf diesem Gerät und wird nach der nächsten Anmeldung synchronisiert.', other: '{n} Änderungen sind noch nicht synchronisiert. Sie bleiben auf diesem Gerät und werden nach der nächsten Anmeldung synchronisiert.' },
       logout: 'Abmelden',
     },
   },

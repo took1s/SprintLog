@@ -75,6 +75,8 @@ export interface ApiOptions {
   getLegacyToken?: () => string | null;
   onLegacyTokenUsed?: () => void;
   timeoutMs?: number;
+  /** Kennung der aktuellen Anmeldung. Ändert sie sich während einer Anfrage, gehört die Antwort nicht mehr hierher. */
+  account?: () => unknown;
   /** Native App: Tokens im Body statt Cookies (Standard: automatisch erkannt). */
   native?: NativeTokens;
 }
@@ -107,7 +109,38 @@ export const AI_TIMEOUT_MS = 300_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function createApi({ onUnauthorized, getLegacyToken, onLegacyTokenUsed, timeoutMs = 15000, native = isNative() ? nativeSession : undefined }: ApiOptions = {}): Api {
+/** Inzwischen abgemeldet oder anderes Konto: wie ein vorübergehender Fehler, damit Ausstehendes erhalten bleibt. */
+const accountChanged = () => new ApiError(503, t('auth.errors.sessionExpired'));
+
+/**
+ * API für das gerade angemeldete Konto. Nach Abmelden oder Kontowechsel sendet sie nichts mehr und verwirft späte Antworten.
+ * Wer mehrere Anfragen nacheinander schickt, holt sie EINMAL vor der Schleife - sonst ginge der Rest an das neue Konto.
+ */
+export function forAccount(api: Api, account: () => unknown): Api {
+  const owner = account();
+  const check = () => { if (account() !== owner) throw accountChanged(); };
+  const guard = async <T>(run: () => Promise<T>): Promise<T> => {
+    check();
+    try {
+      const result = await run();
+      check();
+      return result;
+    } catch (e) {
+      check();
+      throw e;
+    }
+  };
+  return {
+    get: (path) => guard(() => api.get(path)),
+    post: (path, body) => guard(() => api.post(path, body)),
+    put: (path, body) => guard(() => api.put(path, body)),
+    patch: (path, body) => guard(() => api.patch(path, body)),
+    del: (path, body) => guard(() => api.del(path, body)),
+    refreshSession: () => guard(() => api.refreshSession()),
+  };
+}
+
+export function createApi({ onUnauthorized, getLegacyToken, onLegacyTokenUsed, timeoutMs = 15000, account, native = isNative() ? nativeSession : undefined }: ApiOptions = {}): Api {
   async function send(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<Response> {
     const headers: Record<string, string> = { Accept: 'application/json', ...clientHeaders(), ...extraHeaders };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -144,7 +177,7 @@ export function createApi({ onUnauthorized, getLegacyToken, onLegacyTokenUsed, t
     return (text ? JSON.parse(text) : null) as T;
   }
 
-  return createRefreshingApi(send, read, { onUnauthorized, getLegacyToken, onLegacyTokenUsed, native });
+  return createRefreshingApi(send, read, { onUnauthorized, getLegacyToken, onLegacyTokenUsed, native, account });
 }
 
 const NULL_BODY = new Set([101, 204, 205, 304]);
@@ -163,7 +196,7 @@ type Send = (method: string, path: string, body?: unknown, headers?: Record<stri
 type Read = <T>(response: Response) => Promise<T>;
 
 /** Refresh-Logik getrennt vom Transport -> mit gefälschtem fetch unit-testbar. */
-export function createRefreshingApi(send: Send, read: Read, { onUnauthorized, getLegacyToken, onLegacyTokenUsed, native }: ApiOptions): Api {
+export function createRefreshingApi(send: Send, read: Read, { onUnauthorized, getLegacyToken, onLegacyTokenUsed, native, account }: ApiOptions): Api {
   // Mehrere gleichzeitige 401 lösen genau einen Refresh aus.
   let refreshing: Promise<boolean> | null = null;
 
@@ -196,9 +229,15 @@ export function createRefreshingApi(send: Send, read: Read, { onUnauthorized, ge
   }
 
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const owner = account?.();
+    const check = () => { if (account?.() !== owner) throw accountChanged(); };
     let response = await send(method, path, body);
     if (response.status === 401 && !NO_REFRESH.test(path)) {
-      if (await refresh()) response = await send(method, path, body);
+      check(); // nicht mit den Cookies eines anderen Kontos wiederholen und dieses nicht abmelden
+      const refreshed = await refresh();
+      check();
+      if (refreshed) response = await send(method, path, body);
+      check();
       if (response.status === 401) onUnauthorized?.();
     }
     // App: Login, Registrierung, Passwort-Reset usw. liefern neue Tokens -> übernehmen

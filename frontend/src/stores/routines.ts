@@ -123,7 +123,8 @@ export const useRoutinesStore = defineStore('routines', () => {
   });
   const pushPending = () => sync.push();
 
-  async function load() {
+  /** Lokalen Stand lesen - sofort nach dem Anmelden, damit keine frühe Änderung Ausstehendes überschreibt. */
+  function hydrate() {
     const k = key();
     if (!k) return;
     const pk = playerKey();
@@ -132,7 +133,11 @@ export const useRoutinesStore = defineStore('routines', () => {
     // Ausstehendes aus einer Version ohne doneBase: unbekannt, was der Server hat -> alle Haken als neu melden (löscht nichts)
     routines.value = readJson<Routine[]>(k, []).map(normalize)
       .map((r) => (r.pending === 'put' && !r.doneBase ? { ...r, doneBase: Object.fromEntries(r.doneDates.map((d) => [d, 0])) } : r));
-    if (app().online) await sync.pull();
+  }
+
+  async function load() {
+    hydrate();
+    if (key() && app().online) await sync.pull();
   }
 
   function upsert(clientId: string, draft: RoutineDraft, by: Routine['source'], keepDone = true): Routine {
@@ -303,7 +308,7 @@ export const useRoutinesStore = defineStore('routines', () => {
   function clear() { saved.value = null; painAsk.value = null; libraryOpen.value = false; playerId.value = null; routines.value = []; detailId.value = null; editor.value = { open: false, clientId: null, draft: emptyRoutine(localDay()) }; }
 
   return {
-    connect, routines, editor, today, visible, forToday, progressOf, byId, load, pushPending, applyFromCoach, setCount, tap, setDone, painAsk, setPain, skipPain,
+    connect, routines, editor, today, visible, forToday, progressOf, byId, hydrate, load, pushPending, applyFromCoach, setCount, tap, setDone, painAsk, setPain, skipPain,
     detailId, openDetail, closeDetail, libraryOpen, openLibrary, closeLibrary, useTemplate, playerId, openPlayer, closePlayer, saved, saveProgress, progressFor, openNew, openEdit, close, save, finish, remove, clear,
   };
 });
