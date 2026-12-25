@@ -389,6 +389,7 @@ test('navigation: a running workout opens by itself after a restart, home leads 
   // Start zeigt den Tag, der Katalog liegt unter Training
   assert.equal(await page.locator('[data-ex]').count(), 0);
   await page.click('[data-test=start-empty]');
+  await page.fill('[data-test=picker-search]', 'bench'); // ohne Suche steckt die Übung in ihrer Familie
   await page.click('[data-pick="1"]');
   await page.click('[data-test=picker-add]');
   await page.waitForSelector('[data-test=workout]');
@@ -2203,7 +2204,7 @@ test('another account in a second tab: the first tab follows and never sends its
 
   // Der erste Tab lädt von selbst neu und zeigt das neue Konto
   await page.waitForSelector('[data-routine=rt-e2etabs]', { state: 'detached' });
-  await page.waitForSelector('h3:has-text("Bench Press")');
+  await page.waitForSelector('[data-test=start-empty]');
   assert.deepEqual(await api('GET', '/api/routines', other), []);
   assert.equal((await api('GET', '/api/routines', token)).length, 1);
   assert.deepEqual(errors, []);
