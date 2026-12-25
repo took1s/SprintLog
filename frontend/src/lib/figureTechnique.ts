@@ -1,9 +1,12 @@
 // Technik-Hinweise zu den Bewegungen aus figureExtra.ts, alle Sprachen nebeneinander.
 // Muskeln stehen auf Englisch und werden in i18n/technique.ts über das Wörterbuch übersetzt.
 
+import { BODYWEIGHT_TECHNIQUE } from './figureBodyweightTechnique';
+
 export interface TechniqueText { muscles: string[]; en: string[]; de: string[]; ru: string[] }
 
 export const EXTRA_TECHNIQUE: Record<string, TechniqueText> = {
+  ...BODYWEIGHT_TECHNIQUE,
   frontSquat: { muscles: ['Quads', 'Glutes', 'Core'],
     en: ['Bar rests on the front of the shoulders', 'Elbows high, torso upright', 'Sit straight down, heels stay on the floor'],
     de: ['Stange liegt vorne auf den Schultern', 'Ellbogen hoch, Oberkörper aufrecht', 'Gerade nach unten setzen, Fersen bleiben am Boden'],

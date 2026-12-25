@@ -26,7 +26,7 @@ function torsoPad(s: Skeleton, side: number, extra = 6): string {
 /** Fortschritt 0..1 innerhalb eines Abschnitts der Phase. */
 const part = (phase: number, from: number, to: number) => Math.max(0, Math.min(1, ((((phase % 1) + 1) % 1) - from) / (to - from)));
 
-export const EXTRA_BACK_PROPS = ['smithRail', 'smithRailBack', 'cableBackLowN', 'hackPad', 'boxBehind', 'rackPins', 'hyperBench', 'cableBackLow', 'cableBackHigh', 'benchDecline', 'benchRow',
+export const EXTRA_BACK_PROPS = ['smithRail', 'smithRailBack', 'parallettes', 'rackBarLow', 'cableBackLowN', 'hackPad', 'boxBehind', 'rackPins', 'hyperBench', 'cableBackLow', 'cableBackHigh', 'benchDecline', 'benchRow',
   'inclinePad', 'benchHigh', 'kneePad', 'backPad', 'preacherPad', 'cableLowFront', 'seatedDipFrame', 'chestPadLever', 'benchLeft', 'boxLeft', 'captainChair',
   'benchDip', 'ghdPad', 'hill', 'treadmill', 'treadmillIncline', 'elliptical', 'hurdles', 'cablesHigh', 'cablesLow', 'cablesMid', 'cableLowCross', 'cableAnkle', 'benchEnd', 'stairs',
   'frontRail', 'goal', 'benchProne', 'declineBench', 'landmineBase', 'resist', 'bandAbove', 'leverTop', 'torsoFrame'];
@@ -37,6 +37,9 @@ export function renderExtraProp(name: string, s: Skeleton, phase: number): strin
   switch (name) {
     case 'barbellFront': return plate(add(s.shoulder, [7, 1]));
     case 'smithRail': return line([s.handN[0], 8], [s.handN[0], G], 'fx-gear-line');
+    case 'parallettes': return [-9, 9].map((x) => line([s.handN[0] + x, s.handN[1] + 1], [s.handN[0] + x, G], 'fx-gear-line')).join('') + line([s.handN[0] - 14, s.handN[1] + 1], [s.handN[0] + 14, s.handN[1] + 1], 'fx-bar');
+    case 'rackBarLow': return line([152, G - 60], [152, G], 'fx-gear-line') + circle([152, G - 60], 4, 'fx-hub');
+    case 'floorLine': return line([CX, G - 3], [CX, G + 5], 'fx-bar');
     case 'smithRailBack': return line([s.shoulder[0] - 3, 8], [s.shoulder[0] - 3, G], 'fx-gear-line');
     case 'hackPad': return torsoPad(s, -1) + line([90, 10], [150, G - 4], 'fx-gear-line') + line([128, G - 1], [160, G - 12], 'fx-cable-thick');
     case 'boxBehind': return rect(62, G - 27, 36, 27, 'fx-gear', 2);

@@ -7,7 +7,7 @@ const seedIds = [...readFileSync(new URL('../../SprintLog.Api/Data/AppDbContext.
   .matchAll(/Ex\((\d+), "/g)].map((m) => Number(m[1]));
 
 test('every seeded exercise has an entry in the motion map', () => {
-  assert.equal(seedIds.length, 264);
+  assert.equal(seedIds.length, 327);
   for (const id of seedIds) assert.ok(id in EXERCISE_MOTION, `exercise ${id} missing in EXERCISE_MOTION`);
 });
 
@@ -62,8 +62,9 @@ test('custom exercises are recognised by name', () => {
     'Incline Smith Press': 'inclineBench', 'Kreuzheben': 'deadlift', '40m Sprint': 'sprint',
     'Hammer Curls': 'curl', 'Seated Cable Row': 'cableRow', 'Hollow Hold Plank': 'hollow',
     'Copenhagen Plank': 'copenhagen', 'KB Swing': 'kbSwing', 'Hang Clean': 'hangClean', 'Pallof Press (Band)': 'pallof',
-  'Australian Pull-up': 'invertedRow', 'Box Step-Up': 'stepUp', 'Cossack Squat': 'lateralLunge', 'Skater Jumps': 'lateralBound',
+  'Australian Pull-up': 'invertedRow', 'Box Step-Up': 'stepUp', 'Cossack Squat': 'cossackSquat', 'Skater Jumps': 'lateralBound',
   'Easy Jog': 'jog', 'Single-Leg RDL (DB)': 'slRdl', 'Dead Bug': 'deadBug', 'Air Squat': 'airSquat',
+  'Sit-ups': 'sitUp', 'Отжимания с колен': 'kneePushup', 'Knee Raise (hanging)': 'legRaise', 'Обратная планка': 'reversePlank',
   'Side Plank': 'sidePlank', 'Боковая планка': 'sidePlank', 'Seitstütz': 'sidePlank', 'Bicycle Crunch': 'bicycleCrunch', 'Exercise Bicycle': 'cycling', 'Hampelmann': 'jumpingJack',
   'Болгарские приседания': 'bulgarianSplitSquat', 'Glute Kickback': 'kickback', 'Decline Push-Up': 'declinePushup', 'Decline Bench Press': 'declineBench', 'Knee Raise': 'legRaise',
 };

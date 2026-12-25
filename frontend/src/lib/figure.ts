@@ -9,6 +9,7 @@ import type { Exercise, TrackingType } from '../types';
 
 import { aboveFloor, add, CX, ease, GROUND, GROUND_AT, L, lerp, mid, pose, POSE_FIELDS, swapSides, vec, VIEW, W } from './figurePose';
 import type { Anchor, Motion, Pin, PinName, Pose, Pt, Skeleton, Technique } from './figurePose';
+import { bodyweightMotions } from './figureBodyweight';
 import { extraMotions } from './figureExtra';
 import { EXTRA_TECHNIQUE } from './figureTechnique';
 import { circle, EXTRA_BACK_PROPS, f1, line, rect, renderExtraProp } from './figureProps';
@@ -1068,7 +1069,8 @@ const BASE_MOTIONS: Record<string, Motion> = {
   },
 };
 
-export const MOTIONS: Record<string, Motion> = { ...BASE_MOTIONS, ...extraMotions(BASE_MOTIONS) };
+const GYM_MOTIONS: Record<string, Motion> = { ...BASE_MOTIONS, ...extraMotions(BASE_MOTIONS) };
+export const MOTIONS: Record<string, Motion> = { ...GYM_MOTIONS, ...bodyweightMotions(GYM_MOTIONS) };
 
 // ---------------------------------------------------------------------------
 // Zuordnung Übung -> Bewegung, Technik-Hinweise
@@ -1097,10 +1099,24 @@ export const EXERCISE_MOTION: Record<number, string | null> = {
   131: 'declineBench', 132: 'declineDbBench', 133: 'dumbbellFly', 134: 'inclineDbFly', 135: 'highToLowFly', 136: 'pullover', 137: 'pulloverMachine', 138: 'floorPress', 139: 'declinePushup', 140: 'diamondPushup', 141: 'seatedChestPress', 142: 'inclineChestPress', 143: 'landminePress', 144: 'weightedDip', 145: 'machineRow', 146: 'machinePulldown', 147: 'machinePulldown', 148: 'singleArmPulldown', 149: 'pullup', 150: 'weightedPullup', 151: 'pendlayRow', 152: 'sealRow', 153: 'meadowsRow', 154: 'rackPull', 155: 'sumoDeadlift', 156: 'goodMorning', 157: 'reverseHyper', 158: 'barbellShrug', 159: 'superman', 160: 'dbPress', 161: 'uprightRow', 162: 'reverseFly', 163: 'cableReverseFly', 164: 'cableFrontRaise', 165: 'plateRaise', 166: 'yRaise', 167: 'smithSeatedPress', 168: 'handstandPushup', 169: 'concentrationCurl', 170: 'inclineCurl', 171: 'spiderCurl', 172: 'cableCurl', 173: 'barbellCurl', 174: 'bayesianCurl', 175: 'preacherCurl', 176: 'pushdown', 177: 'overheadCable', 178: 'singleArmPushdown', 179: 'ezSkull', 180: 'tricepsKickback', 181: 'benchDip', 182: 'seatedDip', 183: 'wristRoller', 184: 'gobletSquat', 185: 'boxSquat', 186: 'pauseSquat', 187: 'safetyBarSquat', 188: 'sissySquat', 189: 'singleLegPress', 190: 'legCurl', 191: 'singleLegExtension', 192: 'singleLegHipThrust', 193: 'pullThrough', 194: 'rdl', 195: 'dbRdl', 196: 'legPressCalf', 197: 'tibialis', 198: 'reverseNordic', 199: 'spanishSquat', 200: 'wallSit', 201: 'singleLegCalfRaise', 202: 'cableAbduction', 203: 'smithSplitSquat', 204: 'gluteHamRaise', 205: 'declineSitup', 206: 'bicycleCrunch', 207: 'vUp', 208: 'toesToBar', 209: 'captainChair', 210: 'lyingLegRaise', 211: 'mountainClimber', 212: 'birdDog', 213: 'landmineRotation', 214: 'getUp', 215: 'hangClean', 216: 'jumpSquat', 217: 'trapBarJump', 218: 'ballSlam', 219: 'rotationalThrow', 220: 'hurdleHop', 221: 'pogo', 222: 'kbCleanPress', 223: 'kbSnatch', 224: 'burpee', 225: 'bandPullApart', 226: 'externalRotation', 227: 'bandWalk', 228: 'hillSprint', 229: 'sledPush', 230: 'resistedSprint', 231: 'sprint', 232: 'shuttle', 233: 'sprint', 234: 'jog', 235: 'jog', 236: 'pass', 237: 'pass', 238: 'pass', 239: 'dribble', 240: 'shot', 241: 'juggle', 242: 'hip9090', 243: 'couchStretch', 244: 'worldsGreatest', 245: 'hamstringStretch', 246: 'hipFlexorStretch', 247: 'adductorStretch', 248: 'ankleMobility', 249: 'thoracicRotation', 250: 'catCow', 251: 'legSwing', 252: 'foamRoll', 253: 'inclineWalk', 254: 'skiErg', 255: 'battleRope', 256: 'swim', 257: 'jumpingJack',
   // v8
   258: 'asklingExtender', 259: 'asklingDiver', 260: 'asklingGlider', 261: 'isoBridge', 262: 'ballCurl', 263: 'singleLegBridge', 264: 'assistedNordic',
+  // Körpergewicht (figureBodyweight.ts)
+  265: 'sitUp', 266: 'kneePushup', 267: 'reverseCrunch', 268: 'flutterKicks', 269: 'heelTaps', 270: 'toeTouchCrunch', 271: 'seatedKneeTuck', 272: 'lSit', 273: 'boatHold', 274: 'dragonFlag', 275: 'highPlank', 276: 'reversePlank', 277: 'shoulderTaps', 278: 'plankUpDown', 279: 'sidePlankDips', 280: 'bearPlank', 281: 'bearCrawl', 282: 'crabWalk', 283: 'inchworm', 284: 'inclinePushup', 285: 'wallPushup', 286: 'pikePushup', 287: 'clapPushup', 288: 'hinduPushup', 289: 'spidermanPushup', 290: 'scapPushup', 291: 'bodyweightTriceps', 292: 'wallHandstand', 293: 'hangingKneeRaise', 294: 'deadHang', 295: 'scapPullup', 296: 'negativePullup', 297: 'muscleUp', 298: 'proneRaise', 299: 'swimmers', 300: 'pistolSquat', 301: 'curtsyLunge', 302: 'jumpingLunge', 303: 'cossackSquat', 304: 'sumoSquat', 305: 'deepSquatHold', 306: 'stepDown', 307: 'donkeyKick', 308: 'fireHydrant', 309: 'clamshell', 310: 'sideLegRaise', 311: 'bridgeMarch', 312: 'elevatedBridge', 313: 'slidingLegCurl', 314: 'tuckJump', 315: 'starJump', 316: 'lateralHops', 317: 'highKnees', 318: 'buttKicks', 319: 'shadowBoxing', 320: 'downwardDog', 321: 'cobra', 322: 'childPose', 323: 'pigeon', 324: 'quadStretch', 325: 'calfStretch', 326: 'butterfly', 327: 'armCircles',
 };
 
 /** Erkennung für eigene Übungen über den Namen (Reihenfolge = Priorität). */
 const KEYWORDS: [RegExp, string][] = [
+  // Körpergewicht
+  [/(knee|knie).*(push[- ]?up|liegestütz)|отжиман.*колен/i, 'kneePushup'], [/(incline|elevated).*push[- ]?up|отжиман.*(возвыш|скам|лав)/i, 'inclinePushup'],
+  [/wall.*push[- ]?up|wand.*liegestütz|отжиман.*стен/i, 'wallPushup'], [/pike/i, 'pikePushup'], [/clap/i, 'clapPushup'], [/hindu|dive ?bomber/i, 'hinduPushup'],
+  [/spider ?man/i, 'spidermanPushup'], [/scap.*push/i, 'scapPushup'], [/scap.*pull/i, 'scapPullup'], [/negative (pull|chin)|негативн.*подтяг/i, 'negativePullup'],
+  [/muscle[- ]?up|выход.*(силой|на две)/i, 'muscleUp'], [/dead ?hang|вис на/i, 'deadHang'], [/hang.*knee raise/i, 'hangingKneeRaise'],
+  [/reverse crunch|обратн.*скруч/i, 'reverseCrunch'], [/flutter|scissor kick|ножницы/i, 'flutterKicks'], [/heel (tap|touch)/i, 'heelTaps'],
+  [/^l[- ]?sit|уголок/i, 'lSit'], [/boat|лодочка/i, 'boatHold'], [/dragon ?flag/i, 'dragonFlag'], [/reverse plank|обратн.*планка/i, 'reversePlank'],
+  [/shoulder tap/i, 'shoulderTaps'], [/bear (crawl|walk)|bärengang/i, 'bearCrawl'], [/bear (plank|hold)/i, 'bearPlank'], [/crab/i, 'crabWalk'], [/inch ?worm/i, 'inchworm'],
+  [/pistol|пистолет/i, 'pistolSquat'], [/curtsy|реверанс/i, 'curtsyLunge'], [/jump(ing)? lunge/i, 'jumpingLunge'], [/cossack|kosaken|казач/i, 'cossackSquat'],
+  [/sumo squat|приседан.*сумо/i, 'sumoSquat'], [/step[- ]?down/i, 'stepDown'], [/donkey kick/i, 'donkeyKick'], [/fire hydrant/i, 'fireHydrant'], [/clam ?shell/i, 'clamshell'],
+  [/tuck jump/i, 'tuckJump'], [/star jump/i, 'starJump'], [/high knees|kniehebelauf/i, 'highKnees'], [/butt kick|anfersen|захл[её]ст/i, 'buttKicks'], [/shadow ?box|schattenbox/i, 'shadowBoxing'],
+  [/down(ward)?[- ]?dog/i, 'downwardDog'], [/cobra|кобра/i, 'cobra'], [/child'?s pose/i, 'childPose'], [/pigeon/i, 'pigeon'], [/calf stretch/i, 'calfStretch'], [/quad stretch/i, 'quadStretch'],
   // Genaue Varianten zuerst, sonst gewinnt weiter unten die allgemeine Bewegung
   [/side plank|seitstütz|боковая планка/i, 'sidePlank'], [/bicycle.*crunch|fahrrad.?crunch|велосипед.*скруч|скруч.*велосипед/i, 'bicycleCrunch'],
   [/v[- ]?ups?\b|klappmesser|складка/i, 'vUp'], [/toes[- ]to[- ]bar/i, 'toesToBar'], [/captain'?s chair/i, 'captainChair'],
@@ -1152,7 +1168,7 @@ const KEYWORDS: [RegExp, string][] = [
   [/military|overhead press|shoulder press|ohp|schulterdrücken/i, 'ohp'], [/lateral raise|seitheben/i, 'lateralRaise'],
   [/front raise|frontheben/i, 'frontRaise'], [/rear delt|reverse fly/i, 'rearDelt'], [/shrug/i, 'shrug'],
   [/barbell curl|ez.?bar/i, 'barbellCurl'], [/curl/i, 'curl'], [/dip/i, 'dip'],
-  [/plank|stütz/i, 'plank'], [/cable crunch/i, 'cableCrunch'], [/crunch|sit[- ]?up/i, 'crunch'],
+  [/plank|stütz/i, 'plank'], [/cable crunch/i, 'cableCrunch'], [/sit[- ]?up/i, 'sitUp'], [/crunch/i, 'crunch'],
   [/ab wheel|rollout/i, 'abWheel'], [/leg raise|knee raise|beinheben/i, 'legRaise'],
   [/twist/i, 'twist'], [/woodchop|chop/i, 'woodchop'], [/wall ?ball|med.?ball/i, 'wallBall'],
   [/box jump/i, 'boxJump'], [/broad jump|long jump|weitsprung/i, 'broadJump'], [/jump rope|skipping|seilspring/i, 'jumpRope'],
