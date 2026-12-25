@@ -14,6 +14,7 @@ public static class ProfileEndpoints
         var group = app.MapGroup("/api/profile/athlete").RequireAuthorization().WithTags("Profile");
         group.MapGet("/", Get);
         group.MapPut("/", Put);
+        group.MapPut("/sport", PutSport);
     }
 
     internal static async Task<AthleteProfileDto> LoadAsync(AppDbContext db, int userId, CancellationToken ct)
@@ -27,6 +28,20 @@ public static class ProfileEndpoints
         var userId = http.User.GetUserId();
         if (userId is null) return Results.Unauthorized();
         return Results.Ok(await LoadAsync(db, userId.Value, ct));
+    }
+
+    private static async Task<IResult> PutSport(SportDto input, HttpContext http, AppDbContext db, TimeProvider time, CancellationToken ct)
+    {
+        var userId = http.User.GetUserId();
+        if (userId is null) return Results.Unauthorized();
+        var errors = new ValidationErrors().AddIf(input.Sport is null || !SportDto.Sports.Contains(input.Sport), "sport", "Unknown sport.");
+        if (errors.HasErrors) return errors.ToResult();
+        var profile = await db.AthleteProfiles.FirstOrDefaultAsync(p => p.UserId == userId, ct)
+            ?? db.AthleteProfiles.Add(new AthleteProfile { UserId = userId.Value }).Entity;
+        profile.Sport = input.Sport;
+        profile.UpdatedAt = time.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(AthleteProfileDto.From(profile));
     }
 
     private static async Task<IResult> Put(AthleteProfileDto input, HttpContext http, AppDbContext db, TimeProvider time, CancellationToken ct)

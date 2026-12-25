@@ -22,6 +22,7 @@ export const useUiStore = defineStore('ui', () => {
     const id = Date.now() + Math.random();
     toasts.value = [...toasts.value.slice(-2), { id, message, tone, action }];
     setTimeout(() => dismiss(id), ms ?? (action ? 6000 : tone === 'error' ? 5000 : 3000));
+    return id;
   }
 
   function runAction(id: number) {

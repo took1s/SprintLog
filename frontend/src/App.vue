@@ -9,12 +9,12 @@ import Spinner from '@/components/Spinner.vue';
 import AppHeader from '@/components/AppHeader.vue';
 import WorkoutView from '@/components/workout/WorkoutView.vue';
 import StartPanel from '@/components/workout/StartPanel.vue';
+import TrainingStart from '@/components/workout/TrainingStart.vue';
 import ExercisePicker from '@/components/workout/ExercisePicker.vue';
 import ExerciseCatalog from '@/components/ExerciseCatalog.vue';
 import SessionBar from '@/components/SessionBar.vue';
 import FinishModal from '@/components/FinishModal.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
-import TeamIcon from '@/components/TeamIcon.vue';
 import { t } from '@/i18n';
 import { useGoalsStore } from '@/stores/goals';
 import { useRoutinesStore } from '@/stores/routines';
@@ -27,6 +27,8 @@ import { useAthleteStore } from '@/stores/athlete';
 const athlete = useAthleteStore();
 import { appearance, PREVIOUS_DEFAULT_THEME, setTheme, themeMigrated } from '@/lib/theme';
 import { useUiStore } from '@/stores/ui';
+import { useOnboardingStore } from '@/stores/onboarding';
+import { useTourStore } from '@/stores/tour';
 
 // Seltener gebrauchte Teile als eigene Chunks (kleineres Start-Bundle; offline per Service-Worker-Cache verfügbar):
 // Auswertungen inkl. Chart.js, Plan, Satz-Dialog mit Animationen, Einstellungen, Editoren.
@@ -37,6 +39,8 @@ const PlanView = defineAsyncComponent(() => import('@/components/PlanView.vue'))
 const SetModal = defineAsyncComponent(() => import('@/components/SetModal.vue'));
 const CustomExerciseModal = defineAsyncComponent(() => import('@/components/CustomExerciseModal.vue'));
 const SettingsModal = defineAsyncComponent(() => import('@/components/SettingsModal.vue'));
+const TourOverlay = defineAsyncComponent(() => import('@/components/TourOverlay.vue'));
+const OnboardingSheet = defineAsyncComponent(() => import('@/components/OnboardingSheet.vue'));
 const ProgramEditor = defineAsyncComponent(() => import('@/components/ProgramEditor.vue'));
 const MatchModal = defineAsyncComponent(() => import('@/components/MatchModal.vue'));
 const TeamModal = defineAsyncComponent(() => import('@/components/TeamModal.vue'));
@@ -65,10 +69,12 @@ const goals = useGoalsStore();
 const routines = useRoutinesStore();
 const planned = usePlannedStore();
 const aiStore = useAiStore();
+const onboarding = useOnboardingStore();
+const tour = useTourStore();
 const { booting, isAuthenticated, tab, authMode, sessionActive } = storeToRefs(app);
 
 /** Dialog-Chunks erst beim ersten Öffnen laden - danach bleiben sie gemountet (Schließen-Animation bleibt erhalten). */
-const used = reactive({ set: false, custom: false, settings: false, editor: false, match: false, team: false, codes: false, info: false, goal: false, routine: false, routineDetail: false, library: false, player: false, tests: false, testDay: false, planned: false, hold: false, builder: false, summary: false, ai: false, profile: false, memory: false });
+const used = reactive({ set: false, custom: false, settings: false, editor: false, match: false, team: false, codes: false, info: false, goal: false, routine: false, routineDetail: false, library: false, player: false, tests: false, testDay: false, planned: false, hold: false, builder: false, summary: false, ai: false, profile: false, memory: false, onboarding: false, tour: false });
 watchEffect(() => {
   if (app.setModal.open) used.set = true;
   if (app.customModal.open) used.custom = true;
@@ -92,6 +98,8 @@ watchEffect(() => {
   if (aiStore.open) used.ai = true;
   if (aiStore.profileOpen) used.profile = true;
   if (aiStore.memoryOpen) used.memory = true;
+  if (onboarding.open) used.onboarding = true;
+  if (tour.open) used.tour = true;
 });
 
 onMounted(() => { void app.init(); });
@@ -114,7 +122,7 @@ watch(() => reminders.focus, (f) => {
   if (!f || sessionActive.value) return;
   // Check-in: direkt die Eingabe öffnen (liegt im Plan-Tab)
   if (f.kind === 'checkIn') { tab.value = 'Plan'; app.openCheckIn(); return; }
-  if (tab.value !== 'Gym' && tab.value !== 'Football') tab.value = 'Gym';
+  tab.value = 'Home';
 });
 
 </script>
@@ -136,29 +144,13 @@ watch(() => reminders.focus, (f) => {
     <template v-else>
       <AppHeader />
 
-      <!-- Kein animierter Tabwechsel: Transform/Opacity über den ganzen Katalog brachte Safari auf dem iPhone zum Absturz.
-           Halle/Feld teilen sich den Bereich und bleiben gemountet (nur Inhalte wechseln). -->
-      <section v-if="tab === 'Gym' || tab === 'Football'">
-        <!-- Läuft eine Einheit: Blöcke mit Sätzen. Sonst: Einstieg + Katalog zum Stöbern. -->
+      <!-- Kein animierter Tabwechsel: Transform/Opacity über den ganzen Katalog brachte Safari auf dem iPhone zum Absturz. -->
+      <StartPanel v-if="tab === 'Home'" />
+      <section v-else-if="tab === 'Training'">
+        <!-- Läuft eine Einheit: Blöcke mit Sätzen. Sonst: Gym/Platz, Einstieg + Katalog zum Stöbern. -->
         <WorkoutView v-if="sessionActive" />
         <template v-else>
-          <StartPanel />
-          <!-- Feld: Spiel und Mannschaftstraining ohne Sätze erfassen (zählen über Minuten × sRPE in die Last) -->
-          <div v-if="tab === 'Football'" class="mb-6 grid grid-cols-2 gap-3">
-            <button type="button" @click="app.openMatchModal()" data-test="log-match"
-                    class="glass-panel flex flex-col items-start rounded-2xl px-4 py-4 text-left transition-colors hover:border-accent/60">
-              <span class="display text-lg leading-tight text-white">{{ t('match.log') }}</span>
-              <span class="mt-1 font-mono text-tiny text-slate-400">{{ t('match.infoShort') }}</span>
-            </button>
-            <button type="button" @click="app.openTeamModal()" data-test="log-team"
-                    class="glass-panel relative flex flex-col items-start rounded-2xl px-4 py-4 text-left transition-colors hover:border-accent/60"
-                    :class="app.todayPlan?.team && !app.teamLoggedToday ? 'border-accent/60' : ''">
-              <span class="display flex items-center gap-1.5 text-lg leading-tight text-white"><TeamIcon class="h-5 w-5 flex-shrink-0 text-accent" />{{ t('team.log') }}</span>
-              <span class="mt-1 font-mono text-tiny" :class="app.todayPlan?.team && !app.teamLoggedToday ? 'font-bold text-accent' : 'text-slate-400'">
-                {{ app.todayPlan?.team ? (app.teamLoggedToday ? t('team.loggedToday') : t('team.today')) : t('team.infoShort') }}
-              </span>
-            </button>
-          </div>
+          <TrainingStart />
           <h2 class="section-label mb-3 mt-8">{{ t('catalog.title') }}</h2>
           <ExerciseCatalog />
         </template>
@@ -190,6 +182,8 @@ watch(() => reminders.focus, (f) => {
       <AiCoachSheet v-if="used.ai" />
       <AthleteProfileSheet v-if="used.profile" />
       <CoachMemorySheet v-if="used.memory" />
+      <OnboardingSheet v-if="used.onboarding" />
+      <TourOverlay v-if="used.tour" />
     </template>
 
     <RecoveryCodesModal v-if="used.codes" />

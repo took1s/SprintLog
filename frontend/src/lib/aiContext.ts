@@ -26,6 +26,8 @@ export interface AiContextInput {
   recovery: { region: string; percent: number; readyAt: Date }[];
   load: { zone: string; ratio: number | null; acute: number; chronic: number };
   readiness: number | null;
+  /** Übliche Bereitschaft dieser Person (null = noch zu wenig Check-ins). */
+  readinessNorm?: number | null;
   wellness: readonly WellnessEntry[];
   workouts: readonly Workout[];
   exerciseName: (set: WorkoutSet) => string;
@@ -137,7 +139,7 @@ export function buildAiContext(c: AiContextInput): string {
     ? `Training load: acute:chronic ratio ${c.load.ratio} (${c.load.zone}), last 7 days ${c.load.acute} AU vs. 4-week average ${c.load.chronic} AU.`
     : `Training load: not enough history for a ratio (last 7 days ${c.load.acute} AU).`);
 
-  if (c.readiness != null) out.push(`Readiness today: ${c.readiness}/100.`);
+  if (c.readiness != null) out.push(`Readiness today: ${c.readiness}/100${c.readinessNorm != null ? ` (usual for this athlete: ${c.readinessNorm})` : ''}.`);
   const recentWellness = [...c.wellness].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
   if (recentWellness.length) {
     out.push('Wellness check-ins (1-5, higher is better; "muscles" 5 = no soreness):');

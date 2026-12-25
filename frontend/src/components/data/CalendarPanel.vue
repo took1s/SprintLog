@@ -3,6 +3,7 @@
 // Wischen wechselt den Monat bzw. das Jahr; ein Tag zeigt darunter seine Einheiten. Rechnen: lib/calendar.ts.
 import { computed, nextTick, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
+import { useOnboardingStore } from '@/stores/onboarding';
 import { t, tn, intlLocale } from '@/i18n';
 import { dayName, exerciseName, categoryName } from '@/i18n/content';
 import { useAppStore, workoutStats } from '@/stores/app';
@@ -186,13 +187,16 @@ function swipeEnd(e: PointerEvent) {
 }
 
 // ---------- Kennzahlen ----------
+/** Fußball-Zeichen in der Legende nur für Fußballer - oder wenn es solche Einheiten gibt. */
+const { football } = storeToRefs(useOnboardingStore());
+const legend = (type: string) => football.value || app.allWorkouts.some((w) => w.workoutType === type);
 function statItems(s: PeriodStats) {
   return [
     { key: 'sessions', value: String(s.sessions) },
     { key: 'activeDays', value: String(s.activeDays) },
     { key: 'minutes', value: formatNumber(s.minutes, 0) },
     { key: 'volume', value: s.volume ? formatNumber(s.volume, 0) : '–' },
-    { key: 'matches', value: String(s.matches) },
+    ...(football.value || s.matches ? [{ key: 'matches', value: String(s.matches) } as const] : []),
     { key: 'bestStreak', value: String(s.bestStreak) },
   ] as const;
 }
@@ -266,9 +270,9 @@ const stats = computed(() => statItems(view.value === 'month' ? mStats.value : y
                   <span v-for="l in 4" :key="l" class="h-2.5 w-2.5 rounded-[3px]" :class="HEAT[l]"></span>
               </span>
               <span class="flex items-center gap-1"><i class="h-1.5 w-1.5 rounded-full bar-accent"></i>{{ t('calendar.legend.gym') }}</span>
-              <span class="flex items-center gap-1"><i class="h-1.5 w-1.5 rounded-full bg-emerald-400"></i>{{ t('calendar.legend.field') }}</span>
-              <span class="flex items-center gap-1"><i class="h-1.5 w-1.5 rounded-full bg-yellow-400"></i>{{ t('calendar.legend.match') }}</span>
-              <span class="flex items-center gap-1"><i class="h-1.5 w-1.5 rounded-full bg-orange-400"></i>{{ t('categories.Team') }}</span>
+              <span v-if="legend('Football')" class="flex items-center gap-1"><i class="h-1.5 w-1.5 rounded-full bg-emerald-400"></i>{{ t('calendar.legend.field') }}</span>
+              <span v-if="legend('Match')" class="flex items-center gap-1"><i class="h-1.5 w-1.5 rounded-full bg-yellow-400"></i>{{ t('calendar.legend.match') }}</span>
+              <span v-if="legend('Team')" class="flex items-center gap-1"><i class="h-1.5 w-1.5 rounded-full bg-orange-400"></i>{{ t('categories.Team') }}</span>
               <span v-if="schedule?.trainingDays || schedule?.matchDays" class="flex items-center gap-1"><i class="h-2.5 w-2.5 rounded-[3px] border border-dashed border-accent/70"></i>{{ t('calendar.legend.planned') }}</span>
               <span v-if="perDay.size" class="flex items-center gap-1"><i class="cal-session !static"></i>{{ t('calendar.legend.session') }}</span>
               <span v-if="routines.length" class="flex items-center gap-1"><i class="cal-routine !static" data-mark="all"></i>{{ t('calendar.legend.routines') }}</span>

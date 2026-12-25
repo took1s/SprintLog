@@ -56,7 +56,7 @@ export function liveSetText(s: WorkoutSet, ex: Pick<Exercise, 'trackingType' | '
     return warm + parts.filter(Boolean).join(' ') + rpe;
   }
   if (type === 'DistanceTime') return `${warm}${r(s.distance ?? 0, 0)}m ${r(s.time ?? 0)}s${side}`;
-  if (type === 'Duration') return `${warm}${r(s.time ?? 0, 0)}s${side}`;
+  if (type === 'Duration') return `${warm}${(s.weight ?? 0) > 0 ? `+${r(s.weight!)}kg ` : ''}${r(s.time ?? 0, 0)}s${side}`;
   const w = (s.weight ?? 0) > 0 ? r(s.weight!) : 0;
   return ex?.isAssisted ? `${warm}assist ${w}kg x${s.reps ?? 0}${side}${rpe}` : `${warm}${w || 'BW'}x${s.reps ?? 0}${side}${rpe}`;
 }

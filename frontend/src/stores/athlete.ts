@@ -4,10 +4,11 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { Api } from '../lib/api';
 import { t } from '../i18n';
-import { createClientSync, isNetworkError, isTemporaryError, newClientId } from '../lib/clientSync';
+import { createAckLog, createClientSync, mergeFresh, isNetworkError, isTemporaryError, newClientId } from '../lib/clientSync';
 import { RETEST_DUE, testDue, type TestId, type TestResult } from '../lib/fitnessTests';
 import { attemptNote, bestOf, BLOCKS, type Attempt, type BlockId, type Endurance, type Timing } from '../lib/testDay';
 import { addDays } from '../lib/routines';
+import { entriesOn, proteinSum, validGrams, type ProteinEntry } from '../lib/proteinEntries';
 import { readJson, userKeys, writeJson } from '../lib/storage';
 import { localDay } from '../lib/wellness';
 import { useUiStore } from './ui';
@@ -30,6 +31,8 @@ export interface DailyLog {
   steps?: number | null;
   updatedAt?: string;
   pending?: boolean;
+  /** Nur lokal: hier geänderte, noch nicht bestätigte Werte. Nur sie ersetzen auf dem Server etwas (zweites Gerät). */
+  edited?: DailyField[];
 }
 
 /** Laufender geführter Testtag (lokal gespeichert, damit Schließen/Neuladen nichts verliert). */
@@ -56,6 +59,9 @@ export interface TestDaySession {
 export const DAILY_FIELDS = ['weightKg', 'proteinG', 'sleepMinutes', 'restingHr', 'hrv', 'steps'] as const;
 export type DailyField = (typeof DAILY_FIELDS)[number];
 
+/** Offene Werte eines Tages; ältere App-Versionen haben sie nicht vermerkt -> alles Eingetragene, aber keine leeren Felder. */
+const editedOf = (d: DailyLog): DailyField[] => (d.pending ? d.edited ?? DAILY_FIELDS.filter((f) => d[f] != null) : []);
+
 /** Eiweiß-Ziel 1,6-2,2 g/kg (Sporternährung); Mitte als Tagesziel. */
 export const proteinTarget = (weightKg: number | null | undefined): { min: number; max: number; goal: number } | null =>
   weightKg ? { min: Math.round(weightKg * 1.6), max: Math.round(weightKg * 2.2), goal: Math.round(weightKg * 1.8 / 5) * 5 } : null;
@@ -73,6 +79,7 @@ export function weightTrend(logs: readonly DailyLog[], today: string, days = 56)
 export const useAthleteStore = defineStore('athlete', () => {
   const tests = ref<TestResult[]>([]);
   const daily = ref<DailyLog[]>([]);
+  const proteinEntries = ref<ProteinEntry[]>([]);
   /** Eingabe eines Testtags (Sheet). */
   const testSheet = ref<{ open: boolean; day: string; only: TestId | null }>({ open: false, day: localDay(), only: null });
 
@@ -186,22 +193,29 @@ export const useAthleteStore = defineStore('athlete', () => {
 
   // ---------- Tageswerte ----------
 
+  const acks = createAckLog();
   let pushing: Promise<void> | null = null;
   async function pushDaily(): Promise<void> {
     while (pushing) await pushing;
     if (!daily.value.some((d) => d.pending)) return;
+    const api = app().api(); // einmal: gilt nur für das Konto, dem diese Werte gehören
     pushing = (async () => {
       for (const d of daily.value.filter((x) => x.pending)) {
-        const sent = d.updatedAt;
         try {
-          const body = Object.fromEntries(DAILY_FIELDS.map((f) => [f, d[f] ?? null]));
-          await app().api().put(`/api/daily/${d.day}`, body);
-          daily.value = daily.value.map((x) => (x.day === d.day && x.updatedAt === sent ? { ...x, pending: false } : x));
+          const body = { ...Object.fromEntries(DAILY_FIELDS.map((f) => [f, d[f] ?? null])), changed: editedOf(d) };
+          await api.put(`/api/daily/${d.day}`, body);
+          acks.ack(d.day);
+          daily.value = daily.value.map((x) => {
+            if (x.day !== d.day) return x;
+            // Währenddessen weiter geändert: offen bleibt nur, was vom Gesendeten abweicht
+            const edited = x.updatedAt === d.updatedAt ? [] : editedOf(x).filter((f) => (x[f] ?? null) !== (d[f] ?? null));
+            return { ...x, pending: edited.length > 0, edited: edited.length ? edited : undefined };
+          });
         } catch (e) {
           if (isNetworkError(e)) break;
           if (isTemporaryError(e)) continue;
           console.warn('[daily] rejected', e);
-          daily.value = daily.value.map((x) => (x.day === d.day ? { ...x, pending: false } : x));
+          daily.value = daily.value.map((x) => (x.day === d.day ? { ...x, pending: false, edited: undefined } : x));
         }
       }
       persistDaily();
@@ -212,49 +226,99 @@ export const useAthleteStore = defineStore('athlete', () => {
   /** Werte eines Tages setzen (nur übergebene Felder; null = leeren). */
   function setDaily(day: string, patch: Partial<Pick<DailyLog, DailyField>>) {
     const existing = daily.value.find((d) => d.day === day);
-    const next: DailyLog = { ...(existing ?? { day }), ...patch, updatedAt: new Date().toISOString(), pending: true };
+    const next: DailyLog = { ...(existing ?? { day }), ...patch, updatedAt: new Date().toISOString(), pending: true, edited: [...new Set([...(existing ? editedOf(existing) : []), ...(Object.keys(patch) as DailyField[])])] };
     daily.value = existing ? daily.value.map((d) => (d.day === day ? next : d)) : [...daily.value, next].sort((a, b) => a.day.localeCompare(b.day));
     persistDaily();
     void pushDaily();
   }
 
-  /** Eiweiß hinzufügen (Schnellknöpfe); negativ = korrigieren, nie unter 0. */
-  function addProtein(grams: number, day = today.value) {
-    const cur = daily.value.find((d) => d.day === day)?.proteinG ?? 0;
-    setDaily(day, { proteinG: Math.max(0, Math.min(600, cur + grams)) });
+  // ---------- Eiweiß: ein Eintrag je Mahlzeit ----------
+
+  const persistProtein = () => { const k = keys(); if (k) writeJson(k.protein, proteinEntries.value); };
+  const proteinSync = createClientSync<ProteinEntry>({
+    path: '/api/protein',
+    items: () => proteinEntries.value,
+    setItems: (list) => { proteinEntries.value = list; },
+    persist: persistProtein,
+    api: () => app().api(),
+    body: ({ day, grams, food, time }) => ({ day, grams, food: food ?? null, time: time ?? null }),
+    onRejected: (_e, err) => { console.warn('[protein] rejected', err); useUiStore().toast(t('body.proteinRejected'), 'error'); },
+  });
+  function changeProtein(list: ProteinEntry[]) {
+    proteinEntries.value = list;
+    persistProtein();
+    void proteinSync.push();
   }
 
+  /** Eiweiß hinzufügen; ohne Tag = der Tag in diesem Moment (nicht der Minutentakt der App - wichtig um Mitternacht). */
+  function addProtein(grams: number, day?: string, food: ProteinEntry['food'] = null): string | null {
+    const g = validGrams(grams);
+    if (g == null) return null;
+    const now = new Date();
+    const on = day ?? localDay(now);
+    const time = on === localDay(now) ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` : null;
+    const entry: ProteinEntry = { clientId: newClientId('pe'), day: on, grams: g, food, time, updatedAt: now.toISOString(), pending: 'put' };
+    changeProtein([...proteinEntries.value, entry]);
+    return entry.clientId;
+  }
+
+  function updateProtein(clientId: string, grams: number) {
+    const g = validGrams(grams);
+    if (g == null) return;
+    changeProtein(proteinEntries.value.map((e) => (e.clientId === clientId ? { ...e, grams: g, updatedAt: new Date().toISOString(), pending: 'put' as const } : e)));
+  }
+
+  function removeProtein(clientId: string) {
+    changeProtein(proteinEntries.value.map((e) => (e.clientId === clientId ? { ...e, updatedAt: new Date().toISOString(), pending: 'delete' as const } : e)));
+  }
+
+  /** Gelöschten Eintrag zurückholen (gleiche Id: auch wenn das Löschen schon gesendet ist, entsteht kein Doppel). */
+  function restoreProtein(entry: ProteinEntry) {
+    changeProtein([...proteinEntries.value.filter((e) => e.clientId !== entry.clientId), { ...entry, updatedAt: new Date().toISOString(), pending: 'put' }]);
+  }
+
+  const proteinOn = (day: string) => proteinSum(proteinEntries.value, daily.value.find((d) => d.day === day)?.proteinG, day);
+  const proteinEntriesOn = (day: string) => entriesOn(proteinEntries.value, day);
+
   const latestWeight = computed(() => [...daily.value].reverse().find((d) => d.weightKg != null)?.weightKg ?? useAiStore().profile.weightKg ?? null);
-  const protein = computed(() => ({ today: todayLog.value?.proteinG ?? 0, target: proteinTarget(latestWeight.value) }));
+  const protein = computed(() => ({ today: proteinOn(today.value), target: proteinTarget(latestWeight.value) }));
 
   // ---------- Laden ----------
 
-  async function load() {
+  /** Lokalen Stand lesen - sofort nach dem Anmelden, damit keine frühe Änderung Ausstehendes überschreibt. */
+  function hydrate() {
     const k = keys();
     if (!k) return;
     tests.value = readJson<TestResult[]>(k.fitnessTests, []);
     testDay.value = readJson<TestDaySession | null>(k.testDay, null);
     daily.value = readJson<DailyLog[]>(k.daily, []);
-    if (!app().online) return;
+    proteinEntries.value = readJson<ProteinEntry[]>(k.protein, []);
+  }
+
+  async function load() {
+    hydrate();
+    if (!keys() || !app().online) return;
     await testSync.pull();
+    await proteinSync.pull();
     try {
       await pushDaily();
-      const fresh = await app().api().get<DailyLog[]>('/api/daily?days=180');
-      const pending = daily.value.filter((d) => d.pending);
-      daily.value = [...pending, ...fresh.filter((f) => !pending.some((p) => p.day === f.day))].sort((a, b) => a.day.localeCompare(b.day));
+      const newer = acks.start();
+      const fresh = await app().api().get<DailyLog[]>('/api/daily?days=1830');
+      daily.value = mergeFresh(daily.value, fresh, (d) => d.day, newer).sort((a, b) => a.day.localeCompare(b.day));
       persistDaily();
     } catch (e) {
       if (!isNetworkError(e)) console.warn('[daily]', e);
     }
   }
 
-  async function pushPending() { await Promise.allSettled([testSync.push(), pushDaily()]); }
+  async function pushPending() { await Promise.allSettled([testSync.push(), proteinSync.push(), pushDaily()]); }
 
-  function clear() { tests.value = []; daily.value = []; testSheet.value = { open: false, day: localDay(), only: null }; testDay.value = null; testDayOpen.value = false; }
+  function clear() { tests.value = []; daily.value = []; proteinEntries.value = []; testSheet.value = { open: false, day: localDay(), only: null }; testDay.value = null; testDayOpen.value = false; }
 
   return {
     connect, tests, daily, today, due, todayLog, testSheet, latestWeight, protein,
-    saveResults, removeResult, openTests, closeTests, setDaily, addProtein, load, pushPending, clear,
+    saveResults, removeResult, openTests, closeTests, setDaily, hydrate, load,
+    proteinEntries, addProtein, updateProtein, removeProtein, restoreProtein, proteinOn, proteinEntriesOn, pushPending, clear,
     testDay, testDayOpen, startTestDay, patchTestDay, finishTestDay, discardTestDay, openTestDay, closeTestDay,
     RETEST_DUE,
   };

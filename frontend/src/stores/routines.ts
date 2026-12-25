@@ -11,7 +11,7 @@ import { createClientSync } from '../lib/clientSync';
 import { readJson, userKeys, writeJson } from '../lib/storage';
 import { localDay } from '../lib/wellness';
 import {
-  EVERY_DAY, MAX_TIMES_PER_DAY, ackDone, doneChanges, doneCount, fillTimes, markSent, newRoutineId, painOn, routineProgress, setDoneCount, setPainLevel, sortRoutines, tapCount,
+  EVERY_DAY, MAX_TIMES_PER_DAY, ackContent, ackDone, ackPain, addDays, doneChanges, doneCount, fillTimes, markSent, newRoutineId, painChanges, painOn, routineProgress, setDoneCount, setPainLevel, sortRoutines, tapCount,
   todaysRoutines, tracksPain, withDone, type Routine, type RoutineKind, type RoutineStep,
 } from '../lib/routines';
 import { useUiStore } from './ui';
@@ -66,7 +66,7 @@ export function cleanDraft(d: RoutineDraft): RoutineDraft {
 }
 
 /** Felder älterer Stände ergänzen (lokaler Speicher, ältere Server-Antworten). */
-// Uhrzeiten auf die Anzahl Durchgänge auffüllen (ältere bzw. vom Coach unvollständig angelegte Routinen) - geht beim nächsten Senden mit
+// Uhrzeiten auf die Anzahl Durchgänge auffüllen (ältere bzw. vom Coach unvollständig angelegte Routinen) - geht beim nächsten Bearbeiten mit
 const normalize = (r: Routine): Routine => ({ ...r, timesPerDay: r.timesPerDay || 1, times: fillTimes(r.times ?? [], r.timesPerDay || 1), pain: r.pain ?? [] });
 
 const capPerDay = (dates: readonly string[], max: number): string[] => {
@@ -84,7 +84,12 @@ export interface PlayerProgress {
   index: number;
   left: number | null;
   phases: number;
+  /** Wann zuletzt gesichert (ms); fehlt bei Ständen aus älteren App-Versionen. */
+  at?: number;
 }
+
+/** So lange nach dem Schließen geht ein Durchgang von gestern noch weiter (abends begonnen, kurz nach Mitternacht beendet). */
+const RESUME_OVER_MIDNIGHT_MS = 4 * 3600_000;
 
 export const useRoutinesStore = defineStore('routines', () => {
   const routines = ref<Routine[]>([]);
@@ -112,10 +117,10 @@ export const useRoutinesStore = defineStore('routines', () => {
     setItems: (list) => { routines.value = list.map(normalize); },
     persist,
     api: () => app().api(),
-    body: ({ title, kind, days, startDate, endDate, reason, steps, doneDates, doneBase, doneTried, source: by, timesPerDay, times, pain }) =>
-      ({ title, kind, days, startDate, endDate, reason, steps, doneDates, doneChanges: doneChanges({ doneDates, doneBase, doneTried }), source: by, timesPerDay, times, pain }),
+    body: ({ title, kind, days, startDate, endDate, reason, steps, doneDates, doneBase, doneTried, source: by, timesPerDay, times, pain, painEdited, contentEdited }) =>
+      ({ title, kind, days, startDate, endDate, reason, steps, doneDates, doneChanges: doneChanges({ doneDates, doneBase, doneTried }), source: by, timesPerDay, times, pain, painChanges: painChanges({ pain, painEdited }), contentChanged: !!contentEdited }),
     onSend: markSent,
-    onAcked: ackDone,
+    onAcked: (current, sent) => ackContent(ackPain(ackDone(current, sent), sent), sent),
     onRejected: (r, e) => {
       console.warn('[routines] rejected', e);
       useUiStore().toast(t('routines.toast.rejected', { title: r.title }), 'error');
@@ -123,7 +128,8 @@ export const useRoutinesStore = defineStore('routines', () => {
   });
   const pushPending = () => sync.push();
 
-  async function load() {
+  /** Lokalen Stand lesen - sofort nach dem Anmelden, damit keine frühe Änderung Ausstehendes überschreibt. */
+  function hydrate() {
     const k = key();
     if (!k) return;
     const pk = playerKey();
@@ -131,8 +137,16 @@ export const useRoutinesStore = defineStore('routines', () => {
     // Ältere lokale Stände ohne timesPerDay/times/pain: einmal täglich, ohne Zeiten
     // Ausstehendes aus einer Version ohne doneBase: unbekannt, was der Server hat -> alle Haken als neu melden (löscht nichts)
     routines.value = readJson<Routine[]>(k, []).map(normalize)
-      .map((r) => (r.pending === 'put' && !r.doneBase ? { ...r, doneBase: Object.fromEntries(r.doneDates.map((d) => [d, 0])) } : r));
-    if (app().online) await sync.pull();
+      .map((r) => (r.pending === 'put' && !r.doneBase ? { ...r, doneBase: Object.fromEntries(r.doneDates.map((d) => [d, 0])) } : r))
+      // Ebenso ohne painEdited: alle Schmerzwerte melden
+      .map((r) => (r.pending === 'put' && !r.painEdited ? { ...r, painEdited: r.pain.map((p) => p.day) } : r))
+      // Ohne contentEdited: ungewiss, ob der Text bearbeitet wurde -> mitsenden
+      .map((r) => (r.pending === 'put' && r.contentEdited == null ? { ...r, contentEdited: true } : r));
+  }
+
+  async function load() {
+    hydrate();
+    if (key() && app().online) await sync.pull();
   }
 
   function upsert(clientId: string, draft: RoutineDraft, by: Routine['source'], keepDone = true): Routine {
@@ -145,9 +159,11 @@ export const useRoutinesStore = defineStore('routines', () => {
       ...clean,
       ...kept,
       clientId,
+      contentEdited: true,
       doneTried: existing?.doneTried,
       source: existing?.source ?? by,
       pain: keepDone ? existing?.pain ?? [] : [],
+      painEdited: keepDone ? existing?.painEdited ?? [] : (existing?.pain ?? []).map((p) => p.day),
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
       pending: 'put',
@@ -172,7 +188,7 @@ export const useRoutinesStore = defineStore('routines', () => {
     if (!r || day > today.value || doneCount(r, day) === n) return;
     const before = doneCount(r, day);
     const doneDates = setDoneCount(r, day, n);
-    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...withDone(x, doneDates), updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
+    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...withDone(x, doneDates), painEdited: x.painEdited ?? [], contentEdited: !!x.contentEdited, updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
     persist();
     void pushPending();
     // Reha: beim ersten Haken des Tages nach dem Schmerz fragen (einmal pro Tag, überspringbar)
@@ -190,7 +206,7 @@ export const useRoutinesStore = defineStore('routines', () => {
     const r = routines.value.find((x) => x.clientId === clientId);
     if (!r || day > today.value) return;
     const pain = setPainLevel(r.pain ?? [], day, level);
-    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...x, doneBase: x.doneBase ?? {}, pain, updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
+    routines.value = routines.value.map((x) => (x.clientId === clientId ? { ...x, doneBase: x.doneBase ?? {}, pain, painEdited: [...new Set([...(x.painEdited ?? []), day])], contentEdited: !!x.contentEdited, updatedAt: new Date().toISOString(), pending: 'put' as const } : x));
     if (painAsk.value?.clientId === clientId) painAsk.value = null;
     persist();
     void pushPending();
@@ -222,8 +238,8 @@ export const useRoutinesStore = defineStore('routines', () => {
   const closePlayer = () => { playerId.value = null; };
 
   /**
-   * Angefangener Durchgang (Player geschlossen oder App beendet): wo es weitergeht. Gilt nur für denselben Tag und
-   * denselben Durchgang - danach verfällt er. Lokal gespeichert, damit Schließen nichts verliert.
+   * Angefangener Durchgang (Player geschlossen oder App beendet): wo es weitergeht. Gilt für denselben Durchgang am
+   * selben Tag, kurz nach Mitternacht auch noch für gestern. Lokal gespeichert, damit Schließen nichts verliert.
    */
   const playerKey = () => { const id = source ? app().userId : null; return id ? userKeys(id).routinePlayer : null; };
   const saved = ref<PlayerProgress | null>(null);
@@ -232,12 +248,15 @@ export const useRoutinesStore = defineStore('routines', () => {
     const k = playerKey();
     if (k) writeJson(k, p);
   }
-  /** Gespeicherter Stand für diese Routine, falls er heute zum nächsten offenen Durchgang gehört. */
+  /** Gespeicherter Stand für diese Routine, falls er zum nächsten offenen Durchgang seines Tages gehört. */
   function progressFor(clientId: string): PlayerProgress | null {
     const p = saved.value;
     const r = byId(clientId);
-    if (!p || !r || p.clientId !== clientId || p.day !== today.value || p.round !== doneCount(r, today.value) + 1) return null;
-    return p;
+    if (!p || !r || p.clientId !== clientId || p.round !== doneCount(r, p.day) + 1) return null;
+    if (p.day === today.value) return p;
+    // Über Mitternacht: Der Durchgang gehört zum Tag, an dem er begonnen wurde. Am nächsten Morgen zählt er nicht mehr.
+    const age = app().clockDate.getTime() - (p.at ?? 0);
+    return p.day === addDays(today.value, -1) && age < RESUME_OVER_MIDNIGHT_MS ? p : null;
   }
 
   // ---------- Bibliothek ----------
@@ -303,7 +322,7 @@ export const useRoutinesStore = defineStore('routines', () => {
   function clear() { saved.value = null; painAsk.value = null; libraryOpen.value = false; playerId.value = null; routines.value = []; detailId.value = null; editor.value = { open: false, clientId: null, draft: emptyRoutine(localDay()) }; }
 
   return {
-    connect, routines, editor, today, visible, forToday, progressOf, byId, load, pushPending, applyFromCoach, setCount, tap, setDone, painAsk, setPain, skipPain,
+    connect, routines, editor, today, visible, forToday, progressOf, byId, hydrate, load, pushPending, applyFromCoach, setCount, tap, setDone, painAsk, setPain, skipPain,
     detailId, openDetail, closeDetail, libraryOpen, openLibrary, closeLibrary, useTemplate, playerId, openPlayer, closePlayer, saved, saveProgress, progressFor, openNew, openEdit, close, save, finish, remove, clear,
   };
 });

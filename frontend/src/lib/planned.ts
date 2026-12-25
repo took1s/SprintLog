@@ -1,6 +1,7 @@
 // Geplante Einzel-Einheiten neben dem Trainingsplan (Zusatz-, Nachhol-, Reha-Einheit an einem Datum).
 // Regel wie auf dem Server: nie an einem Trainings- oder Spieltag des aktiven Plans - eine Einheit pro Tag.
 // Reine Funktionen (getestet); Zustand und Sync im Store stores/planned.ts. Datumswerte: lokale Tage yyyy-MM-dd.
+import { targetText } from './effort';
 import { addDays, parseDay } from './routines';
 import { bit, weekdayOf, type Schedule } from './schedule';
 import { newClientId } from './clientSync';
@@ -102,5 +103,5 @@ export function prescriptionText(x: PlannedExercise, trackingType?: string): str
     return `${sets}${t >= 60 ? `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')} min` : `${t} s`}`;
   }
   const reps = x.repsMin ? (x.repsMax && x.repsMax !== x.repsMin ? `${x.repsMin}-${x.repsMax}` : `${x.repsMin}`) : '';
-  return `${sets}${reps}${x.weight ? ` @ ${x.weight} kg` : ''}${x.targetRpe ? ` RPE ${x.targetRpe}` : ''}`;
+  return `${sets}${reps}${x.weight ? ` @ ${x.weight} kg` : ''}${x.targetRpe ? ` · ${targetText(x.targetRpe)}` : ''}`;
 }
