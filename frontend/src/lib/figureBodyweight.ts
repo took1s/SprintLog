@@ -259,7 +259,7 @@ export function bodyweightMotions(M: Record<string, Motion>): Record<string, Mot
       M.pullup.frames[0],
     ] }),
     muscleUp: {
-      label: 'Muscle-up', duration: 3600, anchor: 'handN', at: [CX + 10, 76], props: ['pullBar'],
+      label: 'Muscle-up', duration: 3600, anchor: 'handN', at: [CX + 10, 73], props: ['pullBar'],
       pins: { ankleN: aboveFloor('N'), ankleF: aboveFloor('F') },
       frames: (() => {
         const hang = pose({ aN: 170, fN: 172, aF: 166, fF: 168, tN: 60, sN: -80, tF: 56, sF: -84, ftN: -60 });
