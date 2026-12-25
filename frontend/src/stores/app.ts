@@ -173,6 +173,8 @@ export interface Session {
   notes?: Record<number, ExerciseNote>;
   /** Hinweise der KI pro Übung ("Kern zum Abschluss") - stehen unter dem Titel. */
   hints?: Record<number, string>;
+  /** clientId eines gescheiterten Speicherversuchs: der nächste nimmt dieselbe, falls der Server die Einheit doch schon hat. */
+  finishId?: string;
 }
 
 /** Ein Übungs-Block der laufenden Einheit (Anzeige). */
@@ -511,11 +513,30 @@ export const useAppStore = defineStore('app', () => {
   const pendingCount = computed(() => queue.value.filter((q) => q.status === QueueStatus.Pending).length);
   const failedCount = computed(() => queue.value.filter((q) => q.status === QueueStatus.Failed).length);
 
+  /** Favoriten und Wochenplan warten nur im Gerätespeicher - der Zähler macht Änderungen daran sichtbar. */
+  const pendingMapsRev = ref(0);
+  /** Alles außer Einheiten, was noch nicht beim Server ist (dieselben Listen wie countUnsent beim Abmelden). */
+  const otherUnsent = computed(() => {
+    void pendingMapsRev.value;
+    const lists: readonly (readonly { pending?: unknown }[])[] = [
+      routinesStore.routines, plannedStore.items, goalsStore.goals, wellness.value, athleteStore.tests, athleteStore.daily, athleteStore.proteinEntries,
+    ];
+    return lists.reduce((n, list) => n + list.filter((x) => x.pending).length, 0)
+      + exercises.value.filter((e) => isLocalExerciseId(e.id)).length
+      + Object.keys(pendingFavorites()).length + Object.keys(pendingSchedules()).length
+      + (onboardingStore.pending ? 1 : 0) + (useAiStore().profile.pending ? 1 : 0);
+  });
+  const unsentCount = computed(() => pendingCount.value + otherUnsent.value);
+  /** Ein Haken ist meist nach Sekundenbruchteilen beim Server: Der Kopf meldet ihn erst, wenn er hängen bleibt. */
+  const otherUnsentLate = ref(false);
+  /** Anzahl für den Kopf. */
+  const shownUnsent = computed(() => (online.value && !otherUnsentLate.value ? pendingCount.value : unsentCount.value));
+
   const syncState = computed(() => {
-    if (!online.value) return { label: pendingCount.value ? `${t('sync.offline')} · ${tn('sync.pending', pendingCount.value)}` : t('sync.offline'), tone: 'red' };
+    if (!online.value) return { label: shownUnsent.value ? `${t('sync.offline')} · ${tn('sync.pending', shownUnsent.value)}` : t('sync.offline'), tone: 'red' };
     if (syncing.value) return { label: t('sync.syncing'), tone: 'blue' };
     if (failedCount.value) return { label: tn('sync.failed', failedCount.value), tone: 'red' };
-    if (pendingCount.value) return { label: tn('sync.pending', pendingCount.value), tone: 'orange' };
+    if (shownUnsent.value) return { label: tn('sync.pending', shownUnsent.value), tone: 'orange' };
     return { label: t('sync.synced'), tone: 'green' };
   });
 
@@ -592,7 +613,7 @@ export const useAppStore = defineStore('app', () => {
   /** Wochenplan offline ändern: lokal sofort, Server beim nächsten Sync (PUT ist idempotent). */
   const schedulePendingKey = () => keys.value?.schedulePending ?? null;
   const pendingSchedules = (): Record<number, Schedule> => { const k = schedulePendingKey(); return k ? readJson(k, {}) : {}; };
-  const savePendingSchedules = (v: Record<number, Schedule>) => { const k = schedulePendingKey(); if (k) writeJson(k, v); };
+  const savePendingSchedules = (v: Record<number, Schedule>) => { const k = schedulePendingKey(); if (k) writeJson(k, v); pendingMapsRev.value += 1; };
   function applyPendingSchedules(list: TrainingProgram[]): TrainingProgram[] {
     const p = pendingSchedules();
     return list.map((x) => (p[x.id] ? { ...x, ...p[x.id] } : x));
@@ -1092,8 +1113,8 @@ export const useAppStore = defineStore('app', () => {
       const changes = await fetchChanges(api(), since);
       if (!isAuthenticated.value || keys.value?.history !== k.history) return false; // inzwischen abgemeldet / Konto gewechselt
       history.value = since ? mergeChanges(history.value, changes) : sortHistory(changes.workouts);
-      writeJson(k.history, history.value);
-      writeJson(k.historyToken, changes.token);
+      // Passt der Verlauf nicht in den Speicher, darf auch der Token nicht bleiben: Sonst fehlten nach einem Neustart Einheiten
+      writeJson(k.historyToken, writeJson(k.history, history.value) ? changes.token : null);
       historyKnown.value = true;
       markOnline();
       return true;
@@ -1144,10 +1165,23 @@ export const useAppStore = defineStore('app', () => {
     try { profile.value = await api().get<Profile>('/api/auth/me'); } catch { /* optional */ }
   }
 
-  function persistQueue() { if (keys.value) writeJson(keys.value.queue, queue.value); }
+  /**
+   * Schreiben, was es nur auf diesem Gerät gibt. Ist der Speicher voll, weichen Kopien, die der Server jederzeit neu liefert.
+   * false = liegt NICHT auf dem Gerät.
+   */
+  function writeVital(key: string, value: unknown): boolean {
+    if (writeJson(key, value)) return true;
+    const k = keys.value!;
+    for (const copies of [[k.templates], [k.historyToken, k.history]]) {
+      copies.forEach(remove);
+      if (writeJson(key, value)) return true;
+    }
+    return false;
+  }
+  function persistQueue(): boolean { return !!keys.value && writeVital(keys.value.queue, queue.value); }
   function persistSession() {
     const s = session.value;
-    if (keys.value) writeJson(keys.value.session, s.sets.length || s.order?.length || s.plan || s.editing ? s : null);
+    if (keys.value) writeVital(keys.value.session, s.sets.length || s.order?.length || s.plan || s.editing ? s : null);
   }
   function persistTimer() {
     if (keys.value) writeJson(keys.value.timer, timer.value.endAt ? timer.value : null);
@@ -1293,6 +1327,36 @@ export const useAppStore = defineStore('app', () => {
     // Ohne Ausstehendes senden die Stores nichts
     for (const store of [routinesStore, plannedStore, goalsStore, athleteStore, onboardingStore]) void store.pushPending();
     void pushPendingWellness();
+    if (Object.keys(pendingSchedules()).length) void pushPendingSchedules();
+    if (useAiStore().profile.pending) void useAiStore().loadProfile();
+  }
+
+  /** "Jetzt synchronisieren": alles Ausstehende, nicht nur Einheiten. Gilt das Gerät als offline, erst neu verbinden. */
+  function syncAll() {
+    if (online.value) kickSync();
+    else void refreshAll();
+  }
+
+  /** Läuft gerade ein Speichern, das der volle Gerätespeicher vom Server abhängig macht? (Knöpfe sperren) */
+  const storing = ref(false);
+  /**
+   * Neuen Stand der Warteschlange sichern. false = liegt weder auf dem Gerät noch beim Server; die Warteschlange ist dann
+   * wieder wie vorher, und der Aufrufer darf die Eingaben nicht verwerfen.
+   */
+  async function sendUnstored(saved: QueueEntry, before: readonly QueueEntry[]): Promise<boolean> {
+    const epoch = accountEpoch;
+    storing.value = true;
+    try {
+      await syncNow();
+      if (epoch !== accountEpoch) return false;
+      if (!queue.value.some((q) => q.clientId === saved.clientId)) return true;
+      const old = before.filter((q) => q.clientId === saved.clientId || (isUpdate(saved) && isUpdate(q) && q.workoutId === saved.workoutId));
+      queue.value = [...queue.value.filter((q) => q.clientId !== saved.clientId), ...old];
+      persistQueue();
+      return false;
+    } finally {
+      storing.value = false;
+    }
   }
 
   /**
@@ -1324,7 +1388,7 @@ export const useAppStore = defineStore('app', () => {
   /** Favoriten-Änderungen ohne Netz: lokal sofort, an den Server beim nächsten Sync (letzter Stand je Übung zählt). */
   const favoritesPendingKey = () => keys.value?.favoritesPending ?? null;
   function pendingFavorites(): Record<number, 'add' | 'remove'> { const k = favoritesPendingKey(); return k ? readJson(k, {}) : {}; }
-  function setPendingFavorites(v: Record<number, 'add' | 'remove'>) { const k = favoritesPendingKey(); if (k) writeJson(k, v); }
+  function setPendingFavorites(v: Record<number, 'add' | 'remove'>) { const k = favoritesPendingKey(); if (k) writeJson(k, v); pendingMapsRev.value += 1; }
 
   async function pushPendingFavorites() {
     const client = api(); // einmal: gilt nur für dieses Konto
@@ -2096,6 +2160,7 @@ export const useAppStore = defineStore('app', () => {
 
   /** Schritt 2: Einheit lokal sichern (Queue) und synchronisieren. */
   async function confirmFinish() {
+    if (storing.value) return;
     const f = finishModal.value;
     const s = session.value;
     const date = f.date ? new Date(f.date) : new Date(s.startedAt ?? Date.now());
@@ -2120,6 +2185,7 @@ export const useAppStore = defineStore('app', () => {
 
     // 1. Immer zuerst lokal sichern (offline-first) ...
     const editing = s.editing;
+    const before = queue.value;
     let saved: QueueEntry;
     if (editing?.kind === 'server') {
       saved = { ...base, op: 'update', workoutId: editing.id, clientId: editing.clientId ?? newClientId() };
@@ -2130,10 +2196,22 @@ export const useAppStore = defineStore('app', () => {
       const entry = saved;
       queue.value = existing ? queue.value.map((q) => (q === existing ? entry : q)) : [...queue.value, entry];
     } else {
-      saved = { ...base, clientId: newClientId() };
+      saved = { ...base, clientId: s.finishId ?? newClientId() };
       queue.value = [...queue.value, saved];
     }
-    persistQueue();
+    if (!persistQueue()) {
+      // Speicher voll: nur weiter, wenn der Server die Einheit hat. Inzwischen Geändertes bleibt offen (gleiche clientId).
+      const content = () => JSON.stringify([s.sets, Object.values(s.notes ?? {})], (key, v) => (key === 'exerciseId' ? undefined : v));
+      const sent = content();
+      const ok = await sendUnstored(saved, before);
+      if (session.value !== s) return; // inzwischen verworfen oder abgemeldet
+      if (!ok || content() !== sent) {
+        if (!editing) s.finishId = saved.clientId;
+        persistSession();
+        if (!ok) f.error = t('sync.storageFull');
+        return;
+      }
+    }
     // Geplante Einzel-Einheit: als erledigt markieren und mit der Einheit verknüpfen
     if (s.plan?.plannedId && !editing) plannedStore.markDone(s.plan.plannedId, saved.clientId!);
 
@@ -2279,6 +2357,7 @@ export const useAppStore = defineStore('app', () => {
   const emptyMatchExtras = () => ({
     position: null as string | null, teamGoals: null as number | null, opponentGoals: null as number | null, wentWell: '', toImprove: '',
     health: null as WorkoutHealth | null,
+    clientId: newClientId(), // je geöffnetem Dialog eine: Ein zweiter Speicherversuch legt keine zweite Einheit an
   });
   const matchModal = ref({
     open: false, editing: null as Editing | null, date: '', minutes: 90 as number | null, rpe: null as number | null, quality: null as number | null,
@@ -2297,7 +2376,7 @@ export const useAppStore = defineStore('app', () => {
           rpe: workout.sessionRpe ?? null, quality: workout.quality ?? null, goals: workout.match?.goals ?? null, assists: workout.match?.assists ?? null,
           opponent: workout.match?.opponent ?? '', notes: workout.notes ?? '', error: '',
           position: workout.match?.position ?? null, teamGoals: workout.match?.teamGoals ?? null, opponentGoals: workout.match?.opponentGoals ?? null,
-          wentWell: workout.match?.wentWell ?? '', toImprove: workout.match?.toImprove ?? '', health: workout.health ?? null,
+          wentWell: workout.match?.wentWell ?? '', toImprove: workout.match?.toImprove ?? '', health: workout.health ?? null, clientId: newClientId(),
         }
       : {
           open: true, editing: null, date: toLocalInput(prefill?.date ? new Date(prefill.date) : new Date()), minutes: prefill?.minutes ?? 90, rpe: null, quality: null,
@@ -2306,6 +2385,7 @@ export const useAppStore = defineStore('app', () => {
   }
 
   async function saveMatch() {
+    if (storing.value) return;
     const m = matchModal.value;
     const date = new Date(m.date);
     if (Number.isNaN(date.getTime())) { m.error = t('finish.errors.date'); return; }
@@ -2335,6 +2415,7 @@ export const useAppStore = defineStore('app', () => {
       error: null,
     };
     const editing = m.editing;
+    const before = queue.value;
     let saved: QueueEntry;
     if (editing?.kind === 'server') {
       saved = { ...base, op: 'update', workoutId: editing.id, clientId: editing.clientId ?? newClientId() };
@@ -2345,10 +2426,10 @@ export const useAppStore = defineStore('app', () => {
       const entry = saved;
       queue.value = existing ? queue.value.map((q) => (q === existing ? entry : q)) : [...queue.value, entry];
     } else {
-      saved = { ...base, clientId: newClientId() };
+      saved = { ...base, clientId: m.clientId };
       queue.value = [...queue.value, saved];
     }
-    persistQueue();
+    if (!persistQueue() && !(await sendUnstored(saved, before))) { m.error = t('sync.storageFull'); return; }
     m.open = false;
     tab.value = 'Data';
     dataTab.value = 'history';
@@ -2364,7 +2445,7 @@ export const useAppStore = defineStore('app', () => {
   };
   const teamModal = ref({
     open: false, editing: null as Editing | null, date: '', minutes: TEAM_DEFAULT_MINUTES as number | null, rpe: null as number | null, quality: null as number | null,
-    focus: null as TeamFocus | null, participation: 'full' as TeamParticipation, notes: '', error: '', health: null as WorkoutHealth | null,
+    focus: null as TeamFocus | null, participation: 'full' as TeamParticipation, notes: '', error: '', health: null as WorkoutHealth | null, clientId: newClientId(),
   });
 
   /** Mannschaftstraining erfassen/bearbeiten; prefill = z. B. Werte eines Workouts der Uhr. */
@@ -2376,11 +2457,11 @@ export const useAppStore = defineStore('app', () => {
           date: toLocalInput(workout.date), minutes: workout.durationSeconds ? Math.round(workout.durationSeconds / 60) : TEAM_DEFAULT_MINUTES,
           rpe: workout.sessionRpe ?? null, quality: workout.quality ?? null,
           focus: (workout.team?.focus as TeamFocus | null | undefined) ?? null, participation: (workout.team?.participation as TeamParticipation | null | undefined) ?? 'full',
-          notes: workout.notes ?? '', error: '', health: workout.health ?? null,
+          notes: workout.notes ?? '', error: '', health: workout.health ?? null, clientId: newClientId(),
         }
       : {
           open: true, editing: null, date: toLocalInput(prefill?.date ? new Date(prefill.date) : new Date()), minutes: prefill?.minutes ?? lastTeamMinutes(),
-          rpe: null, quality: null, focus: null, participation: 'full', notes: '', error: '', health: prefill?.health ?? null,
+          rpe: null, quality: null, focus: null, participation: 'full', notes: '', error: '', health: prefill?.health ?? null, clientId: newClientId(),
         };
   }
 
@@ -2396,6 +2477,7 @@ export const useAppStore = defineStore('app', () => {
   });
 
   async function saveTeam() {
+    if (storing.value) return;
     const m = teamModal.value;
     const date = new Date(m.date);
     if (Number.isNaN(date.getTime())) { m.error = t('finish.errors.date'); return; }
@@ -2419,6 +2501,7 @@ export const useAppStore = defineStore('app', () => {
       error: null,
     };
     const editing = m.editing;
+    const before = queue.value;
     let saved: QueueEntry;
     if (editing?.kind === 'server') {
       saved = { ...base, op: 'update', workoutId: editing.id, clientId: editing.clientId ?? newClientId() };
@@ -2429,10 +2512,10 @@ export const useAppStore = defineStore('app', () => {
       const entry = saved;
       queue.value = existing ? queue.value.map((q) => (q === existing ? entry : q)) : [...queue.value, entry];
     } else {
-      saved = { ...base, clientId: newClientId() };
+      saved = { ...base, clientId: m.clientId };
       queue.value = [...queue.value, saved];
     }
-    persistQueue();
+    if (!persistQueue() && !(await sendUnstored(saved, before))) { m.error = t('sync.storageFull'); return; }
     m.open = false;
     await syncAndAnnounce(saved.clientId, t(editing ? 'finish.toast.updated' : 'team.toast.saved'), t(editing ? 'finish.toast.updatedOffline' : 'finish.toast.savedOffline'));
   }
@@ -2441,7 +2524,7 @@ export const useAppStore = defineStore('app', () => {
    * Workout der Uhr (Apple Health, z. B. Xiaomi über Mi Fitness) als Feld-Einheit erfassen: ein Satz "Running / Sprints"
    * mit Dauer und Distanz, Session-RPE für die Trainingslast, Uhr-Werte (Puls, Tempo, Sprints) dazu.
    */
-  async function logWatchSession(w: { start: string; durationSeconds: number; distanceM?: number | null }, rpe: number, health: WorkoutHealth | null) {
+  async function logWatchSession(w: { start: string; durationSeconds: number; distanceM?: number | null }, rpe: number, health: WorkoutHealth | null): Promise<boolean> {
     const RUN = 12;
     const ex = exerciseFor(RUN);
     const entry: QueueEntry = {
@@ -2462,9 +2545,11 @@ export const useAppStore = defineStore('app', () => {
       attempts: 0,
       error: null,
     };
-    queue.value = [...queue.value, entry];
-    persistQueue();
+    const before = queue.value;
+    queue.value = [...before, entry];
+    if (!persistQueue() && !(await sendUnstored(entry, before))) { toast(t('sync.storageFull'), 'error'); return false; }
     await syncAndAnnounce(entry.clientId, t('body.toast.sessionLogged'), t('finish.toast.savedOffline'));
+    return true;
   }
 
   /** Uhr-Werte (Apple Health) einer schon gespeicherten Einheit setzen - nur die Werte, Sätze bleiben unberührt. */
@@ -3104,6 +3189,12 @@ export const useAppStore = defineStore('app', () => {
     // Einstellungen aus der Zeit vor dem Schalter: dort stand immer RPE - das bleibt so
     settings.value = { ...DEFAULT_SETTINGS, expertTerms: savedSettings !== null, ...savedSettings };
 
+    let lateTimer: ReturnType<typeof setTimeout> | undefined;
+    watch(() => otherUnsent.value > 0, (open) => {
+      clearTimeout(lateTimer);
+      if (open) lateTimer = setTimeout(() => { otherUnsentLate.value = true; }, 4000);
+      else otherUnsentLate.value = false;
+    });
     window.addEventListener('online', () => { online.value = true; void refreshAll(); });
     window.addEventListener('offline', () => { online.value = false; });
     // Anderes Konto in einem anderen Tab: neu laden, dieser Tab zeigt dann dasselbe Konto. Nicht Gesendetes bleibt beim alten.
@@ -3266,7 +3357,7 @@ export const useAppStore = defineStore('app', () => {
     planWeek, isDeloadNow, currentPrescription, templateFilter, filteredTemplates,
     rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, matchLoggedToday, setWorkoutHealth, logWatchSession, wellness, nights, checkIn, todayWellness, readinessInfo, readinessToday, readinessWeek, readinessDays, readinessHint, checkInReady,
     loadWellness, pushPendingWellness, openCheckIn, setWellnessValue, saveCheckIn, checkInDays, missedYesterday, progressInPlan,
-    pendingCount, failedCount, syncState,
+    pendingCount, unsentCount, shownUnsent, failedCount, syncState, syncAll, storing,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,
     sessionActive, hasSets, isEditing, finishLoad, sessionElapsed, sessionGroups, sessionSummary,
     workoutBlocks, ghostDraft, picker, obsidianWorkout, openObsidian, pickerResults, pickerMuscles, searchExercises,

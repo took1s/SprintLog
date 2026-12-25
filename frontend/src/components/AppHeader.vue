@@ -15,8 +15,8 @@ import AppIcon from '@/components/AppIcon.vue';
 const app = useAppStore();
 const ai = useAiStore();
 onMounted(() => { if (!ai.status) void ai.loadStatus(); });
-const { clockDate, online, pendingCount, sessionActive, syncState, syncing, tab } = storeToRefs(app);
-const { openSettings, syncNow } = app;
+const { clockDate, online, sessionActive, shownUnsent, syncState, syncing, tab } = storeToRefs(app);
+const { openSettings, syncAll } = app;
 
 // Reihenfolge = Position des gleitenden Markers
 const TABS = [
@@ -59,11 +59,11 @@ onBeforeUnmount(() => { document.removeEventListener('focusin', onFocusIn); docu
       <h1 v-else class="app-title display" :class="{ 'is-long': title.length > 7 }" data-test="app-title">{{ title }}</h1>
       <div class="flex flex-shrink-0 items-center gap-2">
           <!-- Synchron: ein ruhiger Punkt. Offen/offline/Fehler: Text unter dem Titel, damit dieser ganz lesbar bleibt - Antippen sendet sofort. -->
-          <component :is="pendingCount ? 'button' : 'span'" :type="pendingCount ? 'button' : undefined"
-                @click="pendingCount && !syncing ? syncNow() : undefined"
+          <component :is="shownUnsent ? 'button' : 'span'" :type="shownUnsent ? 'button' : undefined"
+                @click="shownUnsent && !syncing ? syncAll() : undefined"
                 class="sync-pill" :class="`is-${syncState.tone}`" data-test="sync-pill"
-                :title="pendingCount ? t('sync.tapToSync') : online ? t('sync.connected') : t('sync.disconnected')"
-                :aria-label="pendingCount ? `${syncState.label} - ${t('sync.tapToSync')}` : undefined">
+                :title="shownUnsent ? t('sync.tapToSync') : online ? t('sync.connected') : t('sync.disconnected')"
+                :aria-label="shownUnsent ? `${syncState.label} - ${t('sync.tapToSync')}` : undefined">
               <span class="h-1.5 w-1.5 rounded-full bg-current" :class="{ 'animate-pulse': syncing || !online }"></span>
               <span :class="syncState.tone === 'green' ? 'sr-only' : 'sync-text'">{{ syncState.label }}</span>
           </component>

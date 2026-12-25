@@ -5,7 +5,7 @@ import { useAppStore, SESSION_RPE, sessionRpeLabel } from '@/stores/app';
 import { vSheetDrag } from '@/lib/gestures';
 
 const app = useAppStore();
-const { finishLoad, finishModal, isEditing, session, sessionRecovery, sessionSummary } = storeToRefs(app);
+const { finishLoad, finishModal, isEditing, session, sessionRecovery, sessionSummary, storing } = storeToRefs(app);
 const { confirmFinish } = app;
 </script>
 
@@ -60,7 +60,7 @@ const { confirmFinish } = app;
                   <span>{{ sessionRecovery.total > 0 ? t('recovery.estimate', { hours: sessionRecovery.total }) : t('recovery.light') }}<template v-if="sessionRecovery.main && sessionRecovery.total > 0"> · {{ t(`recovery.regions.${sessionRecovery.main}`) }}</template></span>
               </p>
               <p v-if="finishModal.error" class="mb-3 font-mono text-xs text-red-400" role="alert">{{ finishModal.error }}</p>
-              <button type="submit" class="cyber-btn w-full rounded-xl py-4 font-bold">{{ isEditing ? t('finish.saveChanges') : t('finish.saveWorkout') }}</button>
+              <button type="submit" :disabled="storing" class="cyber-btn w-full rounded-xl py-4 font-bold disabled:opacity-40">{{ storing ? t('settings.syncing') : isEditing ? t('finish.saveChanges') : t('finish.saveWorkout') }}</button>
           </form>
       </div>
   </transition>

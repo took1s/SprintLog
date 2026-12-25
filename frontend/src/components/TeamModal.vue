@@ -10,7 +10,7 @@ import type { TeamFocus, TeamParticipation } from '@/types';
 import TeamIcon from './TeamIcon.vue';
 
 const app = useAppStore();
-const { teamModal } = storeToRefs(app);
+const { storing, teamModal } = storeToRefs(app);
 const { saveTeam } = app;
 
 const FOCI: readonly TeamFocus[] = ['tactical', 'technical', 'conditioning', 'game', 'recovery', 'mixed'];
@@ -100,7 +100,7 @@ const close = () => (teamModal.value.open = false);
               <textarea id="team-notes" v-model="teamModal.notes" rows="2" maxlength="500" class="cyber-input mb-5 w-full resize-none rounded-xl p-3 text-sm" :placeholder="t('team.notesPlaceholder')" data-test="team-notes"></textarea>
 
               <p v-if="teamModal.error" class="mb-3 font-mono text-xs text-red-400" role="alert">{{ teamModal.error }}</p>
-              <button type="submit" class="cyber-btn flex w-full items-center justify-center gap-2 rounded-xl py-4 font-bold" data-test="team-save"><TeamIcon class="h-5 w-5" />{{ teamModal.editing ? t('finish.saveChanges') : t('team.save') }}</button>
+              <button type="submit" :disabled="storing" class="cyber-btn flex w-full items-center justify-center gap-2 rounded-xl py-4 font-bold disabled:opacity-40" data-test="team-save"><TeamIcon class="h-5 w-5" />{{ storing ? t('settings.syncing') : teamModal.editing ? t('finish.saveChanges') : t('team.save') }}</button>
           </form>
       </div>
   </transition>

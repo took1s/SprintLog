@@ -561,6 +561,7 @@
    Keine Karten. Mit Himmel (sky/redmoon) reicht der Hintergrund über die ganze Breite und unter die Statusleiste;
    die übrigen Themes zeigen denselben Aufbau auf ihrem schlichten Hintergrund. */
 .app-header.is-home { z-index: 1; margin-bottom: 0.5rem; }
+.app-header.is-home:has(.sync-text) { margin-bottom: 1rem; } /* "Offline" / "nicht gesendet" steht unter dem Datum - Abstand zur Überschrift */
 .today-date { min-width: 0; font-size: 15px; line-height: 1.25; color: rgb(var(--c-fg-2)); }
 .today-date > span { display: block; }
 .today-date > span::first-letter { text-transform: uppercase; }

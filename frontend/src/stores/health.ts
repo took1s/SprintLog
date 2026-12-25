@@ -189,7 +189,11 @@ export const useHealthStore = defineStore('health', () => {
   /** Lauf/Fußballtraining der Uhr als Feld-Einheit mit Session-RPE erfassen. */
   async function logAsTraining(w: WatchWorkout, rpe: number) {
     dismiss(w);
-    await useAppStore().logWatchSession(w, rpe, healthOf(w));
+    // Nicht gesichert (Speicher voll, kein Netz): wieder anbieten
+    if (!(await useAppStore().logWatchSession(w, rpe, healthOf(w)))) {
+      dismissed.value = dismissed.value.filter((x) => x !== w.start);
+      writeJson(`${PREFS}:dismissed`, dismissed.value);
+    }
   }
 
   return { available, connected, lastSync, busy, error, report, unmatched, offers, detect, connect, disconnect, sync, start, dismiss, logAsMatch, logAsTeam, logAsTraining };
