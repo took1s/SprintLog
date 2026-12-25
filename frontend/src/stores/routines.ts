@@ -11,7 +11,7 @@ import { createClientSync } from '../lib/clientSync';
 import { readJson, userKeys, writeJson } from '../lib/storage';
 import { localDay } from '../lib/wellness';
 import {
-  EVERY_DAY, MAX_TIMES_PER_DAY, ackContent, ackDone, ackPain, doneChanges, doneCount, fillTimes, markSent, newRoutineId, painChanges, painOn, routineProgress, setDoneCount, setPainLevel, sortRoutines, tapCount,
+  EVERY_DAY, MAX_TIMES_PER_DAY, ackContent, ackDone, ackPain, addDays, doneChanges, doneCount, fillTimes, markSent, newRoutineId, painChanges, painOn, routineProgress, setDoneCount, setPainLevel, sortRoutines, tapCount,
   todaysRoutines, tracksPain, withDone, type Routine, type RoutineKind, type RoutineStep,
 } from '../lib/routines';
 import { useUiStore } from './ui';
@@ -84,7 +84,12 @@ export interface PlayerProgress {
   index: number;
   left: number | null;
   phases: number;
+  /** Wann zuletzt gesichert (ms); fehlt bei Ständen aus älteren App-Versionen. */
+  at?: number;
 }
+
+/** So lange nach dem Schließen geht ein Durchgang von gestern noch weiter (abends begonnen, kurz nach Mitternacht beendet). */
+const RESUME_OVER_MIDNIGHT_MS = 4 * 3600_000;
 
 export const useRoutinesStore = defineStore('routines', () => {
   const routines = ref<Routine[]>([]);
@@ -233,8 +238,8 @@ export const useRoutinesStore = defineStore('routines', () => {
   const closePlayer = () => { playerId.value = null; };
 
   /**
-   * Angefangener Durchgang (Player geschlossen oder App beendet): wo es weitergeht. Gilt nur für denselben Tag und
-   * denselben Durchgang - danach verfällt er. Lokal gespeichert, damit Schließen nichts verliert.
+   * Angefangener Durchgang (Player geschlossen oder App beendet): wo es weitergeht. Gilt für denselben Durchgang am
+   * selben Tag, kurz nach Mitternacht auch noch für gestern. Lokal gespeichert, damit Schließen nichts verliert.
    */
   const playerKey = () => { const id = source ? app().userId : null; return id ? userKeys(id).routinePlayer : null; };
   const saved = ref<PlayerProgress | null>(null);
@@ -243,12 +248,15 @@ export const useRoutinesStore = defineStore('routines', () => {
     const k = playerKey();
     if (k) writeJson(k, p);
   }
-  /** Gespeicherter Stand für diese Routine, falls er heute zum nächsten offenen Durchgang gehört. */
+  /** Gespeicherter Stand für diese Routine, falls er zum nächsten offenen Durchgang seines Tages gehört. */
   function progressFor(clientId: string): PlayerProgress | null {
     const p = saved.value;
     const r = byId(clientId);
-    if (!p || !r || p.clientId !== clientId || p.day !== today.value || p.round !== doneCount(r, today.value) + 1) return null;
-    return p;
+    if (!p || !r || p.clientId !== clientId || p.round !== doneCount(r, p.day) + 1) return null;
+    if (p.day === today.value) return p;
+    // Über Mitternacht: Der Durchgang gehört zum Tag, an dem er begonnen wurde. Am nächsten Morgen zählt er nicht mehr.
+    const age = app().clockDate.getTime() - (p.at ?? 0);
+    return p.day === addDays(today.value, -1) && age < RESUME_OVER_MIDNIGHT_MS ? p : null;
   }
 
   // ---------- Bibliothek ----------

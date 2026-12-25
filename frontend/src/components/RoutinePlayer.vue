@@ -105,7 +105,7 @@ function remember() {
   if (!rr || finished.value || round.value > rr.timesPerDay) return;
   // Ganz am Anfang gibt es nichts zu sichern (Öffnen und gleich Schließen soll keinen "Fortsetzen"-Stand erzeugen)
   if (index.value === 0) { if (routines.saved?.clientId === rr.clientId) routines.saveProgress(null); return; }
-  routines.saveProgress({ clientId: rr.clientId, day: startDay.value, round: round.value, index: index.value, left: timed.value ? left.value : null, phases: phases.value.length });
+  routines.saveProgress({ clientId: rr.clientId, day: startDay.value, round: round.value, index: index.value, left: timed.value ? left.value : null, phases: phases.value.length, at: Date.now() });
 }
 
 function planSignal() {
@@ -182,11 +182,11 @@ watch(playerId, (id) => {
   if (!id || !r.value) { signal.plan(null, { sound: false, duck: false, countdown: false }); void keepAwake(false); return; }
   unlockAudio();
   phases.value = buildPhases(r.value.steps);
-  startDay.value = today.value;
-  round.value = doneCount(r.value, startDay.value) + 1;
   // Angefangener Durchgang: an derselben Stelle weiter (Timer pausiert, damit man sich bereit machen kann)
   const saved = routines.progressFor(r.value.clientId);
   resumed.value = !!saved && saved.phases === phases.value.length && saved.index > 0;
+  startDay.value = resumed.value && saved ? saved.day : today.value;
+  round.value = doneCount(r.value, startDay.value) + 1;
   if (resumed.value && saved) startPhase(Math.min(saved.index, phases.value.length - 1), saved.left);
   else startPhase(0);
   ticker = window.setInterval(loop, 200);
@@ -211,7 +211,12 @@ function close() {
 /** Durchgang von vorn (gespeicherten Stand verwerfen). */
 function restart() {
   resumed.value = false;
-  if (r.value && routines.saved?.clientId === r.value.clientId) routines.saveProgress(null);
+  if (r.value) {
+    if (routines.saved?.clientId === r.value.clientId) routines.saveProgress(null);
+    // Von vorn ist ein neuer Durchgang: Er zählt für heute, auch wenn der alte von gestern war
+    startDay.value = today.value;
+    round.value = doneCount(r.value, startDay.value) + 1;
+  }
   startPhase(0);
 }
 
@@ -251,7 +256,7 @@ const clock = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).
                   <span class="finish-burst"><i v-for="n in 12" :key="n"></i></span>
               </span>
               <h2 class="display mt-5 text-3xl text-white" data-test="player-finish-title">{{ roundName(round) ? t('routines.player.roundDone', { slot: roundName(round) }) : t('routines.player.finishTitle') }}</h2>
-              <p v-if="marked && r.timesPerDay > 1" class="mt-2 text-sm text-slate-300">{{ t('routines.player.finishText', { done: marked.done, total: marked.total }) }}</p>
+              <p v-if="marked && r.timesPerDay > 1" class="mt-2 text-sm text-slate-300">{{ t(startDay === today ? 'routines.player.finishText' : 'routines.player.finishTextYesterday', { done: marked.done, total: marked.total }) }}</p>
               <p v-if="nextInfo" class="mt-1 text-sm font-bold text-accent" data-test="player-next-round">{{ nextInfo }}</p>
               <div v-if="askPain" class="mt-6 w-full max-w-sm text-left">
                   <p class="text-xs font-bold text-white">{{ t('routines.pain.question') }}</p>
@@ -263,7 +268,7 @@ const clock = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).
           <!-- Laufende Phase -->
           <div v-else-if="phase && step" class="flex flex-1 flex-col items-center overflow-y-auto px-6 pb-4 pt-4 text-center">
               <p v-if="resumed && index > 0" class="mb-3 flex items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] text-slate-300" data-test="player-resumed">
-                  {{ t('routines.player.resumed') }}
+                  {{ t(startDay === today ? 'routines.player.resumed' : 'routines.player.resumedYesterday') }}
                   <button type="button" class="font-bold text-accent" data-test="player-restart" @click="restart">{{ t('routines.player.restart') }}</button>
               </p>
               <p class="player-kind" :class="`is-${phase.kind}`" aria-live="polite" data-test="player-kind">{{ kindLabel }}<template v-if="phase.side && phase.kind !== 'rest'"> · {{ sideLabel(phase) }}</template></p>

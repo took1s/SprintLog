@@ -335,6 +335,68 @@ describe('1c: Durchgang über Mitternacht', () => {
   });
 });
 
+describe('Durchgang vor Mitternacht geschlossen, danach wieder geöffnet', () => {
+  const [yesterday, today] = ['2026-11-12', '2026-11-13'];
+  const at = (day: number, h: number, m: number) => { vi.setSystemTime(new Date(2026, 10, day, h, m)); useAppStore().clock = Date.now(); };
+  const two = [{ name: 'A', dose: '1 x 10', exerciseId: null }, { name: 'B', dose: '1 x 10', exerciseId: null }];
+  /** 23:50 ersten Schritt erledigen und schließen. */
+  async function startedYesterday() {
+    vi.useFakeTimers();
+    recordPuts();
+    signedIn();
+    at(12, 23, 50);
+    const s = useRoutinesStore();
+    s.routines = [routine({ steps: two, doneDates: [yesterday] })];
+    s.openPlayer(ID);
+    const w = mount(RoutinePlayer);
+    await w.vm.$nextTick();
+    await w.get('[data-test=player-done-step]').trigger('click');
+    await w.get('[data-test=player-close]').trigger('click');
+    return { s, w };
+  }
+  const finish = async (w: Awaited<ReturnType<typeof startedYesterday>>['w']) => {
+    for (let i = 0; i < 9 && !w.find('[data-test=player-finished]').exists(); i++) await w.get(w.find('[data-test=player-done-step]').exists() ? '[data-test=player-done-step]' : '[data-test=player-skip]').trigger('click');
+  };
+
+  it('geht an derselben Stelle weiter und zählt für gestern', async () => {
+    const { s, w } = await startedYesterday();
+    at(13, 0, 20);
+    expect(s.progressFor(ID)).toMatchObject({ day: yesterday, round: 2 });
+    s.openPlayer(ID);
+    await w.vm.$nextTick();
+    expect(w.get('[data-test=player-step]').text()).toBe('B');
+    expect(w.get('[data-test=player-resumed]').text()).toContain('yesterday');
+    await finish(w);
+    expect([doneCount(s.byId(ID)!, yesterday), doneCount(s.byId(ID)!, today)]).toEqual([2, 0]);
+    expect(w.get('[data-test=player-finished]').text()).toContain('2 of 3 yesterday');
+    expect(s.progressFor(ID)).toBeNull();
+    w.unmount();
+  });
+
+  it('"Von vorn" nach Mitternacht beginnt einen neuen Durchgang für heute', async () => {
+    const { s, w } = await startedYesterday();
+    at(13, 0, 20);
+    s.openPlayer(ID);
+    await w.vm.$nextTick();
+    await w.get('[data-test=player-restart]').trigger('click');
+    await finish(w);
+    expect([doneCount(s.byId(ID)!, yesterday), doneCount(s.byId(ID)!, today)]).toEqual([1, 1]);
+    w.unmount();
+  });
+
+  it('am nächsten Morgen beginnt der Durchgang für heute von vorn', async () => {
+    const { s, w } = await startedYesterday();
+    at(13, 7, 30);
+    expect(s.progressFor(ID)).toBeNull();
+    s.openPlayer(ID);
+    await w.vm.$nextTick();
+    expect(w.get('[data-test=player-step]').text()).toBe('A');
+    await finish(w);
+    expect([doneCount(s.byId(ID)!, yesterday), doneCount(s.byId(ID)!, today)]).toEqual([1, 1]);
+    w.unmount();
+  });
+});
+
 describe('1d: Rückkehr in die App', () => {
   const feeling = (date: string) => ({ date, sleep: 4, energy: 4, soreness: 2, mood: 4, sleepHours: 8, note: null, pending: true });
 

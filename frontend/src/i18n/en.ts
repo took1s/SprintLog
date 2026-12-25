@@ -662,7 +662,7 @@ export const en = {
       set: 'Set {n} of {total}', go: 'Go', left: 'left side', right: 'right side', switch: 'Switch sides', rest: 'Rest', prepare: 'Get ready',
       next: 'Next', paused: 'Paused', pause: 'Pause', resume: 'Resume', skip: 'Skip', back: 'Back', plus: '+15 s', doneStep: 'Done',
       reps: { one: '{n} rep', other: '{n} reps' }, noTimer: 'Tap Done when finished',
-      finishTitle: 'Round done', finishText: 'Ticked: {done} of {total} today', close: 'Close', allToday: 'All done for today', nextRound: 'Next: {slot} at {time}', nextRoundNoTime: 'Next: {slot}', roundDone: '{slot} done!', resumed: 'Picking up where you left off', restart: 'Start over', continue: 'Continue', again: 'Do it again',
+      finishTitle: 'Round done', finishText: 'Ticked: {done} of {total} today', finishTextYesterday: 'Ticked: {done} of {total} yesterday', close: 'Close', allToday: 'All done for today', nextRound: 'Next: {slot} at {time}', nextRoundNoTime: 'Next: {slot}', roundDone: '{slot} done!', resumed: 'Picking up where you left off', resumedYesterday: 'Continuing - counts for yesterday', restart: 'Start over', continue: 'Continue', again: 'Do it again',
     },
     early: '{slot} is planned for {time} (from {from}). Do it now anyway?',
     later: 'Later',

@@ -669,7 +669,7 @@ export const ru: Messages = {
       set: 'Подход {n} из {total}', go: 'Поехали', left: 'левая сторона', right: 'правая сторона', switch: 'Смена стороны', rest: 'Отдых', prepare: 'Приготовься',
       next: 'Дальше', paused: 'Пауза', pause: 'Пауза', resume: 'Продолжить', skip: 'Пропустить', back: 'Назад', plus: '+15 с', doneStep: 'Готово',
       reps: { one: '{n} повторение', few: '{n} повторения', many: '{n} повторений', other: '{n} повторения' }, noTimer: 'Нажми «Готово», когда сделаешь',
-      finishTitle: 'Готово!', finishText: 'Отмечено: {done} из {total} сегодня', close: 'Закрыть', allToday: 'На сегодня всё сделано', nextRound: 'Дальше: {slot} в {time}', nextRoundNoTime: 'Дальше: {slot}', roundDone: '{slot} - готово!', resumed: 'Продолжаем с места, где остановился', restart: 'Сначала', continue: 'Продолжить', again: 'Ещё раз',
+      finishTitle: 'Готово!', finishText: 'Отмечено: {done} из {total} сегодня', finishTextYesterday: 'Отмечено: {done} из {total} вчера', close: 'Закрыть', allToday: 'На сегодня всё сделано', nextRound: 'Дальше: {slot} в {time}', nextRoundNoTime: 'Дальше: {slot}', roundDone: '{slot} - готово!', resumed: 'Продолжаем с места, где остановился', resumedYesterday: 'Продолжаем - засчитаем за вчера', restart: 'Сначала', continue: 'Продолжить', again: 'Ещё раз',
     },
     early: '{slot} по плану в {time} (можно с {from}). Сделать уже сейчас?',
     later: 'Позже',

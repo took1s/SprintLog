@@ -663,7 +663,7 @@ export const de: Messages = {
       set: 'Satz {n} von {total}', go: 'Los', left: 'linke Seite', right: 'rechte Seite', switch: 'Seite wechseln', rest: 'Pause', prepare: 'Bereit machen',
       next: 'Als Nächstes', paused: 'Pausiert', pause: 'Pause', resume: 'Weiter', skip: 'Überspringen', back: 'Zurück', plus: '+15 s', doneStep: 'Fertig',
       reps: { one: '{n} Wiederholung', other: '{n} Wiederholungen' }, noTimer: 'Tippe auf Fertig, wenn du so weit bist',
-      finishTitle: 'Durchgang geschafft', finishText: 'Abgehakt: {done} von {total} heute', close: 'Schließen', allToday: 'Für heute alles erledigt', nextRound: 'Weiter: {slot} um {time}', nextRoundNoTime: 'Weiter: {slot}', roundDone: '{slot} erledigt!', resumed: 'Weiter an der Stelle von vorhin', restart: 'Von vorn', continue: 'Fortsetzen', again: 'Noch einmal',
+      finishTitle: 'Durchgang geschafft', finishText: 'Abgehakt: {done} von {total} heute', finishTextYesterday: 'Abgehakt: {done} von {total} gestern', close: 'Schließen', allToday: 'Für heute alles erledigt', nextRound: 'Weiter: {slot} um {time}', nextRoundNoTime: 'Weiter: {slot}', roundDone: '{slot} erledigt!', resumed: 'Weiter an der Stelle von vorhin', resumedYesterday: 'Geht weiter - zählt für gestern', restart: 'Von vorn', continue: 'Fortsetzen', again: 'Noch einmal',
     },
     early: '{slot} ist für {time} geplant (ab {from}). Trotzdem jetzt?',
     later: 'Später',

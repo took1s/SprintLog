@@ -2225,6 +2225,41 @@ test('routine player: timer phases, remaining rounds and a finished round ticked
   assert.deepEqual(errors, []);
 });
 
+test('routine closed before midnight continues after midnight and counts for yesterday', async () => {
+  const { page, errors } = await newPage();
+  const token = await register(page, `midnight_${Date.now()}`);
+  const now = new Date();
+  const at = (add, h, m) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + add, h, m);
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  await page.clock.install({ time: at(-1, 23, 50) });
+  await api('PUT', '/api/routines/rt-e2enight', token, {
+    title: 'Ankle rehab', kind: 'mobility', days: 127, timesPerDay: 2, startDate: ymd(at(-1, 12, 0)), endDate: null,
+    steps: [{ name: 'Calf raise', dose: '1 x 12' }, { name: 'Balance', dose: '1 x 10' }],
+  });
+  await page.reload();
+  const row = page.locator('[data-routine=rt-e2enight]');
+  await row.locator('[data-test=routine-play]').click();
+  await page.click('[data-test=player-done-step]');
+  await page.click('[data-test=player-close]');
+  // Nach Mitternacht, App neu gestartet
+  await page.clock.setSystemTime(at(0, 0, 20));
+  await page.reload();
+  await row.locator('[data-test=routine-play]').waitFor();
+  assert.match(await row.locator('[data-test=routine-play]').textContent(), /Continue/);
+  await row.locator('[data-test=routine-play]').click();
+  assert.match(await page.textContent('[data-test=player-resumed]'), /counts for yesterday/);
+  for (let i = 0; i < 9 && !(await page.locator('[data-test=player-finished]').count()); i++) {
+    await page.click((await page.locator('[data-test=player-done-step]').count()) ? '[data-test=player-done-step]' : '[data-test=player-skip]');
+  }
+  assert.match(await page.textContent('[data-test=player-finished]'), /Ticked: 1 of 2 yesterday/);
+  const saved = await waitFor(async () => {
+    const r = (await api('GET', '/api/routines', token)).find((x) => x.clientId === 'rt-e2enight');
+    return r?.doneDates.length ? r : null;
+  });
+  assert.deepEqual(saved.doneDates, [ymd(at(-1, 12, 0))]);
+  assert.deepEqual(errors, []);
+});
+
 test('routine rounds by time of day: later rounds ask first, closing the player keeps the progress', async () => {
   const { page, errors } = await newPage();
   const token = await register(page, `slots_${Date.now()}`);
