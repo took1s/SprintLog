@@ -1796,60 +1796,6 @@ test('Tabs: hold and slide across the main bar and the data bar, swipe between d
   await touch.close();
 });
 
-test('no cut-off words: section title, tab bars and chart labels fit on every phone width, language and theme; offline too', async () => {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, locale: 'en-US' });
-  const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.setDefaultTimeout(8000);
-  const token = await register(page, `fit_${Date.now()}`);
-  await api('POST', '/api/workouts', token, { clientId: crypto.randomUUID(), date: new Date(Date.now() - 3600_000).toISOString(), workoutType: 'Gym', durationSeconds: 3600, sessionRpe: 7, sets: [{ exerciseId: 1, setNumber: 1, weight: 60, reps: 8 }] });
-  const THEMES = ['matchday', 'pitch', 'clean', 'midnight', 'mono', 'striker', 'halloween'];
-  const cut = new Set();
-  for (const lang of ['ru', 'de', 'en']) {
-    await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
-    await page.reload();
-    await page.waitForSelector('[data-test=coach-ask]');
-    for (const offline of [false, true]) {
-      await context.setOffline(offline);
-      await page.waitForSelector(`[data-test=sync-pill].is-${offline ? 'red' : 'green'}`);
-      for (let i = 0; i < 4; i++) {
-        await page.locator('[data-test=main-tabs] [role=tab]').nth(i).tap();
-        if (i === 3) await page.waitForSelector('[data-test=weekly-metric]');
-        for (const width of [320, 360, 375, 393, 430]) {
-          await page.setViewportSize({ width, height: 852 });
-          const found = await page.evaluate(async (themes) => {
-            const out = [];
-            const range = document.createRange();
-            const textWidth = (el) => { range.selectNodeContents(el); return range.getBoundingClientRect().width; };
-            for (const theme of themes) {
-              document.documentElement.dataset.theme = theme;
-              await document.fonts.ready;
-              const title = document.querySelector('[data-test=app-title]');
-              if (title.scrollWidth > title.clientWidth) out.push(`${theme}: title ${title.textContent}`);
-              for (const b of document.querySelectorAll('[data-test=main-tabs] [role=tab], [data-test=data-tabs] [role=tab], [data-test=weekly-metric] button')) {
-                const label = b.querySelector('.tab-label, .data-tab-label') ?? b;
-                if (textWidth(label) > b.clientWidth || label.scrollWidth > label.clientWidth) out.push(`${theme}: ${label.textContent}`);
-              }
-              if (document.documentElement.scrollWidth > innerWidth) out.push(`${theme}: page scrolls sideways`);
-            }
-            return out;
-          }, THEMES);
-          for (const f of found) cut.add(`${lang} ${width} ${f}`);
-        }
-      }
-    }
-    await context.setOffline(false);
-  }
-  assert.deepEqual([...cut], []);
-  // Der Coach ist nur noch ein Symbol: Name für Screenreader und eine Fläche, die der Daumen trifft
-  assert.equal(await page.getAttribute('[data-test=coach-ask]', 'aria-label'), 'Ask the coach');
-  const box = await page.locator('[data-test=coach-ask]').boundingBox();
-  assert.ok(box.width >= 44 && box.height >= 44, 'coach button is big enough');
-  assert.deepEqual(errors, []);
-  await context.close();
-});
-
 test('Progress: trend list with search, picking an exercise, bodyweight reps, ranges', async () => {
   const { page, errors, context } = await newPage();
   const token = await register(page, `prog_${Date.now()}`);
@@ -2921,6 +2867,60 @@ const A11Y = () => {
   for (const el of document.querySelectorAll('img:not([alt])')) if (visible(el)) out.push('img without alt');
   return [...new Set(out)];
 };
+
+test('no cut-off words: section title, tab bars and chart labels fit on every phone width, language and theme; offline too', async () => {
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, locale: 'en-US' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.setDefaultTimeout(8000);
+  const token = await register(page, `fit_${Date.now()}`);
+  await api('POST', '/api/workouts', token, { clientId: crypto.randomUUID(), date: new Date(Date.now() - 3600_000).toISOString(), workoutType: 'Gym', durationSeconds: 3600, sessionRpe: 7, sets: [{ exerciseId: 1, setNumber: 1, weight: 60, reps: 8 }] });
+  const THEMES = ['matchday', 'pitch', 'clean', 'midnight', 'mono', 'striker', 'halloween'];
+  const cut = new Set();
+  for (const lang of ['ru', 'de', 'en']) {
+    await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
+    await page.reload();
+    await page.waitForSelector('[data-test=coach-ask]');
+    for (const offline of [false, true]) {
+      await context.setOffline(offline);
+      await page.waitForSelector(`[data-test=sync-pill].is-${offline ? 'red' : 'green'}`);
+      for (let i = 0; i < 4; i++) {
+        await page.locator('[data-test=main-tabs] [role=tab]').nth(i).tap();
+        if (i === 3) await page.waitForSelector('[data-test=weekly-metric]');
+        for (const width of [320, 360, 375, 393, 430]) {
+          await page.setViewportSize({ width, height: 852 });
+          const found = await page.evaluate(async (themes) => {
+            const out = [];
+            const range = document.createRange();
+            const textWidth = (el) => { range.selectNodeContents(el); return range.getBoundingClientRect().width; };
+            for (const theme of themes) {
+              document.documentElement.dataset.theme = theme;
+              await document.fonts.ready;
+              const title = document.querySelector('[data-test=app-title]');
+              if (title.scrollWidth > title.clientWidth) out.push(`${theme}: title ${title.textContent}`);
+              for (const b of document.querySelectorAll('[data-test=main-tabs] [role=tab], [data-test=data-tabs] [role=tab], [data-test=weekly-metric] button')) {
+                const label = b.querySelector('.tab-label, .data-tab-label') ?? b;
+                if (textWidth(label) > b.clientWidth || label.scrollWidth > label.clientWidth) out.push(`${theme}: ${label.textContent}`);
+              }
+              if (document.documentElement.scrollWidth > innerWidth) out.push(`${theme}: page scrolls sideways`);
+            }
+            return out;
+          }, THEMES);
+          for (const f of found) cut.add(`${lang} ${width} ${f}`);
+        }
+      }
+    }
+    await context.setOffline(false);
+  }
+  assert.deepEqual([...cut], []);
+  // Der Coach ist nur noch ein Symbol: Name für Screenreader und eine Fläche, die der Daumen trifft
+  assert.equal(await page.getAttribute('[data-test=coach-ask]', 'aria-label'), 'Ask the coach');
+  const box = await page.locator('[data-test=coach-ask]').boundingBox();
+  assert.ok(box.width >= 44 && box.height >= 44, 'coach button is big enough');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
 
 test('accessibility basics on the main screens (names, labels, unique ids, tap targets)', async () => {
   const { page, errors } = await newPage();
