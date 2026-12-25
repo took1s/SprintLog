@@ -7199,3 +7199,27 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261225040213_AiUsageDays') THEN
+    CREATE TABLE "AiUsageDays" (
+        "Day" date NOT NULL,
+        "CostMicroUsd" bigint NOT NULL,
+        "Calls" integer NOT NULL,
+        CONSTRAINT "PK_AiUsageDays" PRIMARY KEY ("Day")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261225040213_AiUsageDays') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261225040213_AiUsageDays', '8.0.11');
+    END IF;
+END $EF$;
+COMMIT;
+

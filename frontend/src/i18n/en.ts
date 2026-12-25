@@ -1788,6 +1788,7 @@ export const en = {
     errors: {
       ai_disabled: 'The AI coach is not set up on the server yet.',
       ai_quota: 'Daily limit reached - the coach is back tomorrow.',
+      ai_budget: 'The AI coach is taking a break: the shared budget of all users is used up. Your training log works as usual.',
       ai_rate: 'Too many requests in a row - wait a minute.',
       ai_model: 'The AI model is not available - check Ai:Model / Ai:DeepModel on the server.',
       ai_no_credit: 'The AI credit is used up. Top it up in the Claude Console.',

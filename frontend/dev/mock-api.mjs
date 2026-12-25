@@ -518,6 +518,7 @@ async function handleApi(req, res, url) {
       const mode = body.mode === 'deep' ? 'deep' : 'quick';
       if (q.length < 2) return problem(res, 400, 'Validation failed', { question: ['Question must be 2-1000 characters.'] });
       if (used + costs[mode] > limit) return quota();
+      if (q.toLowerCase().includes('budget empty')) return json(res, 503, { title: 'ai_budget', status: 503, code: 'ai_budget' });
       if (q.toLowerCase().includes('fail')) return json(res, 503, { title: 'ai_busy', status: 503, code: 'ai_busy' });
       db.aiUsed[user.id] = used + costs[mode];
       await new Promise((r) => setTimeout(r, 300));

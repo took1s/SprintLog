@@ -9,6 +9,7 @@ public class AppDbContext : DbContext
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<AiUsageDay> AiUsageDays => Set<AiUsageDay>();
     public DbSet<Exercise> Exercises => Set<Exercise>();
     public DbSet<Workout> Workouts => Set<Workout>();
     public DbSet<WorkoutSet> WorkoutSets => Set<WorkoutSet>();
@@ -114,6 +115,12 @@ public class AppDbContext : DbContext
             e.HasIndex(t => t.TokenHash).IsUnique();
             e.HasIndex(t => new { t.UserId, t.Purpose });
             e.HasOne<User>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AiUsageDay>(e =>
+        {
+            e.ToTable("AiUsageDays");
+            e.HasKey(d => d.Day);
         });
 
         modelBuilder.Entity<WellnessEntry>(e =>
