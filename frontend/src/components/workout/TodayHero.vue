@@ -9,6 +9,7 @@ import { dayName } from '@/i18n/content';
 import { useAppStore } from '@/stores/app';
 import { usePlannedStore } from '@/stores/planned';
 import { appearance, isSky } from '@/lib/theme';
+import { mdLighter, mdWhen } from '@/lib/matchDayText';
 import { headingSize, plainName, useTodaySession } from '@/lib/todaySession';
 
 const app = useAppStore();
@@ -19,6 +20,13 @@ const planned = usePlannedStore();
 const { first, md, mdAdjust, mode, next, replacement, restInstead } = useTodaySession();
 const replacedDay = computed(() => (replacement.value && activeProgram.value ? programInfo.value?.todayDay ?? null : null));
 const showFocus = computed(() => !!md.value && md.value.label !== 'MD' && ['train', 'light'].includes(coach.value.kind));
+
+/** Eine Zeile zum Spiel: beim Plan-Tag, was sich dadurch ändert, sonst der Schwerpunkt des Tages. */
+const matchLine = computed(() => {
+  if (!md.value) return '';
+  return (mode.value === 'plan' && mdLighter(md.value.label, mdAdjust.value))
+    || [mdWhen(md.value.label), showFocus.value ? t(`md.focus.${md.value.focus}`) : ''].filter(Boolean).join(' · ');
+});
 
 const heading = computed(() => {
   if (mode.value === 'running') return t('start.running');
@@ -36,7 +44,6 @@ const details = computed(() => {
   if (mode.value === 'plan') {
     return [
       tn('units.exercises', next.value!.exercises.length),
-      mdAdjust.value ? t('md.lighter', { label: md.value!.label, pct: mdAdjust.value }) : '',
       coach.value.kind === 'light' ? t('coach.kinds.light.title') : '',
     ].filter(Boolean).join(' · ');
   }
@@ -53,7 +60,7 @@ const ground = computed(() => (isSky(appearance.value.theme) ? { 'data-theme': a
           <div class="home-sky-text">
               <h1 id="today-title" class="today-title display" :class="headingSize(heading)" data-test="today-title">{{ heading }}</h1>
               <p v-if="details" class="today-text" :data-test="mode === 'verdict' ? 'coach-text' : 'today-details'">{{ details }}</p>
-              <p v-if="md && md.label !== 'MD'" class="today-md" :title="t(`md.focus.${md.focus}`)" data-test="today-md">{{ md.label }}<template v-if="showFocus"> · {{ t(`md.focus.${md.focus}`) }}</template></p>
+              <p v-if="md && matchLine" class="today-md" :title="t(`md.focus.${md.focus}`)" data-test="today-md">{{ matchLine }}</p>
           </div>
       </div>
 

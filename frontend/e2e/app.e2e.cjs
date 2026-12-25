@@ -123,6 +123,12 @@ async function addViaPicker(page, exercise, query = exercise) {
   await page.waitForSelector(`[data-block] h3:text-is("${exercise}")`);
 }
 
+/** «Plan» öffnen; mit page: gleich die Seite hinter der Zeile (program, routines, planned, goals, wellness, load, library, own). */
+async function openPlan(page, section) {
+  await page.click('nav >> text=PLAN');
+  if (section) await page.click(`[data-plan-row=${section}]`);
+}
+
 /** Übungskatalog im Bereich Training öffnen und auf Gym/Platz stellen (ohne laufende Einheit). */
 async function openCatalog(page, area = 'Gym') {
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
@@ -322,13 +328,14 @@ test('training program: start template, follow the plan day, next day rotates', 
   const { page, errors, context } = await newPage();
   const token = await register(page, `plan_${Date.now()}`);
 
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'library');
   await page.click('div.glass-panel:has(h4:text-is("Full Body Beginner")) >> button:text-is("Start")');
-  await page.waitForSelector('text=Active program');
+  await page.waitForSelector('[data-test=plan-week-line] >> text=Week 1 of');
   const [program] = await api('GET', '/api/programs', token);
   assert.equal(program.isActive, true);
 
-  await page.click('button:has-text("Start Full body A")');
+  await page.waitForSelector('[data-test=plan-day] h2:text-is("Full body A")');
+  await page.click('[data-test=plan-start]');
   await page.waitForSelector('text=0/12');
   await page.click('[data-block] h3:text-is("Barbell Squat")');
   await page.waitForSelector('text=Pick a weight for 10 reps');
@@ -343,8 +350,10 @@ test('training program: start template, follow the plan day, next day rotates', 
   const [workout] = await api('GET', '/api/workouts/history', token);
   assert.equal(workout.programDayId, program.days[0].id);
 
-  await page.click('nav >> text=PLAN');
-  await page.waitForSelector('button:has-text("Start Full body B")');
+  await openPlan(page);
+  await page.waitForSelector('[data-event=logged] h2:text-is("Full body A")');
+  await page.click('[data-plan-row=program]');
+  await page.waitForSelector('[data-program-day][aria-expanded=true] >> text=Full body B');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -356,13 +365,13 @@ test('periodized template: week-1 prescription and notes, set note and RIR are s
   // RIR statt einfacher Worte
   await enableTerms(page, { rir: true });
 
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'library');
   await page.click('button[role=radio]:text-is("Field & prevention")');
   await page.waitForSelector('[data-template=fifa-11-plus]');
   assert.equal(await page.locator('[data-template=gzclp]').count(), 0, 'gym templates are filtered out');
   await page.click('[data-template=hamstring-groin-shield] >> button:text-is("Start")');
-  await page.waitForSelector('text=Active program');
-  await page.click('button:has-text("Start Prevention")');
+  await page.waitForSelector('[data-test=plan-week-line] >> text=Week 1 of');
+  await page.click('[data-test=plan-start]');
 
   // Woche 1 des Nordic-Protokolls: 2 × 5, mit Hinweis
   await page.waitForSelector('text=Partner holds the heels, fall as slowly as possible');
@@ -530,7 +539,7 @@ test('match without sets is saved, edited and counted; daily check-in is stored'
   assert.equal(history[0].durationSeconds, 5400);
 
   // Check-in
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'wellness');
   await page.click('[data-test=check-in]');
   for (const [field, value] of [['sleep', 4], ['energy', 5], ['soreness', 3], ['mood', 4]]) await page.click(`[data-wellness="${field}-${value}"]`);
   await page.click('button:has-text("Save check-in")');
@@ -562,6 +571,7 @@ test('language: browser language is detected, switching in settings translates t
   await openCatalog(page);
   await page.waitForSelector('h3:text-is("Жим штанги лёжа")');
   await page.click('nav >> text=ПЛАН');
+  await page.click('[data-plan-row=library]');
   await page.waitForSelector('h4:text-is("Сила для футболиста 2x")');
   // Nach dem Neuladen bleibt die Sprache erhalten.
   await page.reload();
@@ -919,7 +929,7 @@ test('strength goal: set in the plan tab, synced, next session prefilled from it
   const { page, errors, context } = await newPage();
   const token = await register(page, `goal_${Date.now()}`);
 
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'goals');
   await page.click('[data-test=goal-new]');
   await page.fill('[data-test=goal-search]', 'bench press');
   await page.click('[data-goal-pick="1"]');
@@ -949,17 +959,17 @@ test('hamstring rehab: phase 1 template starts with Askling Extender, bodyweight
   const { page, errors, context } = await newPage();
   const token = await register(page, `rehab_${Date.now()}`);
 
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'library');
   await page.click('button[role=radio]:text-is("Field & prevention")');
   await page.waitForSelector('[data-template=hamstring-rehab-2]');
   await page.waitForSelector('[data-template=hamstring-rehab-3]');
   await page.click('[data-template=hamstring-rehab-1] >> button:text-is("Start")');
-  await page.waitForSelector('text=Active program');
+  await page.waitForSelector('[data-test=plan-week-line] >> text=Week 1 of');
   const [program] = await api('GET', '/api/programs', token);
   assert.equal(program.goal, 'Rehab');
   assert.deepEqual(program.days.map((d) => d.name), ['Strength', 'Bike + Extender']);
 
-  await page.click('button:has-text("Start Strength")');
+  await page.click('[data-test=plan-start]');
   const extender = page.locator('[data-block="258"]');
   await extender.locator('text=Slowly, stop before pain').waitFor();
   assert.equal(await extender.locator('[data-test=ghost-weight]').inputValue(), '0', 'bodyweight starts at 0 kg');
@@ -1135,7 +1145,7 @@ test('coach + plan for me: 4 answers start a program with a week plan around the
   assert.ok(program.trainingDays > 0);
 
   // Wochenplan im Plan-Tab bearbeiten: Montag umschalten und speichern
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'program');
   await page.waitForSelector('[data-test=week-schedule]');
   await page.click('[data-test=schedule-edit]');
   const monday = page.locator('[data-test=week-schedule] [data-day="0"]');
@@ -2100,7 +2110,7 @@ test('routines: create in the plan tab, tick off on the start screen, coach prop
   const token = await register(page, `routine_${Date.now()}`);
 
   // Anlegen im Plan-Tab: Name, Art, Tage, Dauer, Schritte (einer mit Katalog-Übung)
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'routines');
   await page.click('[data-test=routine-new]');
   await page.waitForSelector('[data-test=routine-sheet]');
   await page.fill('[data-test=routine-title]', 'Ankle prevention');
@@ -2151,7 +2161,7 @@ test('routines: create in the plan tab, tick off on the start screen, coach prop
   await page.click('[aria-label=Close] >> nth=-1');
 
   // Bearbeiten und vorzeitig beenden: verschwindet aus "heute", bleibt unter "Beendet"
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'routines');
   await page.click('[data-test=routines-panel] >> text=Ankle prevention');
   // Detailansicht: Verlauf zeigt heute als erledigt, dann bearbeiten
   await page.waitForSelector('[data-test=routine-detail] [data-state="done"]');
@@ -2168,7 +2178,7 @@ test('AI plan written in another language can be translated from the plan tab', 
   const token = await register(page, `translate_${Date.now()}`);
   await api('POST', '/api/programs', token, { name: 'Сила и скорость', goal: 'Strength', weeks: 6, days: [{ name: 'Ноги', notes: 'Не накануне матча.', exercises: [{ exerciseId: 1, sets: 3, repsMin: 5, repsMax: 5, note: '~80% 1RM' }] }] });
   await page.reload();
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'program');
   await page.click('[data-test=plan-translate]');
   await page.waitForSelector('[data-test=plan-translate]', { state: 'detached' });
   const [program] = await api('GET', '/api/programs', token);
@@ -2317,7 +2327,7 @@ test('extra sessions: never on a match day, double day allowed, start from the s
   await page.reload();
 
   // Plan-Tab: neue Einheit - Spieltag gesperrt, Trainingstag morgen = Doppeltag (nur Hinweis), freie Tage als Chips
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'planned');
   await page.click('[data-test=planned-new]');
   await page.waitForSelector('[data-test=planned-sheet]');
   await page.fill('[data-test=planned-date]', day(3));
@@ -2452,6 +2462,7 @@ test('rehab pain, round times, routine library and reminders: logged, synced and
 
   // Bibliothek: Nordic übernehmen -> Editor mit Vorlage, 3x täglich mit vorgeschlagenen Zeiten speichern
   await page.click('[role=tab] >> nth=2');
+  await page.click('[data-plan-row=routines]');
   await page.click('[data-test=routine-library-open]');
   await page.click('[data-template=nordic] button >> nth=0');
   await page.click('[data-template=nordic] [data-test=library-use]');
@@ -2706,7 +2717,7 @@ test('team training: team days in the week plan, log from today, counted in load
   await page.reload();
 
   // Wochenplan: heute zusätzlich Mannschaftstraining (Doppeltag), Spieltag ist gesperrt
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'program');
   await page.click('[data-test=schedule-edit]');
   assert.equal(await page.isDisabled(`[data-test=schedule-team-row] [data-team-day="${matchWd}"]`), true);
   await page.click(`[data-test=schedule-team-row] [data-team-day="${wd}"]`);
@@ -2801,7 +2812,7 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   assert.match(await page.textContent('[data-test=watch-steps]'), /Garmin Connect/);
 
   // Befinden für gestern nachtragen
-  await page.click('nav >> text=PLAN');
+  await openPlan(page, 'wellness');
   await page.click('[data-test=check-in-missed]');
   assert.equal(await page.getAttribute(`[data-test=check-in-days] [data-day="${day(-1)}"]`, 'aria-checked'), 'true');
   // Nicht angefasst lässt sich nicht speichern
@@ -3187,8 +3198,8 @@ test('match-day periodization: MD phase on the start screen and lighter plan day
   await api('PUT', `/api/programs/${plan.id}/schedule`, token, { trainingDays: 1 << wd(0), matchDays: 1 << wd(1) });
   await page.reload();
   await page.waitForSelector('[data-test=today-md]');
-  assert.match(await page.textContent('[data-test=today-md]'), /^MD-1/);
-  assert.match(await page.textContent('[data-test=today-details]'), /MD-1: −40% sets/);
+  assert.match(await page.textContent('[data-test=today-md]'), /^The day before the match: 40% fewer sets$/);
+  assert.doesNotMatch(await page.textContent('[data-test=start-panel]'), /MD[-+]\d/);
   await page.click('[data-test=start-plan]');
   await page.waitForSelector('[data-test=session-md]');
   assert.equal((await page.textContent('[data-test=session-md]')).trim(), 'MD-1');

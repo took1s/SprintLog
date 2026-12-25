@@ -7,7 +7,7 @@ export function handleBack(): boolean {
   const layers = document.querySelectorAll<HTMLElement>('[aria-modal="true"]');
   const top = layers[layers.length - 1];
   if (!top) {
-    // Unterseite ohne Fenster (Übungskatalog): ihr eigener Zurück-Knopf
+    // Unterseite ohne Fenster (Übungskatalog, «План» → Рутины): ihr eigener Zurück-Knopf
     const back = document.querySelector<HTMLElement>('[data-back]');
     back?.click();
     return !!back;

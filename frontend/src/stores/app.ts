@@ -45,6 +45,7 @@ import { useGoalsStore, type GoalView } from './goals';
 import { useRoutinesStore } from './routines';
 import { usePlannedStore } from './planned';
 import { adjustForMd, mdInfo, type MdLabel } from '../lib/matchDay';
+import { mdWhen } from '../lib/matchDayText';
 import { useAthleteStore } from './athlete';
 import { useAiStore } from './ai';
 import type { PlannedWorkout } from '../lib/planned';
@@ -2722,7 +2723,7 @@ export const useAppStore = defineStore('app', () => {
     openTraining(targets[0]?.category === 'Football' ? 'Football' : 'Gym');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     toast(adjusted
-      ? t('md.toastAdjusted', { name: trDayName(activeProgram.value, day), label: md!.label, pct: Math.round((1 - md!.volume) * 100) })
+      ? t('md.toastAdjusted', { name: trDayName(activeProgram.value, day), when: mdWhen(md!.label), pct: Math.round((1 - md!.volume) * 100) })
       : t('plan.toast.dayStarted', { name: trDayName(activeProgram.value, day) }), 'success');
   }
 

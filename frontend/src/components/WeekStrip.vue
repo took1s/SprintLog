@@ -11,6 +11,7 @@ import { indexByDay } from '@/lib/calendar';
 import { addDays, parseDay, routinesOnDay } from '@/lib/routines';
 import { isTeamDay, kindOf, weekdayOf } from '@/lib/schedule';
 import { mdLabel } from '@/lib/matchDay';
+import { mdWhen } from '@/lib/matchDayText';
 
 const app = useAppStore();
 const routines = useRoutinesStore();
@@ -54,7 +55,7 @@ const longName = (d: Date) => d.toLocaleDateString(intlLocale(), { weekday: 'lon
 function describe(d: (typeof days.value)[number]): string {
   const parts: string[] = [d.kind === 'match' ? t('week.match') : d.kind === 'training' ? t('week.training') : t('week.rest')];
   if (d.team) parts.push(t('week.team'));
-  if (d.md && d.md !== 'MD') parts.push(d.md);
+  if (mdWhen(d.md)) parts.push(mdWhen(d.md));
   if (d.sessions) parts.push(tn('week.done', d.sessions));
   if (d.extra) parts.push(t('week.extra', { title: d.extra.title }));
   if (d.routinesDue) parts.push(t('week.routines', { done: d.routinesDone, total: d.routinesDue }));
@@ -69,8 +70,8 @@ function describe(d: (typeof days.value)[number]): string {
                   :aria-pressed="(selected ?? today) === d.day" :aria-label="`${longName(d.date)}: ${describe(d)}`" :data-day="d.day" @click="pick(d.day)">
               <span class="week-bar" :class="bar(d)" aria-hidden="true"></span>
               <span class="week-day-name" aria-hidden="true">{{ name(d.date) }}</span>
-              <!-- Mikrozyklus bis zum Spiel: MD-2, MD-1, Spiel, MD+1 - so liest ein Fußballer seine Woche -->
-              <span v-if="d.md" class="week-md" :class="{ 'is-match': d.md === 'MD' }" aria-hidden="true">{{ d.md === 'MD' ? t('week.matchShort') : d.md }}</span>
+              <!-- Nur das Spiel ist markiert; der Abstand dazu steht in Worten in der Zeile darunter -->
+              <span v-if="d.md === 'MD'" class="week-md" aria-hidden="true">{{ t('week.matchShort') }}</span>
           </button>
       </div>
       <transition name="swap" mode="out-in">
