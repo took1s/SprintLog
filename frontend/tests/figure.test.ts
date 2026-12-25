@@ -30,6 +30,9 @@ test('every seeded exercise gets at least technique cues', () => {
   }
 });
 
+/** Alle Bewegungen durchrechnen dauert allein 1-2 s, auf einem ausgelasteten Rechner aber länger als die üblichen 5 s. */
+const SLOW = 30_000;
+
 test('all motions render valid SVG without NaN and stay inside the scene', () => {
   for (const key of Object.keys(MOTIONS)) {
     for (const phase of [0, 0.13, 0.25, 0.5, 0.77, 0.99]) {
@@ -43,7 +46,7 @@ test('all motions render valid SVG without NaN and stay inside the scene', () =>
       }
     }
   }
-});
+}, SLOW);
 
 test('feet stay on the ground for ground-anchored motions', () => {
   for (const [key, m] of Object.entries(MOTIONS)) {
@@ -115,7 +118,7 @@ test('motions do not jerk between frames', () => {
     }
   }
   assert.deepEqual([...jerks.values()], []);
-});
+}, SLOW);
 
 test('nothing sinks into the floor', () => {
   const sunk = new Map<string, string>();
