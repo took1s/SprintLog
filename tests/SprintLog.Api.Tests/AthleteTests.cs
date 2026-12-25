@@ -76,6 +76,24 @@ public class AthleteTests
     }
 
     [Fact]
+    public async Task Daily_log_from_a_stale_device_only_replaces_the_changed_fields()
+    {
+        var user = await _factory.CreateUserAsync();
+        var url = $"/api/daily/{Iso(Today)}";
+        async Task<DailyLogResponse> Put(object body) => await HttpAssert.JsonAsync<DailyLogResponse>(HttpStatusCode.OK, await user.Client.PutAsJsonAsync(url, body));
+        await Put(new { weightKg = 76.0, sleepMinutes = 480, changed = new[] { "weightKg", "sleepMinutes" } });
+
+        // Zweites Gerät kennt Gewicht und Schlaf noch nicht und trägt nur Eiweiß ein
+        var merged = await Put(new { weightKg = (double?)null, proteinG = 30, changed = new[] { "proteinG" } });
+        Assert.Equal((76.0, 30, 480), (merged.WeightKg, merged.ProteinG, merged.SleepMinutes));
+
+        // Bewusst geleert: nur dieses Feld; der letzte Wert entfernt den Tag
+        Assert.Null((await Put(new { proteinG = (int?)null, changed = new[] { "proteinG" } })).ProteinG);
+        await HttpAssert.StatusAsync(HttpStatusCode.NoContent, await user.Client.PutAsJsonAsync(url, new { changed = new[] { "weightKg", "sleepMinutes" } }));
+        Assert.Empty(await HttpAssert.JsonAsync<List<DailyLogResponse>>(HttpStatusCode.OK, await user.Client.GetAsync("/api/daily")));
+    }
+
+    [Fact]
     public async Task Match_details_and_watch_values_are_saved_and_watch_values_survive_older_clients()
     {
         var user = await _factory.CreateUserAsync();

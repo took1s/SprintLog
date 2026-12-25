@@ -335,6 +335,63 @@ describe('1c: Durchgang über Mitternacht', () => {
   });
 });
 
+describe('Tageswerte von zwei Geräten', () => {
+  const DAY = '2026-11-13';
+  const settle = async () => { for (let i = 0; i < 10; i++) await tick(); };
+
+  it('meldet nur die hier geänderten Werte', async () => {
+    const puts = recordPuts();
+    signedIn();
+    const s = useAthleteStore();
+    s.daily = [{ day: DAY, weightKg: 80, proteinG: 20 }];
+    s.setDaily(DAY, { proteinG: 50 });
+    await settle();
+    s.setDaily(DAY, { weightKg: 80 }); // gleicher Wert, aber bewusst eingetragen
+    await settle();
+    expect(puts.map((p) => p.body.changed)).toEqual([['proteinG'], ['weightKg']]);
+    expect(s.daily[0]!.pending).toBe(false);
+  });
+
+  it('offline nacheinander geändert: alle Änderungen gehen mit, auch nach Neustart', async () => {
+    const app = signedIn();
+    recordPuts(() => Promise.reject(new TypeError('offline')));
+    const s = useAthleteStore();
+    s.daily = [{ day: DAY, weightKg: 80, sleepMinutes: 400 }];
+    s.setDaily(DAY, { proteinG: 30 });
+    s.setDaily(DAY, { weightKg: 81 });
+    await settle();
+    const puts = recordPuts();
+    s.daily = [];
+    s.hydrate();
+    await s.pushPending();
+    expect(app.user).not.toBeNull();
+    expect(puts.at(-1)!.body).toMatchObject({ proteinG: 30, weightKg: 81, changed: ['proteinG', 'weightKg'] });
+  });
+
+  it('während des Sendens geändert: danach geht nur noch das Neue mit', async () => {
+    let release!: () => void;
+    const puts = recordPuts((_url, n) => (n === 1 ? new Promise<Response>((r) => { release = () => r(json({})); }) : json({})));
+    signedIn();
+    const s = useAthleteStore();
+    s.setDaily(DAY, { proteinG: 30 });
+    await settle();
+    s.setDaily(DAY, { weightKg: 81 });
+    release();
+    await settle();
+    expect(puts.map((p) => p.body.changed)).toEqual([['proteinG'], ['weightKg']]);
+    expect(s.daily[0]!.pending).toBe(false);
+  });
+
+  it('ausstehender Tag aus der vorigen App-Version: leere Felder löschen nichts', async () => {
+    const puts = recordPuts();
+    signedIn();
+    const s = useAthleteStore();
+    s.daily = [{ day: DAY, proteinG: 30, weightKg: null, updatedAt: '1', pending: true }];
+    await s.pushPending();
+    expect(puts[0]!.body.changed).toEqual(['proteinG']);
+  });
+});
+
 describe('Durchgang vor Mitternacht geschlossen, danach wieder geöffnet', () => {
   const [yesterday, today] = ['2026-11-12', '2026-11-13'];
   const at = (day: number, h: number, m: number) => { vi.setSystemTime(new Date(2026, 10, day, h, m)); useAppStore().clock = Date.now(); };

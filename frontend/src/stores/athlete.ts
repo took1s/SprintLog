@@ -30,6 +30,8 @@ export interface DailyLog {
   steps?: number | null;
   updatedAt?: string;
   pending?: boolean;
+  /** Nur lokal: hier geänderte, noch nicht bestätigte Werte. Nur sie ersetzen auf dem Server etwas (zweites Gerät). */
+  edited?: DailyField[];
 }
 
 /** Laufender geführter Testtag (lokal gespeichert, damit Schließen/Neuladen nichts verliert). */
@@ -55,6 +57,9 @@ export interface TestDaySession {
 
 export const DAILY_FIELDS = ['weightKg', 'proteinG', 'sleepMinutes', 'restingHr', 'hrv', 'steps'] as const;
 export type DailyField = (typeof DAILY_FIELDS)[number];
+
+/** Offene Werte eines Tages; ältere App-Versionen haben sie nicht vermerkt -> alles Eingetragene, aber keine leeren Felder. */
+const editedOf = (d: DailyLog): DailyField[] => (d.pending ? d.edited ?? DAILY_FIELDS.filter((f) => d[f] != null) : []);
 
 /** Eiweiß-Ziel 1,6-2,2 g/kg (Sporternährung); Mitte als Tagesziel. */
 export const proteinTarget = (weightKg: number | null | undefined): { min: number; max: number; goal: number } | null =>
@@ -194,17 +199,21 @@ export const useAthleteStore = defineStore('athlete', () => {
     const api = app().api(); // einmal: gilt nur für das Konto, dem diese Werte gehören
     pushing = (async () => {
       for (const d of daily.value.filter((x) => x.pending)) {
-        const sent = d.updatedAt;
         try {
-          const body = Object.fromEntries(DAILY_FIELDS.map((f) => [f, d[f] ?? null]));
+          const body = { ...Object.fromEntries(DAILY_FIELDS.map((f) => [f, d[f] ?? null])), changed: editedOf(d) };
           await api.put(`/api/daily/${d.day}`, body);
           acks.ack(d.day);
-          daily.value = daily.value.map((x) => (x.day === d.day && x.updatedAt === sent ? { ...x, pending: false } : x));
+          daily.value = daily.value.map((x) => {
+            if (x.day !== d.day) return x;
+            // Währenddessen weiter geändert: offen bleibt nur, was vom Gesendeten abweicht
+            const edited = x.updatedAt === d.updatedAt ? [] : editedOf(x).filter((f) => (x[f] ?? null) !== (d[f] ?? null));
+            return { ...x, pending: edited.length > 0, edited: edited.length ? edited : undefined };
+          });
         } catch (e) {
           if (isNetworkError(e)) break;
           if (isTemporaryError(e)) continue;
           console.warn('[daily] rejected', e);
-          daily.value = daily.value.map((x) => (x.day === d.day ? { ...x, pending: false } : x));
+          daily.value = daily.value.map((x) => (x.day === d.day ? { ...x, pending: false, edited: undefined } : x));
         }
       }
       persistDaily();
@@ -215,7 +224,7 @@ export const useAthleteStore = defineStore('athlete', () => {
   /** Werte eines Tages setzen (nur übergebene Felder; null = leeren). */
   function setDaily(day: string, patch: Partial<Pick<DailyLog, DailyField>>) {
     const existing = daily.value.find((d) => d.day === day);
-    const next: DailyLog = { ...(existing ?? { day }), ...patch, updatedAt: new Date().toISOString(), pending: true };
+    const next: DailyLog = { ...(existing ?? { day }), ...patch, updatedAt: new Date().toISOString(), pending: true, edited: [...new Set([...(existing ? editedOf(existing) : []), ...(Object.keys(patch) as DailyField[])])] };
     daily.value = existing ? daily.value.map((d) => (d.day === day ? next : d)) : [...daily.value, next].sort((a, b) => a.day.localeCompare(b.day));
     persistDaily();
     void pushDaily();

@@ -95,21 +95,16 @@ public static class AthleteEndpoints
         if (errors.HasErrors) return errors.ToResult();
 
         var log = await db.DailyLogs.FirstOrDefaultAsync(d => d.UserId == userId && d.Day == date, ct);
-        var empty = input is { WeightKg: null, ProteinG: null, SleepMinutes: null, RestingHr: null, Hrv: null, Steps: null };
-        if (empty)
+        var created = log is null;
+        log ??= new DailyLog { UserId = userId.Value, Day = date };
+        input.ApplyTo(log);
+        log.UpdatedAt = now;
+        if (log is { WeightKg: null, ProteinG: null, SleepMinutes: null, RestingHr: null, Hrv: null, Steps: null })
         {
-            if (log is not null) { db.DailyLogs.Remove(log); await db.SaveChangesAsync(ct); }
+            if (!created) { db.DailyLogs.Remove(log); await db.SaveChangesAsync(ct); }
             return Results.NoContent();
         }
-        var created = log is null;
-        log ??= db.DailyLogs.Add(new DailyLog { UserId = userId.Value, Day = date }).Entity;
-        log.WeightKg = input.WeightKg is { } w ? Math.Round(w, 1) : null;
-        log.ProteinG = input.ProteinG;
-        log.SleepMinutes = input.SleepMinutes;
-        log.RestingHr = input.RestingHr;
-        log.Hrv = input.Hrv;
-        log.Steps = input.Steps;
-        log.UpdatedAt = now;
+        if (created) db.DailyLogs.Add(log);
         try
         {
             await db.SaveChangesAsync(ct);

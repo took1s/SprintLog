@@ -740,7 +740,10 @@ async function handleApi(req, res, url) {
     const body = await readBody(req);
     if (body.weightKg != null && (body.weightKg < 30 || body.weightKg > 250)) return problem(res, 400, 'Validation failed', { weightKg: ['Weight must be between 30 and 250 kg.'] });
     const fields = ['weightKg', 'proteinG', 'sleepMinutes', 'restingHr', 'hrv', 'steps'];
-    db.daily = db.daily.filter((d) => !(d.userId === user.id && d.day === m[1]));
+    // Wie der Server: nur die gemeldeten Felder ersetzen (ohne changed, ältere App: alle)
+    const old = db.daily.find((d) => d.userId === user.id && d.day === m[1]);
+    if (body.changed) for (const f of fields) if (!body.changed.includes(f)) body[f] = old?.[f] ?? null;
+    db.daily = db.daily.filter((d) => d !== old);
     if (fields.every((f) => body[f] == null)) { res.writeHead(204); return res.end(); }
     const d = { userId: user.id, day: m[1], ...Object.fromEntries(fields.map((f) => [f, body[f] ?? null])), updatedAt: new Date().toISOString() };
     db.daily.push(d);

@@ -17,8 +17,25 @@ public record FitnessTestResponse(string ClientId, DateOnly Day, string Test, do
     public static FitnessTestResponse From(FitnessTest t) => new(t.ClientId, t.Day, t.Test, t.Value, t.Notes, t.UpdatedAt);
 }
 
-public record DailyLogInput(double? WeightKg = null, int? ProteinG = null, int? SleepMinutes = null, int? RestingHr = null, int? Hrv = null, int? Steps = null)
+/// <summary>
+/// Changed nennt die auf diesem Gerät geänderten Felder (Namen wie im JSON); nur sie ersetzen Gespeichertes, damit ein zweites
+/// Gerät mit altem Stand nichts löscht. Ohne Changed (ältere App) gilt der ganze Tag.
+/// </summary>
+public record DailyLogInput(double? WeightKg = null, int? ProteinG = null, int? SleepMinutes = null, int? RestingHr = null, int? Hrv = null, int? Steps = null,
+    List<string>? Changed = null)
 {
+    private bool Has(string field) => Changed is null || Changed.Contains(field);
+
+    public void ApplyTo(DailyLog log)
+    {
+        if (Has("weightKg")) log.WeightKg = WeightKg is { } w ? Math.Round(w, 1) : null;
+        if (Has("proteinG")) log.ProteinG = ProteinG;
+        if (Has("sleepMinutes")) log.SleepMinutes = SleepMinutes;
+        if (Has("restingHr")) log.RestingHr = RestingHr;
+        if (Has("hrv")) log.Hrv = Hrv;
+        if (Has("steps")) log.Steps = Steps;
+    }
+
     public ValidationErrors Validate() => new ValidationErrors()
         .AddIf(WeightKg is < 30 or > 250, "weightKg", "Weight must be between 30 and 250 kg.")
         .AddIf(ProteinG is < 0 or > 600, "proteinG", "Protein must be between 0 and 600 g.")
