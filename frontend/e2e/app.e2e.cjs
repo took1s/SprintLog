@@ -818,6 +818,7 @@ test('workout UX: exercise info in picker, RPE right after the set, swipe delete
   await page.waitForSelector('[data-test=exercise-info] >> text=Your numbers');
   // Ausführliche Anleitung statt der drei kurzen Hinweise
   assert.deepEqual(await page.$$eval('[data-test=info-howto] [data-howto]', (els) => els.map((el) => el.dataset.howto)), ['setup', 'move', 'mistakes', 'feel', 'start']);
+  assert.match(await page.getAttribute('[data-test=info-video]', 'href'), /^https:\/\/www\.youtube\.com\/results\?search_query=Bench%20Press/);
   await page.click('[data-test=info-slow]');
   assert.equal(await page.getAttribute('[data-test=info-slow]', 'aria-pressed'), 'true');
   await page.click('[data-test=info-pick]');
