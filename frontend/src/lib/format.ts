@@ -72,7 +72,7 @@ export function describeSet(set: WorkoutSet, trackingType: TrackingType | undefi
       return parts.join(' / ') || t('set.noMetrics');
     }
     case 'Duration':
-      return formatSeconds(set.time) + (set.perSide ? ` ${t('workout.perSide')}` : '');
+      return ((set.weight ?? 0) > 0 ? `${formatNumber(set.weight, 2)} ${t('units.kg')} × ` : '') + formatSeconds(set.time) + (set.perSide ? ` ${t('workout.perSide')}` : '');
     case 'Cardio':
       return cardioText(set) || t('set.noMetrics');
     default: {

@@ -539,6 +539,8 @@ export const ru: Messages = {
     choose: 'Выбери упражнения',
   },
   hold: {
+    weight: 'Доп. вес',
+    weightKg: 'Доп. вес, кг',
     go: 'Старт',
     start: 'Запустить таймер: {name}',
     getReady: 'Приготовься',
@@ -1389,6 +1391,7 @@ export const ru: Messages = {
     metrics: { maxWeight: 'Макс. вес', e1rm: 'Расч. 1ПМ', volume: 'Объём', topSpeed: 'Макс. скорость', bestTime: 'Лучшее время', distance: 'Общая дистанция', longest: 'Дольше всего', maxReps: 'Макс. повт.', totalReps: 'Всего повт.', minAssist: 'Помощь', cardioMinutes: 'Длительность', cardioKm: 'Дистанция', avgSpeed: 'Ср. скорость', avgPower: 'Ср. мощность' },
   },
   records: {
+    noWeight: 'без веса',
     e1rm: 'e1ПМ {value} кг',
     bestSet: 'лучший подход {value} кг',
     maxDistance: 'макс. {value} м',

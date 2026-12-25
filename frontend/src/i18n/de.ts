@@ -533,6 +533,8 @@ export const de: Messages = {
     choose: 'Übungen auswählen',
   },
   hold: {
+    weight: 'Zusatzgewicht',
+    weightKg: 'Zusatzgewicht, kg',
     go: 'Start',
     start: 'Timer starten: {name}',
     getReady: 'Bereit machen',
@@ -1383,6 +1385,7 @@ export const de: Messages = {
     metrics: { maxWeight: 'Max. Gewicht', e1rm: 'Gesch. 1RM', volume: 'Volumen', topSpeed: 'Spitzentempo', bestTime: 'Bestzeit', distance: 'Gesamtdistanz', longest: 'Längste', maxReps: 'Max. Wdh.', totalReps: 'Wdh. gesamt', minAssist: 'Unterstützung', cardioMinutes: 'Dauer', cardioKm: 'Distanz', avgSpeed: 'Ø Tempo', avgPower: 'Ø Leistung' },
   },
   records: {
+    noWeight: 'ohne Gewicht',
     e1rm: 'e1RM {value} kg',
     bestSet: 'bester Satz {value} kg',
     maxDistance: 'max. {value} m',

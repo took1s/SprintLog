@@ -692,7 +692,8 @@ public sealed class AiTools(AppDbContext db, TimeProvider time, CoachMemoryServi
             return string.Join(" ", parts) + rpe;
         }
         if (s.Distance is { } d) return $"{R(d, 0)}m{(s.Time is { } t2 ? $" {R(t2, 2)}s" : string.Empty)}{side}";
-        if (s.Weight is null && s.Reps is null && s.Time is { } hold) return $"{R(hold, 0)}s{side}";
+        // Halten, auch mit Zusatzgewicht: "+10kg 40s"
+        if (s.Reps is null && s.Time is { } hold) return $"{(s.Weight is > 0 ? $"+{R(s.Weight.Value, 2).ToString(CultureInfo.InvariantCulture)}kg " : "")}{R(hold, 0)}s{side}";
         var w2 = s.Weight is > 0 ? R(s.Weight.Value, 2).ToString(CultureInfo.InvariantCulture) : "BW";
         return ex?.IsAssisted == true
             ? $"assist {(s.Weight is > 0 ? w2 + "kg" : "none")} x{s.Reps}{side}{rpe}"
@@ -796,10 +797,10 @@ public sealed class AiTools(AppDbContext db, TimeProvider time, CoachMemoryServi
             .OrderByDescending(s => s.Date).Take(limit)
             .Select(s => new { exercise = s.Name, distanceM = R(s.Distance!.Value, 0), bestTimeS = R(s.Time!.Value, 2), date = Day(s.Date) });
         var holds = sets.Where(s => s.TrackingType == TrackingType.Duration && s.Time is > 0)
-            .GroupBy(s => s.Name)
+            .GroupBy(s => (s.Name, Kg: s.Weight ?? 0)) // je Zusatzgewicht: 40 s mit 10 kg sind kein Rückschritt gegen 60 s ohne
             .Select(g => g.OrderByDescending(s => s.Time).First())
             .OrderByDescending(s => s.Date).Take(limit)
-            .Select(s => new { exercise = s.Name, bestS = R(s.Time!.Value, 0), date = Day(s.Date) });
+            .Select(s => new { exercise = s.Name, addedKg = s.Weight ?? 0, bestS = R(s.Time!.Value, 0), date = Day(s.Date) });
         return new { strength, assisted, speed, holds };
     }
 

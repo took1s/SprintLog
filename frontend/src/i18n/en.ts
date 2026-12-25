@@ -532,6 +532,8 @@ export const en = {
     choose: 'Choose exercises',
   },
   hold: {
+    weight: 'Extra weight',
+    weightKg: 'Extra weight, kg',
     go: 'Start',
     start: 'Start timer: {name}',
     getReady: 'Get ready',
@@ -1382,6 +1384,7 @@ export const en = {
     metrics: { maxWeight: 'Max weight', e1rm: 'Est. 1RM', volume: 'Volume', topSpeed: 'Top speed', bestTime: 'Best time', distance: 'Total distance', longest: 'Longest', maxReps: 'Max reps', totalReps: 'Total reps', minAssist: 'Assistance', cardioMinutes: 'Duration', cardioKm: 'Distance', avgSpeed: 'Avg speed', avgPower: 'Avg power' },
   },
   records: {
+    noWeight: 'no weight',
     e1rm: 'e1RM {value} kg',
     bestSet: 'best set {value} kg',
     maxDistance: 'max {value} m',

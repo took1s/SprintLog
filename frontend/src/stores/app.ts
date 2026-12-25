@@ -9,6 +9,7 @@ import { Keys, userKeys, readJson, writeJson, remove, decodeToken, newClientId }
 import { syncQueue, queueAsWorkouts, migrateLegacyQueue, QueueStatus, isUpdate } from '../lib/sync';
 import { fetchChanges, mergeChanges, sortHistory } from '../lib/history';
 import {
+  bestHold, holdWeight,
   TrackingType, trackingOf, epley1RM, setSpeed, msToKmh, trainingZone, roundTo, exerciseKey,
   computeRecords, detectPRs, workoutKey, summarizeWorkout, groupSetsByExercise, metricsFor,
   exerciseSeries, weeklyTotals, weekStreak, muscleDistribution, activityHeatmap, lastSetFor,
@@ -677,9 +678,9 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  function prLine(set: { exerciseId: number; exerciseName?: string; weight?: number | null }): string {
+  function prLine(set: { exerciseId: number; exerciseName?: string; trackingType?: string; weight?: number | null }): string {
     const name = trExerciseName(set.exerciseId, set.exerciseName);
-    if (!settings.value.motivation || !(set.weight && set.weight > 0)) return t('set.toast.record', { name });
+    if (!settings.value.motivation || set.trackingType === TrackingType.Duration || !(set.weight && set.weight > 0)) return t('set.toast.record', { name });
     return eventLine('personalRecord', { exercise: name, weight: formatNumber(set.weight, 2) }) || t('set.toast.record', { name });
   }
 
@@ -716,6 +717,7 @@ export const useAppStore = defineStore('app', () => {
     if (!r || setModal.value.isWarmup) return false;
     if (modalType.value === TrackingType.WeightReps) return (r.maxWeight?.value ?? 0) > 0 && setModal.value.weight > r.maxWeight!.value;
     if (modalType.value === TrackingType.DistanceTime) return (r.topSpeed?.value ?? 0) > 0 && modalSpeed.value > r.topSpeed!.value;
+    if (modalType.value === TrackingType.Duration) return bestHold(r, setModal.value.weight) > 0 && setModal.value.time > bestHold(r, setModal.value.weight);
     return (r.longest?.value ?? 0) > 0 && setModal.value.time > r.longest!.value;
   });
 
@@ -1403,6 +1405,8 @@ export const useAppStore = defineStore('app', () => {
     } else {
       set.time = Math.max(0, num(m.time));
       if (!(set.time > 0)) return { error: t('set.errors.duration') };
+      set.weight = holdWeight(m) || null;
+      if ((set.weight ?? 0) > 1000) return { error: t('set.errors.weight') };
     }
     return { set };
   }
@@ -1601,7 +1605,10 @@ export const useAppStore = defineStore('app', () => {
       if (!((set.distance ?? 0) > 0) && !((set.time ?? 0) > 0)) return t('set.errors.distanceTime');
     } else if (set.trackingType === TrackingType.Cardio) {
       if (!((set.time ?? 0) > 0)) return t('cardio.error');
-    } else if (!((set.time ?? 0) > 0)) return t('set.errors.duration');
+    } else {
+      if (!((set.time ?? 0) > 0)) return t('set.errors.duration');
+      if ((set.weight ?? 0) > 1000) return t('set.errors.weight');
+    }
     return null;
   }
 
@@ -1616,7 +1623,7 @@ export const useAppStore = defineStore('app', () => {
       const speed = setSpeed({ distance: set.distance ?? 0, time: set.time ?? 0 });
       return (r.topSpeed?.value ?? 0) > 0 && speed > r.topSpeed!.value;
     }
-    return (r.longest?.value ?? 0) > 0 && (set.time ?? 0) > r.longest!.value;
+    return bestHold(r, set.weight) > 0 && (set.time ?? 0) > bestHold(r, set.weight);
   }
 
   /** ✓ im Geister-Satz: Satz mit den angezeigten Werten loggen. */
@@ -1636,7 +1643,7 @@ export const useAppStore = defineStore('app', () => {
       trackingType: type,
       muscleGroup: ex.muscleGroup,
       category: ex.category,
-      weight: type === TrackingType.WeightReps ? g.weight : null,
+      weight: type === TrackingType.WeightReps ? g.weight : type === TrackingType.Duration ? holdWeight(g) || null : null,
       reps: type === TrackingType.WeightReps ? Math.round(g.reps) : null,
       distance: type === TrackingType.DistanceTime || (type === TrackingType.Cardio && g.distance > 0) ? g.distance : null,
       time: type === TrackingType.WeightReps ? null : type === TrackingType.Cardio ? Math.round(g.time) : g.time,
@@ -3207,11 +3214,11 @@ export function recordHeadline(r: ExerciseRecord): string {
       return r.maxWeight ? `${formatNumber(r.maxWeight.value, 2)} ${t('units.kg')}` : '--';
   }
 }
-export function prValue(event: { field: string; value: number }): string {
+export function prValue(event: { field: string; value: number; weight?: number }): string {
   switch (event.field) {
     case 'topSpeed': return `${formatNumber(msToKmh(event.value))} ${t('units.kmh')}`;
     case 'maxDistance': return `${formatNumber(event.value)} ${t('units.m')}`;
-    case 'longest': return formatSeconds(event.value);
+    case 'longest': return (event.weight ? `${formatNumber(event.weight, 2)} ${t('units.kg')} · ` : '') + formatSeconds(event.value);
     case 'minAssist': return `−${formatNumber(event.value)} ${t('units.kg')}`;
     default: return `${formatNumber(event.value)} ${t('units.kg')}`;
   }
