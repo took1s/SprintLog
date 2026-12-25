@@ -10,6 +10,7 @@ import { useAiStore } from '@/stores/ai';
 import { tap } from '@/lib/native';
 import { useScrub } from '@/lib/scrub';
 import { pictures } from '@/lib/picture';
+import { TABS } from '@/lib/tabSwipe';
 import AppIcon from '@/components/AppIcon.vue';
 
 const app = useAppStore();
@@ -18,11 +19,6 @@ onMounted(() => { if (!ai.status) void ai.loadStatus(); });
 const { online, sessionActive, shownUnsent, syncState, syncing, tab } = storeToRefs(app);
 const { openSettings, syncAll } = app;
 
-// Reihenfolge = Position des gleitenden Markers
-const TABS = [
-  { key: 'Home', label: 'nav.home', icon: 'home' }, { key: 'Training', label: 'nav.training', icon: 'gym' },
-  { key: 'Plan', label: 'nav.plan', icon: 'plan' }, { key: 'Data', label: 'nav.data', icon: 'data' },
-] as const;
 const index = computed(() => Math.max(0, TABS.findIndex((x) => x.key === tab.value)));
 const title = computed(() => t(TABS[index.value]!.label));
 /** «Главная» hat ihre Überschrift auf dem Bild (TodayHero) - im Kopf steht dort der Name der App, das Datum in der Woche. */

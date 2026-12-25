@@ -964,7 +964,18 @@ html[data-keyboard] .coach-space { display: none; }
 
 /* Inhalt: seitlich wischen wechselt den Abschnitt (waagrechte Scroller behalten ihre Geste) */
 .swipe-nav, .swipe-nav * { touch-action: pan-y pinch-zoom; }
-.swipe-nav .overflow-x-auto, .swipe-nav .overflow-x-auto * { touch-action: manipulation; }
+.swipe-nav :is(.overflow-x-auto, .no-scrollbar), .swipe-nav :is(.overflow-x-auto, .no-scrollbar) * { touch-action: manipulation; }
+
+/* Wischen zwischen den Hauptseiten (lib/tabSwipe.ts): die Seiten schieben sich, Kopf und Leiste bleiben stehen */
+html[data-slide] .app-header { view-transition-name: app-header; }
+html[data-slide] .tabbar-wrap { view-transition-name: tabbar; }
+::view-transition { pointer-events: none; }
+html[data-slide]::view-transition-old(root), html[data-slide]::view-transition-new(root) { animation: 0.28s var(--ease-out) both page-out; mix-blend-mode: normal; }
+html[data-slide]::view-transition-new(root) { animation-name: page-in; }
+html[data-slide='next'] { --slide: 1; }
+html[data-slide='prev'] { --slide: -1; }
+@keyframes page-out { to { transform: translateX(calc(var(--slide) * -100%)); } }
+@keyframes page-in { from { transform: translateX(calc(var(--slide) * 100%)); } }
 
 /* ---------- Theme "Neon Striker" (eigene Gestaltung): Speedlines, Mittelkreis, ein Schuss pro Sitzung ---------- */
 /* Überschriften leicht schräg = Tempo (Oswald hat keinen Kursivschnitt; Skew statt synthetischer Kursive) */

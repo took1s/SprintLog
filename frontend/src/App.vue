@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, reactive, watch, watchEffect } from 'vue';
+import { computed, defineAsyncComponent, onMounted, reactive, useTemplateRef, watch, watchEffect } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useAppStore } from '@/stores/app';
 import ToastStack from '@/components/ToastStack.vue';
@@ -15,6 +15,9 @@ import SessionBar from '@/components/SessionBar.vue';
 import FinishModal from '@/components/FinishModal.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { t } from '@/i18n';
+import { tap } from '@/lib/native';
+import { useSwipeNav } from '@/lib/scrub';
+import { neighbourTab, slide } from '@/lib/tabSwipe';
 import { useGoalsStore } from '@/stores/goals';
 import { useRoutinesStore } from '@/stores/routines';
 import { usePlannedStore } from '@/stores/planned';
@@ -103,6 +106,16 @@ watchEffect(() => {
 
 onMounted(() => { void app.init(); });
 
+// Seitlich wischen wechselt die Hauptseite. Nicht während einer Einheit (dort löscht der Wisch einen Satz) und nicht auf inneren
+// Seiten (dort heißt er «Zurück», components/SubPage.vue)
+const pages = useTemplateRef<HTMLElement>('pages');
+useSwipeNav(pages, (dir) => {
+  const next = neighbourTab(tab.value, dir);
+  if (!next) return;
+  tap();
+  slide(dir, () => { tab.value = next; window.scrollTo(0, 0); });
+}, () => !sessionActive.value && !pages.value?.querySelector('[data-back]'));
+
 /** Angemeldet und geladen: feste Leisten und der gemeinsame Rahmen (sonst Anmeldung oder Ladeanzeige). */
 const framed = computed(() => !booting.value && isAuthenticated.value && authMode.value !== 'reset');
 // Die Anmeldung ist länger als der Bildschirm: danach nicht auf halber Höhe unter der festen Leiste ankommen
@@ -150,15 +163,17 @@ watch(() => reminders.focus, (f) => {
     <template v-else>
       <AppHeader />
 
-      <!-- Kein animierter Tabwechsel: Transform/Opacity über den ganzen Katalog brachte Safari auf dem iPhone zum Absturz. -->
-      <StartPanel v-if="tab === 'Home'" />
-      <section v-else-if="tab === 'Training'">
-        <!-- Läuft eine Einheit: Blöcke mit Sätzen. Sonst: Einstieg, der Katalog öffnet sich von dort. -->
-        <WorkoutView v-if="sessionActive" />
-        <TrainingStart v-else />
-      </section>
-      <PlanView v-else-if="tab === 'Plan'" />
-      <DataView v-else-if="tab === 'Data'" />
+      <!-- Kein Transform/Opacity über die ganze Seite: das brachte Safari auf dem iPhone zum Absturz. Übergang: lib/tabSwipe.ts -->
+      <main ref="pages" :class="{ 'swipe-nav': !sessionActive }">
+        <StartPanel v-if="tab === 'Home'" />
+        <section v-else-if="tab === 'Training'">
+          <!-- Läuft eine Einheit: Blöcke mit Sätzen. Sonst: Einstieg, der Katalog öffnet sich von dort. -->
+          <WorkoutView v-if="sessionActive" />
+          <TrainingStart v-else />
+        </section>
+        <PlanView v-else-if="tab === 'Plan'" />
+        <DataView v-else-if="tab === 'Data'" />
+      </main>
 
       <SessionBar />
       <ExercisePicker />
