@@ -43,9 +43,10 @@ public static partial class AiEndpoints
         return Results.Ok(new AiStatusResponse(ai.IsEnabled, ai.IsEnabled ? quota.Remaining(userId.Value, limit) : 0, limit, Costs));
     }
 
-    private static async Task<IResult> Ask(AiAskInput input, HttpContext http, IAiClient ai, AiQuota quota, AiTools tools, AppDbContext db,
+    private static async Task<IResult> Ask(AiAskInput input, HttpContext http, IAiClient client, AiBudget budget, AiQuota quota, AiTools tools, AppDbContext db,
         CoachMemoryService memory, IOptions<AiOptions> options, TimeProvider time, ILoggerFactory logs, AiRequests requests, CancellationToken requestCt)
     {
+        var ai = budget.Meter(client);
         var userId = http.User.GetUserId();
         if (userId is null) return Results.Unauthorized();
         if (!ai.IsEnabled) return Error(new AiException("ai_disabled", HttpStatusCode.ServiceUnavailable));
@@ -53,18 +54,21 @@ public static partial class AiEndpoints
         if (errors.HasErrors) return errors.ToResult();
         var limit = await quota.LimitForAsync(http.User, db, requestCt);
         // Einmal pro Request-Id: Wiederholung nach Netzabbruch bekommt dieselbe Antwort, ohne erneute Abbuchung
-        return await requests.RunOnceAsync(userId.Value, "ask", input.RequestId, ct => Charged(quota, userId.Value, Costs[input.Mode == "deep" ? "deep" : "quick"], limit,
+        return await requests.RunOnceAsync(userId.Value, "ask", input.RequestId, ct => Charged(budget, quota, userId.Value, Costs[input.Mode == "deep" ? "deep" : "quick"], limit,
             () => AskWork(input, userId.Value, limit, ai, quota, tools, db, memory, options, time, logs, ct)));
     }
 
     /// <summary>
     /// Bucht die Kosten, führt aus und erstattet bei JEDEM Fehler (auch Abbruch/Timeout/Datenbank) - bezahlt wird nur eine Antwort.
+    /// Das Kontingent gehört dem Nutzer; das gemeinsame Geld-Budget (<see cref="AiBudget"/>) wird zusätzlich geprüft.
     /// </summary>
-    private static async Task<(IResult Result, bool Ok)> Charged(AiQuota quota, int userId, int cost, int limit, Func<Task<IResult>> work)
+    private static async Task<(IResult Result, bool Ok)> Charged(AiBudget budget, AiQuota quota, int userId, int cost, int limit, Func<Task<IResult>> work)
     {
         if (!quota.TryTake(userId, cost, limit)) return (Error(new AiException("ai_quota", HttpStatusCode.TooManyRequests)), false);
         try
         {
+            using var reserved = await budget.TryReserveAsync(cost, CancellationToken.None)
+                ?? throw new AiException("ai_budget", HttpStatusCode.ServiceUnavailable);
             return (await work(), true);
         }
         catch (AiException e)
@@ -103,16 +107,17 @@ public static partial class AiEndpoints
         return Results.Ok(new AiAskResponse(answer, quota.Remaining(userId, limit), run.Actions, tools.MemoryChanges, tools.ExercisesAdded));
     }
 
-    private static async Task<IResult> Plan(AiPlanInput input, HttpContext http, IAiClient ai, AiQuota quota, AiTools tools, AppDbContext db,
+    private static async Task<IResult> Plan(AiPlanInput input, HttpContext http, IAiClient client, AiBudget budget, AiQuota quota, AiTools tools, AppDbContext db,
         CoachMemoryService memory, IOptions<AiOptions> options, TimeProvider time, ILoggerFactory logs, AiRequests requests, CancellationToken requestCt)
     {
+        var ai = budget.Meter(client);
         var userId = http.User.GetUserId();
         if (userId is null) return Results.Unauthorized();
         if (!ai.IsEnabled) return Error(new AiException("ai_disabled", HttpStatusCode.ServiceUnavailable));
         var errors = input.Validate();
         if (errors.HasErrors) return errors.ToResult();
         var limit = await quota.LimitForAsync(http.User, db, requestCt);
-        return await requests.RunOnceAsync(userId.Value, "plan", input.RequestId, ct => Charged(quota, userId.Value, Costs["plan"], limit,
+        return await requests.RunOnceAsync(userId.Value, "plan", input.RequestId, ct => Charged(budget, quota, userId.Value, Costs["plan"], limit,
             () => PlanWork(input, userId.Value, limit, ai, quota, tools, db, memory, options, time, logs, ct)));
     }
 
@@ -149,16 +154,17 @@ public static partial class AiEndpoints
         }
     }
 
-    private static async Task<IResult> Analysis(AiAnalysisInput input, HttpContext http, IAiClient ai, AiQuota quota, AiTools tools, AppDbContext db,
+    private static async Task<IResult> Analysis(AiAnalysisInput input, HttpContext http, IAiClient client, AiBudget budget, AiQuota quota, AiTools tools, AppDbContext db,
         CoachMemoryService memory, IOptions<AiOptions> options, TimeProvider time, ILoggerFactory logs, AiRequests requests, CancellationToken requestCt)
     {
+        var ai = budget.Meter(client);
         var userId = http.User.GetUserId();
         if (userId is null) return Results.Unauthorized();
         if (!ai.IsEnabled) return Error(new AiException("ai_disabled", HttpStatusCode.ServiceUnavailable));
         var errors = input.Validate();
         if (errors.HasErrors) return errors.ToResult();
         var limit = await quota.LimitForAsync(http.User, db, requestCt);
-        return await requests.RunOnceAsync(userId.Value, "analysis", input.RequestId, ct => Charged(quota, userId.Value, Costs["analysis"], limit,
+        return await requests.RunOnceAsync(userId.Value, "analysis", input.RequestId, ct => Charged(budget, quota, userId.Value, Costs["analysis"], limit,
             () => AnalysisWork(input, userId.Value, limit, ai, quota, tools, db, memory, options, time, logs, ct)));
     }
 
@@ -203,9 +209,10 @@ public static partial class AiEndpoints
     /// Frei geschriebene Texte eines Plans (z. B. vom KI-Planer auf Russisch) nach en/de/ru übersetzen und am Plan speichern.
     /// Kostet wie eine schnelle Frage; bereits übersetzte Texte werden nicht erneut geschickt.
     /// </summary>
-    private static async Task<IResult> TranslateProgram(int id, AiTranslateInput? input, HttpContext http, IAiClient ai, AiQuota quota, AppDbContext db,
+    private static async Task<IResult> TranslateProgram(int id, AiTranslateInput? input, HttpContext http, IAiClient client, AiBudget budget, AiQuota quota, AppDbContext db,
         IOptions<AiOptions> options, ILoggerFactory logs, AiRequests requests, CancellationToken requestCt)
     {
+        var ai = budget.Meter(client);
         var userId = http.User.GetUserId();
         if (userId is null) return Results.Unauthorized();
         if (!ai.IsEnabled) return Error(new AiException("ai_disabled", HttpStatusCode.ServiceUnavailable));
@@ -218,7 +225,7 @@ public static partial class AiEndpoints
         if (missing.Count == 0) return Results.Ok(new AiTranslateResponse(ProgramEndpoints.ToResponse(await ProgramEndpoints.Load(db, userId.Value).FirstAsync(p => p.Id == id, requestCt)), quota.Remaining(userId.Value, await quota.LimitForAsync(http.User, db, requestCt))));
 
         var limit = await quota.LimitForAsync(http.User, db, requestCt);
-        return await requests.RunOnceAsync(userId.Value, "translate", input?.RequestId is { } rid ? $"{rid}-{id}" : null, ct => Charged(quota, userId.Value, Costs["quick"], limit, async () =>
+        return await requests.RunOnceAsync(userId.Value, "translate", input?.RequestId is { } rid ? $"{rid}-{id}" : null, ct => Charged(budget, quota, userId.Value, Costs["quick"], limit, async () =>
         {
             var list = new StringBuilder();
             for (var i = 0; i < missing.Count; i++) list.Append(i).Append(": ").Append(missing[i].Replace('\n', ' ')).Append('\n');

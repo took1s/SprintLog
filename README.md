@@ -215,6 +215,8 @@ Statt der Mock-API kann auch die echte API laufen (`dotnet run`, ebenfalls Port 
 | `Ai__DailyLimit` | nein | KI-Einheiten pro Nutzer und Tag: schnelle Frage 1, gründliche 4, Plan/Analyse 6 (Standard: 12) |
 | `Ai__Owners` | nein | Benutzernamen mit großem KI-Kontingent, durch Komma getrennt (z. B. dein eigenes Konto) |
 | `Ai__OwnerDailyLimit` | nein | Tageskontingent dieser Konten (Standard: 60) |
+| `Ai__DailyBudgetUsd` | nein | KI-Kosten aller Nutzer zusammen pro Tag in US-Dollar (Standard: 2; 0 = KI pausiert) |
+| `Ai__MonthlyBudgetUsd` | nein | KI-Kosten aller Nutzer zusammen pro Monat in US-Dollar (Standard: 10; 0 = KI pausiert) |
 
 In der Cloud (Render) werden die Werte im Dashboard unter *Environment* hinterlegt.
 

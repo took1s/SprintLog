@@ -28,6 +28,7 @@ public class AppDbContext : DbContext
     public DbSet<Routine> Routines => Set<Routine>();
     public DbSet<FitnessTest> FitnessTests => Set<FitnessTest>();
     public DbSet<DailyLog> DailyLogs => Set<DailyLog>();
+    public DbSet<AiUsageDay> AiUsageDays => Set<AiUsageDay>();
     public DbSet<PlannedWorkout> PlannedWorkouts => Set<PlannedWorkout>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -113,6 +114,12 @@ public class AppDbContext : DbContext
             e.HasIndex(t => t.TokenHash).IsUnique();
             e.HasIndex(t => new { t.UserId, t.Purpose });
             e.HasOne<User>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AiUsageDay>(e =>
+        {
+            e.ToTable("AiUsageDays");
+            e.HasKey(d => d.Day);
         });
 
         modelBuilder.Entity<WellnessEntry>(e =>

@@ -297,7 +297,7 @@ const close = () => {
 
                       <div v-if="error" class="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200" role="alert" :data-error="error">
                           {{ t(`ai.errors.${error}`) }}
-                          <button v-if="lastIsUnanswered && error !== 'ai_quota' && error !== 'ai_disabled'" type="button" @click="retry" class="mt-1 block min-h-[2.75rem] font-bold underline underline-offset-2" data-test="ai-retry">{{ t('ai.retry') }}</button>
+                          <button v-if="lastIsUnanswered && error !== 'ai_quota' && error !== 'ai_budget' && error !== 'ai_disabled'" type="button" @click="retry" class="mt-1 block min-h-[2.75rem] font-bold underline underline-offset-2" data-test="ai-retry">{{ t('ai.retry') }}</button>
                       </div>
                   </div>
               </div>

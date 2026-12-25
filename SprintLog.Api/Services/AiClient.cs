@@ -22,7 +22,8 @@ public sealed record AiRequest(string Model, string System, JsonArray Messages, 
 
 public sealed record AiToolUse(string Id, string Name, JsonElement Input);
 
-public sealed record AiResponse(JsonArray Content, string? StopReason, int InputTokens, int OutputTokens)
+public sealed record AiResponse(JsonArray Content, string? StopReason, int InputTokens, int OutputTokens,
+    int CacheWriteTokens = 0, int CacheReadTokens = 0)
 {
     /// <summary>Text-Blöcke ungekürzt (zum Zusammensetzen von Fortsetzungen).</summary>
     public string RawText => string.Concat(Content.OfType<JsonObject>()
@@ -127,7 +128,8 @@ public sealed class AnthropicAiClient : IAiClient
             int Tokens(string name) => (int?)usage?[name] ?? 0;
             _log.LogInformation("Claude {Model}: {In} in (+{CacheRead} cached) / {Out} out, stop {Stop}",
                 r.Model, Tokens("input_tokens"), Tokens("cache_read_input_tokens"), Tokens("output_tokens"), (string?)root["stop_reason"]);
-            return new AiResponse((JsonArray)content.DeepClone(), (string?)root["stop_reason"], Tokens("input_tokens"), Tokens("output_tokens"));
+            return new AiResponse((JsonArray)content.DeepClone(), (string?)root["stop_reason"], Tokens("input_tokens"), Tokens("output_tokens"),
+                Tokens("cache_creation_input_tokens"), Tokens("cache_read_input_tokens"));
         }
     }
 

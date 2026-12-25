@@ -1031,6 +1031,12 @@ test('AI coach: chat with context and history, errors with retry, plan from the 
   await page.waitForSelector('[data-error=ai_busy]');
   assert.equal(await page.locator('[data-role=user]').count(), 3);
 
+  // Gemeinsames Budget leer: verständlicher Hinweis, kein "Erneut versuchen" (hilft nicht)
+  await page.fill('[data-test=ai-input]', 'budget empty');
+  await page.click('[data-test=ai-send]');
+  await page.waitForSelector('[data-error=ai_budget]');
+  assert.equal(await page.locator('[data-test=ai-retry]').count(), 0);
+
   // Verlauf bleibt nach Neuladen (lokal), Abmelden löscht ihn
   await page.reload();
   await page.click('[data-test=coach-ask]');
