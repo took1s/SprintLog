@@ -52,7 +52,7 @@ const roundLabel = computed(() => (r.value && r.value.timesPerDay > 1 && round.v
 /** Nach dem Abschluss: was als Nächstes kommt. */
 const nextInfo = computed(() => {
   const rr = r.value;
-  if (!rr || !finished.value || rr.timesPerDay <= 1) return '';
+  if (!rr || !finished.value || rr.timesPerDay <= 1 || startDay.value !== today.value) return '';
   const n = nextRound(rr, today.value, clockTime(app.clockDate));
   if (!n) return t('routines.player.allToday');
   return n.time ? t('routines.player.nextRound', { slot: roundName(n.k), time: n.time }) : t('routines.player.nextRoundNoTime', { slot: roundName(n.k) });

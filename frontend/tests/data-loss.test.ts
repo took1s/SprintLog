@@ -369,6 +369,7 @@ describe('Durchgang vor Mitternacht geschlossen, danach wieder geöffnet', () =>
     await finish(w);
     expect([doneCount(s.byId(ID)!, yesterday), doneCount(s.byId(ID)!, today)]).toEqual([2, 0]);
     expect(w.get('[data-test=player-finished]').text()).toContain('2 of 3 yesterday');
+    expect(w.find('[data-test=player-next-round]').exists()).toBe(false); // "Weiter: Durchgang 1" (von heute) würde verwirren
     expect(s.progressFor(ID)).toBeNull();
     w.unmount();
   });
