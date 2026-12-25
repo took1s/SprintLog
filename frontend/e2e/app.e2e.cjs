@@ -87,17 +87,23 @@ async function register(page, username) {
   return (await registerWithCodes(page, username)).token;
 }
 
+/** Einstellungen öffnen und gleich in einen der sechs Abschnitte gehen. */
+async function openSettings(page, section) {
+  await page.click('button[aria-label=Settings]');
+  await page.click(`[data-settings-page=${section}]`);
+}
+
 /** Fachbegriffe RPE/RIR statt "wie viele Wdh. wären noch gegangen?" */
 async function enableTerms(page, { rir = false } = {}) {
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'training');
   await page.click('text=Terms RPE and RIR instead of plain words');
   if (rir) await page.click('text=Effort as RIR (reps in reserve) instead of RPE');
   await page.click('button[aria-label="Close"]');
 }
 
 async function logoutViaSettings(page) {
-  await page.click('button[aria-label=Settings]');
-  await page.click('button:text-is("Log out")');
+  await openSettings(page, 'account');
+  await page.click('[data-test=logout]');
   await page.waitForSelector('#auth-user');
 }
 
@@ -497,9 +503,9 @@ test('football can be switched off and on in the settings: pitch and matches dis
   const token = await register(page, username);
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
   await page.waitForSelector('[data-test=log-match]');
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'profile');
   await page.click('[data-sport-option=gym]');
-  await page.keyboard.press('Escape');
+  await page.click('[data-test=settings] button[aria-label="Close"]');
   await page.waitForSelector('[data-test=log-match]', { state: 'detached' });
   assert.equal((await waitFor(async () => { const p = await api('GET', '/api/profile/athlete', token); return p.sport ? p : null; })).sport, 'gym');
   await page.reload();
@@ -509,9 +515,9 @@ test('football can be switched off and on in the settings: pitch and matches dis
   await page.click('[data-test=open-catalog]');
   assert.equal(await page.locator('[data-test=area-switch]').count(), 0);
   await page.click('[data-test=catalog-back]');
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'profile');
   await page.click('[data-sport-option=football]');
-  await page.keyboard.press('Escape');
+  await page.click('[data-test=settings] button[aria-label="Close"]');
   await page.waitForSelector('[data-test=log-match]');
   assert.deepEqual(errors, []);
   await context.close();
@@ -560,6 +566,30 @@ test('match without sets is saved, edited and counted; daily check-in is stored'
   await context.close();
 });
 
+test('settings: six sections without scrolling, back to the overview, rest seconds survive an emptied field and a reload', async () => {
+  const { page, errors, context } = await newPage({ viewport: { width: 390, height: 664 } });
+  await register(page, `set_${Date.now()}`);
+  await page.click('button[aria-label=Settings]');
+  await page.waitForSelector('[data-settings-page]');
+  assert.equal(await page.locator('[data-settings-page]').count(), 6);
+  const fits = () => page.evaluate(() => { const p = document.querySelector('[data-test=settings]'); return p.scrollHeight <= p.clientHeight && p.scrollWidth <= p.clientWidth; });
+  assert.ok(await fits(), 'the overview needs no scrolling');
+  await page.click('[data-settings-page=training]');
+  await page.click('[data-test=rest-gym] button >> nth=1');
+  await page.fill('[data-test=rest-field] input', '');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-settings-page=training] >> text=Rest: gym 105 s, pitch 120 s');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-settings-page')), 'training');
+  await page.reload();
+  await openSettings(page, 'training');
+  assert.equal(await page.inputValue('[data-test=rest-gym] input'), '105');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-test=settings]', { state: 'detached' });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('language: browser language is detected, switching in settings translates the app and persists', async () => {
   // Deutscher Browser -> Anmeldemaske auf Deutsch, ohne etwas einzustellen.
   const german = await newPage({ locale: 'de-DE' });
@@ -571,7 +601,7 @@ test('language: browser language is detected, switching in settings translates t
 
   const { page, errors, context } = await newPage();
   await register(page, `lang_${Date.now()}`);
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'profile');
   await page.click('button[lang=ru]');
   await page.click('button[aria-label="Закрыть"]');
   await page.waitForSelector('nav >> text=ПЛАН');
@@ -614,7 +644,7 @@ test('forgot password: recovery code and e-mail reset link, sessions are httpOnl
   assert.equal((await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: PASSWORD }) })).status, 401);
 
   // 2. E-Mail hinterlegen und bestätigen
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'account');
   await page.click('text=E-mail for password reset');
   await page.fill('[data-test=security] input[type=email]', `${username}@example.com`);
   await page.fill('[data-test=security] input[placeholder="Confirm with password"]', 'recovered-password-1');
@@ -1184,7 +1214,7 @@ test('app icon: Halloween icon for the home screen and tab, remembered per devic
   const { page, errors, context } = await newPage();
   await register(page, `icon_${Date.now()}`);
   const touch = () => page.getAttribute('link[rel="apple-touch-icon"]', 'href');
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'look');
   await page.click('[data-icon-option=halloween]');
   await page.waitForFunction(() => document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href')?.includes('halloween'));
   assert.equal(await page.getAttribute('link[rel="icon"][type="image/svg+xml"]', 'href'), '/brand/icon-halloween.svg');
@@ -1198,7 +1228,7 @@ test('app icon: Halloween icon for the home screen and tab, remembered per devic
   await page.reload();
   await page.waitForSelector('[data-test=start-panel]');
   assert.equal(await touch(), '/brand/apple-touch-icon-halloween.png');
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'look');
   await page.click('[data-icon-option=default]');
   await page.waitForFunction(() => document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') === '/apple-touch-icon.png');
   assert.deepEqual(errors, []);
@@ -1350,7 +1380,7 @@ test('AI coach pro: athlete profile, thorough mode with proposal cards, AI analy
   const token = await register(page, `aipro_${Date.now()}`);
 
   // Sportler-Profil über die Einstellungen
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'profile');
   await page.click('[data-test=settings-profile]');
   await page.waitForSelector('[data-test=athlete-profile]');
   await page.click('[data-position=winger]');
@@ -1785,11 +1815,11 @@ test('Calendar: month grid with load and kinds, browse months and years, open a 
 test('Neon Striker theme: selectable in settings, decor behind content, shot only once per session', async () => {
   const { page, errors, context } = await newPage();
   await register(page, `st_${Date.now()}`);
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'look');
   await page.click('[data-test=other-themes]');
   await page.click('[data-theme-option=striker]');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'striker');
-  await page.keyboard.press('Escape');
+  await page.click('[data-test=settings] button[aria-label="Close"]');
   await page.waitForSelector('[data-test=striker-decor]');
   await page.waitForSelector('[data-test=start-panel].st-card');
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.st-decor')).pointerEvents), 'none');
@@ -2317,8 +2347,8 @@ test('signing out offline keeps unsent changes for this account only and sends t
   await page.waitForSelector('[data-test=routines-today] >> text=All done for today');
 
   // Warnung nennt die offene Änderung, obwohl keine Einheit wartet
-  await page.click('button[aria-label=Settings]');
-  await page.click('button:text-is("Log out")');
+  await openSettings(page, 'account');
+  await page.click('[data-test=logout]');
   await page.waitForSelector('[role=alertdialog] >> text=1 change is not synced yet.');
   await page.click('[role=alertdialog] button:text-is("Log out")');
   await page.waitForSelector('#auth-user');
@@ -2525,7 +2555,7 @@ test('rehab pain, round times, routine library and reminders: logged, synced and
   assert.equal(nordic.endDate, day(69));
 
   // Erinnerungen einschalten -> für die nächsten 7 Tage geplant
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'reminders');
   await page.click('[data-test=reminders-enable]');
   await page.waitForFunction(() => /\b([1-9]\d*) reminders? planned/.test(document.querySelector('[data-test=reminders-count]')?.textContent ?? ''));
   // Täglicher Check-in mit eigener Uhrzeit
@@ -3093,6 +3123,12 @@ test('accessibility basics on the main screens (names, labels, unique ids, tap t
   await check('start');
   for (const label of ['TRAINING', 'PLAN', 'DATA']) { await page.click(`nav >> text=${label}`); await check(label); }
   for (const section of await page.$$eval('[data-section]', (all) => all.map((b) => b.dataset.section))) { await openData(page, section); await check(`data ${section}`); }
+  await page.click('button[aria-label=Settings]');
+  await page.waitForSelector('[data-settings-page]'); await check('settings');
+  for (const section of ['profile', 'training', 'look', 'reminders', 'data', 'account']) {
+    await page.click(`[data-settings-page=${section}]`); await check(`settings ${section}`); await page.click('[data-test=settings-back]');
+  }
+  await page.click('[data-test=settings] button[aria-label="Close"]');
   await openData(page, 'tests');
   await page.click('[data-test=tests-day]'); await check('test day setup');
   await page.click('[data-test=test-day-start]'); await check('warm-up');
@@ -3185,7 +3221,7 @@ test('look: four modes in the settings colour the whole app, the picture is only
   assert.equal(await picture(), 'home-night');
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('[data-test=page-picture]')).pointerEvents), 'none', 'the picture takes no taps');
 
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'look');
   for (const [mode, theme, scheme] of [['day', 'sky', 'light'], ['night', 'sky', 'dark'], ['red', 'redmoon', 'dark'], ['auto', 'sky', 'dark']]) {
     await page.click(`[data-sky-option=${mode}]`);
     assert.deepEqual(await root(), { theme, scheme }, mode);

@@ -20,7 +20,7 @@ Live-Demo: https://sprintlog-api.onrender.com/
 | --- | --- | --- | --- |
 | ![Überblick](docs/screenshots/overview.webp) | ![Fortschritt](docs/screenshots/progress.webp) | ![Kalender](docs/screenshots/calendar.webp) | ![Plan](docs/screenshots/plan.webp) |
 
-**Vier Stile, jeweils hell und dunkel** (Einstellungen -> Darstellung, "Auto" folgt dem System):
+**Vier Stile, jeweils hell und dunkel** (Einstellungen -> Aussehen, "Auto" folgt dem System):
 
 | Pitch Night | Clean Pro (hell) | Midnight Pro | Mono Athlete (hell) |
 | --- | --- | --- | --- |
