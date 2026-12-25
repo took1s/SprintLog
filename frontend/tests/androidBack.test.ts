@@ -22,6 +22,17 @@ test('schließt nur die oberste Ebene, wie Escape', () => {
   expect(escapes).toEqual([document.getElementById('b')]);
 });
 
+test('Übungskatalog offen: zurück zur «Тренировка», ein Fenster darüber geht zuerst zu', () => {
+  document.body.innerHTML = '<button data-back></button><div id="a" aria-modal="true"></div>';
+  let back = 0;
+  document.querySelector('[data-back]')!.addEventListener('click', () => { back += 1; });
+  handleBack();
+  expect([escapes.length, back]).toEqual([1, 0]);
+  document.getElementById('a')!.remove();
+  expect(handleBack()).toBe(true);
+  expect([escapes.length, back]).toEqual([1, 1]);
+});
+
 test('Fokus im Fenster: das Ereignis beginnt dort (Fenster mit eigenem Escape)', () => {
   document.body.innerHTML = '<div aria-modal="true"><input id="i"></div>';
   document.getElementById('i')!.focus();
@@ -34,15 +45,4 @@ test('nur die Android-App bekommt die Brücke', () => {
   platform = 'android';
   initAndroidBack();
   expect((window as Win).sprintlogBack).toBe(handleBack);
-});
-
-test('Unterseite offen: ihr Zurück-Knopf, aber erst nach den Fenstern', () => {
-  document.body.innerHTML = '<button data-back></button><div aria-modal="true"></div>';
-  const clicked = vi.fn();
-  document.querySelector('[data-back]')!.addEventListener('click', clicked);
-  expect(handleBack()).toBe(true);
-  expect(clicked).not.toHaveBeenCalled();
-  document.querySelector('[aria-modal]')!.remove();
-  expect(handleBack()).toBe(true);
-  expect(clicked).toHaveBeenCalledOnce();
 });

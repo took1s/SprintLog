@@ -9,47 +9,17 @@ import { dayName } from '@/i18n/content';
 import { useAppStore } from '@/stores/app';
 import { usePlannedStore } from '@/stores/planned';
 import { appearance, isSky } from '@/lib/theme';
-import { mdInfo } from '@/lib/matchDay';
-import { weekdayHints } from '@/lib/program';
-import { localDay } from '@/lib/wellness';
+import { headingSize, plainName, useTodaySession } from '@/lib/todaySession';
 
 const app = useAppStore();
-const { activeProgram, clockDate, coach, newcomer, nextPlanKicker, programInfo, session, sessionActive } = storeToRefs(app);
+const { activeProgram, coach, nextPlanKicker, programInfo, session, sessionActive } = storeToRefs(app);
 const { openPlanBuilder, openTraining, startProgramDay, startWorkout } = app;
 
-const today = computed(() => localDay(clockDate.value));
-const md = computed(() => mdInfo(today.value, activeProgram.value));
-/** Allererster Start: eine klare Aufforderung statt Tagesurteil. */
-const first = computed(() => newcomer.value && coach.value.kind === 'train');
-
 const planned = usePlannedStore();
-/** Heute ersetzt eine Einheit (meist vom Coach) den Plan-Tag: sie ist der Haupt-Knopf, der Plan-Tag rückt weiter. */
-const replacement = computed(() => (planned.replacementToday?.status === 'planned' ? planned.replacementToday : null));
+const { first, md, mdAdjust, mode, next, replacement, restInstead } = useTodaySession();
 const replacedDay = computed(() => (replacement.value && activeProgram.value ? programInfo.value?.todayDay ?? null : null));
-const next = computed(() => (!replacement.value && activeProgram.value && programInfo.value?.next ? programInfo.value.next : null));
-const mdAdjust = computed(() => (md.value && md.value.label !== 'MD' && md.value.volume < 1 ? Math.round((1 - md.value.volume) * 100) : 0));
-/**
- * Der Plan-Tag ist nur dann Überschrift und Haupt-Knopf, wenn er heute dran ist und der Coach heute Training sieht.
- * Ruhetag, Spieltag oder Mannschaftstraining: er steht ruhig als "Als Nächstes" da - sonst schreit der Bildschirm
- * "Trainieren!", während der Trainer "Ruhetag" sagt.
- */
-const nextIsToday = computed(() => {
-  const info = programInfo.value;
-  return !!next.value && (info?.nextBy !== 'weekday' || !info?.nextDate || localDay(info.nextDate) <= today.value);
-});
-/**
- * Der Coach sagt "Ruhetag", obwohl der Wochenplan heute Training vorsieht (Belastungssprung, heute schon trainiert):
- * Die Plan-Zeile erklärt das, statt mit "Heute laut Plan" zu widersprechen. Nur Text - am Plan ändert sich nichts.
- */
-const restInstead = computed(() => coach.value.kind === 'rest' && nextIsToday.value && programInfo.value?.nextBy === 'weekday');
-const nextPrimary = computed(() => nextIsToday.value && ['train', 'light', 'rehab'].includes(coach.value.kind));
 const showFocus = computed(() => !!md.value && md.value.label !== 'MD' && ['train', 'light'].includes(coach.value.kind));
 
-/** "Push (Fr, MD-2)" -> "Push": Wochentag und Spielphase stehen schon daneben. */
-const plainName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, (part) => (weekdayHints(part).length ? '' : part)) || name;
-
-type Mode = 'running' | 'replacement' | 'plan' | 'verdict';
-const mode = computed<Mode>(() => (sessionActive.value ? 'running' : replacement.value ? 'replacement' : nextPrimary.value ? 'plan' : 'verdict'));
 const heading = computed(() => {
   if (mode.value === 'running') return t('start.running');
   if (mode.value === 'replacement') return replacement.value!.title;
@@ -72,9 +42,6 @@ const details = computed(() => {
   }
   return first.value ? t('start.first.text') : coach.value.noPlan ? t('coach.noPlanToday') : t(`coach.kinds.${coach.value.kind}.text`);
 });
-/** Längstes Wort zählt: "Oberkörperkraft" braucht auf 320 px eine kleinere Schrift als "Тяга, руки и кор". */
-const longest = computed(() => Math.max(...heading.value.split(/[\s-]+/).map((w) => w.length)));
-const long = computed(() => heading.value.length > 30 || longest.value > 13);
 /** Boden unter dem Himmel ist immer dunkel - auch wenn die App am Tag hell ist. */
 const ground = computed(() => (isSky(appearance.value.theme) ? { 'data-theme': appearance.value.theme, 'data-scheme': 'dark' } : {}));
 </script>
@@ -84,7 +51,7 @@ const ground = computed(() => (isSky(appearance.value.theme) ? { 'data-theme': a
       <div class="home-sky">
           <slot name="backdrop" />
           <div class="home-sky-text">
-              <h1 id="today-title" class="today-title display" :class="{ 'is-long': long, 'is-giant': longest > 18 }" data-test="today-title">{{ heading }}</h1>
+              <h1 id="today-title" class="today-title display" :class="headingSize(heading)" data-test="today-title">{{ heading }}</h1>
               <p v-if="details" class="today-text" :data-test="mode === 'verdict' ? 'coach-text' : 'today-details'">{{ details }}</p>
               <p v-if="md && md.label !== 'MD'" class="today-md" :title="t(`md.focus.${md.focus}`)" data-test="today-md">{{ md.label }}<template v-if="showFocus"> · {{ t(`md.focus.${md.focus}`) }}</template></p>
           </div>
