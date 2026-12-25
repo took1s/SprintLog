@@ -957,7 +957,6 @@ export const en = {
     prompt: 'Weekly review {from}–{to}. Analyse my week briefly: what went well, what to fix (plan days, routines, load, pain). Then plan next week - change plan days, routines or extra sessions with cards where it helps.',
   },
   week: {
-    matchShort: 'Match',
     team: 'team training',
     aria: 'This week',
     training: 'Training day',
@@ -1351,11 +1350,12 @@ export const en = {
     scheme: 'Mode',
     schemes: { auto: 'Auto', light: 'Light', dark: 'Dark' },
     season: 'Season',
-    newLook: 'New look: the sky changes with the time of day. Try it? The current one stays under “Other themes”.',
+    newLook: 'New look: the gym picture changes with the time of day. Try it? The current one stays under “Other themes”.',
     tryLook: 'Turn on',
     look: 'Look',
     other: 'Other themes',
-    otherHint: 'Plain background, no sky',
+    otherHint: 'Plain background, no picture',
+    pictureNote: 'The picture on “Home” was made with AI.',
     modes: {
       auto: { name: 'Auto', description: 'Follows the time of day' },
       day: { name: 'Day', description: 'Always light' },

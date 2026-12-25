@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// Diese Woche auf einen Blick (Mo-So): ein Balken je Tag - voll = trainiert, halb = geplant, gold = Spiel, farbig = heute.
-// Datum, Mannschaftstraining, Zusatz-Einheiten und Routinen zeigt ein Tipp in der Zeile darunter.
+// Diese Woche auf einen Blick (Mo-So): Wochentag und Datum. Gefüllt = trainiert, Rand = geplant, Ball = Spiel, farbig = heute.
+// Mannschaftstraining, Zusatz-Einheiten und Routinen zeigt ein Tipp in der Zeile darunter.
 import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { intlLocale, t, tn } from '@/i18n';
+import AppIcon from '@/components/AppIcon.vue';
 import { useAppStore } from '@/stores/app';
 import { useRoutinesStore } from '@/stores/routines';
 import { usePlannedStore } from '@/stores/planned';
@@ -47,8 +48,9 @@ const selected = ref<string | null>(null);
 /** Zeile unter der Leiste nur für einen anderen Tag - heute erklärt die Tageskarte darunter schon alles. */
 const shown = computed(() => (selected.value && selected.value !== today.value ? days.value.find((d) => d.day === selected.value) ?? null : null));
 function pick(day: string) { selected.value = selected.value === day ? null : day; }
-/** Balken: was war oder kommt. Heute hat immer die eigene Farbe. */
-const bar = (d: (typeof days.value)[number]) => (d.isToday ? 'is-now' : d.match || d.kind === 'match' ? 'is-match' : d.sessions ? 'is-done' : !d.past && (d.kind === 'training' || d.extra || d.team) ? 'is-training' : '');
+const isMatch = (d: (typeof days.value)[number]) => d.match || d.kind === 'match';
+/** Kreis um das Datum: was war oder kommt. Heute hat immer die eigene Farbe. */
+const mark = (d: (typeof days.value)[number]) => (d.isToday ? 'is-now' : d.sessions ? 'is-done' : !d.past && (isMatch(d) || d.kind === 'training' || d.extra || d.team) ? 'is-training' : '');
 const name = (d: Date) => d.toLocaleDateString(intlLocale(), { weekday: 'short' }).replace('.', '').slice(0, 2);
 const longName = (d: Date) => d.toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -68,10 +70,8 @@ function describe(d: (typeof days.value)[number]): string {
       <div class="week-strip" role="group" :aria-label="t('week.aria')">
           <button v-for="d in days" :key="d.day" type="button" class="week-day" :class="{ 'is-today': d.isToday, 'is-past': d.past, 'is-selected': (selected ?? today) === d.day }"
                   :aria-pressed="(selected ?? today) === d.day" :aria-label="`${longName(d.date)}: ${describe(d)}`" :data-day="d.day" @click="pick(d.day)">
-              <span class="week-bar" :class="bar(d)" aria-hidden="true"></span>
               <span class="week-day-name" aria-hidden="true">{{ name(d.date) }}</span>
-              <!-- Nur das Spiel ist markiert; der Abstand dazu steht in Worten in der Zeile darunter -->
-              <span v-if="d.md === 'MD'" class="week-md" aria-hidden="true">{{ t('week.matchShort') }}</span>
+              <span class="week-date" :class="mark(d)" aria-hidden="true"><AppIcon v-if="isMatch(d)" name="match" class="h-5 w-5" /><template v-else>{{ d.date.getDate() }}</template></span>
           </button>
       </div>
       <transition name="swap" mode="out-in">

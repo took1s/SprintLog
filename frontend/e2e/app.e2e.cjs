@@ -1882,15 +1882,15 @@ test('frame on an iPhone with a notch: both bars stay put, their text stays read
 
   // Schlechtester Bildpunkt hinter den Beschriftungen gegen die Schriftfarbe (Leiste ohne ihren Inhalt fotografiert)
   const worst = async (bar, text) => {
-    // Die Schrift blendet beim Tab-Wechsel 0,2 s um (Start ist dunkel, die anderen Tabs hell): erst danach messen
+    // Die Schrift blendet beim Tab-Wechsel 0,2 s um: erst danach messen
     const color = await page.evaluate(async (sel) => {
       const el = document.querySelector(sel);
-      await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})));
+      await Promise.all([el, document.querySelector('.app-header')].flatMap((x) => x.getAnimations()).map((a) => a.finished.catch(() => {})));
       return getComputedStyle(el).color;
     }, text);
     const row = await box(bar);
     await page.evaluate((sel) => { document.querySelector(sel).style.visibility = 'hidden'; }, bar);
-    const png = (await page.screenshot({ clip: { x: 0, y: row.y + 2, width: 393, height: row.height - 4 } })).toString('base64');
+    const png = (await page.screenshot({ clip: { x: row.x, y: row.y + 2, width: row.width, height: row.height - 4 } })).toString('base64');
     await page.evaluate((sel) => { document.querySelector(sel).style.visibility = ''; }, bar);
     return lab.evaluate(async ([data, css]) => {
       const img = new Image();
@@ -1911,13 +1911,18 @@ test('frame on an iPhone with a notch: both bars stay put, their text stays read
     await page.evaluate(([t, s]) => localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: t, scheme: s, v: 3 })), [theme, scheme]);
     await page.reload();
     await page.waitForSelector('[data-test=start-panel]');
-    for (const [i, first] of ['.home-sky-text', '.frame-top > *', '.frame-top > *', '.frame-top > *'].entries()) {
+    for (const [i, first] of ['.home-text', '.frame-top > *', '.frame-top > *', '.frame-top > *'].entries()) {
       await page.locator('[data-test=main-tabs] [role=tab]').nth(i).tap();
       await page.waitForSelector(first);
       const at = await page.evaluate(() => window.scrollY);
       if (at) bad.push(`${theme} ${scheme} tab ${i}: opens scrolled by ${at}px`);
       const gap = (await page.locator(first).first().boundingBox()).y - (header.y + header.height);
-      if (Math.abs(gap - 24) > 1) bad.push(`${theme} ${scheme} tab ${i}: first text ${gap}px below the header`);
+      // «Главная» mit Bild: die Überschrift steht unter dem Motiv
+      if (i === 0 && theme !== 'matchday' ? gap < 100 : Math.abs(gap - 24) > 1) bad.push(`${theme} ${scheme} tab ${i}: first text ${gap}px below the header`);
+      if (i === 0) for (const text of ['.today-title', '.today-text']) { // Text auf dem auslaufenden Bild
+        const c = await worst(text, text);
+        if (c < 4.5) bad.push(`${theme} ${scheme} ${text} on the picture: ${c.toFixed(2)}`);
+      }
       // Auch kurze Seiten (neues Konto) sollen sich scrollen lassen
       await page.evaluate(() => { document.querySelector('.page').style.minHeight = '1800px'; });
       for (const y of [30, 90, 150, 210]) {
@@ -3103,7 +3108,7 @@ async function homeWithPlan(page, token, name) {
   await api('PUT', '/api/protein/pe-e2ehome01', token, { day, grams: 45, food: 'Shake', time: '09:00' });
 }
 
-test('Home: heading, main button, rings and the labelled week fit on the first screen of an iPhone, in ru and de, with long names', async () => {
+test('Home: heading, main button, the week with dates and three numbers fit on the first screen of an iPhone, in ru and de, with long names', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US' });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -3119,56 +3124,59 @@ test('Home: heading, main button, rings and the labelled week fit on the first s
     for (const lang of ['ru', 'de']) {
       await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
       await page.reload();
-      await page.waitForSelector('[data-ring=protein]');
-      await page.waitForSelector('[data-test=sky-scene]', { state: 'attached' });
+      await page.waitForSelector('[data-number=protein]');
+      await page.waitForSelector('[data-test=home-picture]', { state: 'attached' });
       cut.push(...await page.evaluate((where) => {
         const out = [];
         const nav = document.querySelector('[data-test=main-tabs]').getBoundingClientRect().top;
-        for (const sel of ['[data-test=today-title]', '.today-cta', '[data-test=home-rings]', '[data-test=week-strip] .week-day-name']) {
+        for (const sel of ['[data-test=today-title]', '.today-cta', '[data-test=home-numbers]', '[data-test=week-strip] .week-date']) {
           const r = document.querySelector(sel).getBoundingClientRect();
           if (r.top < 0 || r.bottom > nav) out.push(`${where}: ${sel} ends at ${Math.round(r.bottom)}, tab bar starts at ${Math.round(nav)}`);
         }
         const title = document.querySelector('[data-test=today-title]');
         if (title.scrollWidth > title.clientWidth) out.push(`${where}: heading cut off`);
-        // Mond und Sonne stehen unter dem Text, nie dahinter
-        const text = document.querySelector('.home-sky-text').getBoundingClientRect().bottom;
-        for (const orb of document.querySelectorAll('.sky-orb')) if (orb.getBoundingClientRect().top < text) out.push(`${where}: sun or moon behind the text`);
+        // Das Motiv (endet bei 72 % der Bildhöhe) wird nicht vom Text verdeckt
+        const pic = document.querySelector('[data-test=home-picture]').getBoundingClientRect();
+        const shown = Math.max(pic.height, pic.width * 1.25);
+        const motif = pic.bottom - shown * 0.28;
+        const text = document.querySelector('.home-text').getBoundingClientRect().top;
+        if (motif > text + 8) out.push(`${where}: picture ends at ${Math.round(motif)}, text starts at ${Math.round(text)}`);
         if (document.querySelectorAll('h1').length !== 1) out.push(`${where}: more than one main heading`);
         return out;
       }, `${device} ${lang}`));
     }
   }
   assert.deepEqual(cut, []);
-  // Ringe: Zahlen und derselbe Weg wie die bisherigen Zeilen
-  assert.equal(await page.textContent('[data-ring=routines] b'), '1/3');
-  await page.tap('[data-ring=routines]');
+  // Zahlen und derselbe Weg wie die bisherigen Zeilen
+  assert.equal(await page.textContent('[data-number=routines] b'), '1/3');
+  await page.tap('[data-number=routines]');
   await page.waitForSelector('[data-test=routine-today-steps]');
-  assert.equal((await api('GET', '/api/routines', token))[0].doneDates.length, 1, 'a tap on the ring changes no data');
-  await page.tap('[data-ring=protein]');
+  assert.equal((await api('GET', '/api/routines', token))[0].doneDates.length, 1, 'a tap on the number changes no data');
+  await page.tap('[data-number=protein]');
   await page.waitForSelector('[data-test=protein-today]');
   await page.locator('[data-test=main-tabs] [role=tab]').first().tap();
   await page.waitForTimeout(400);
   assert.equal(await page.evaluate(() => window.scrollY), 0, 'coming back does not jump to the routine again');
-  await page.tap('[data-ring=readiness]');
+  await page.tap('[data-number=readiness]');
   await page.waitForSelector('[data-wellness="sleep-4"]');
   assert.deepEqual(errors, []);
   await context.close();
 });
 
-test('look: four modes in the settings colour the whole app, the sky is only decoration', async () => {
+test('look: four modes in the settings colour the whole app, the picture is only decoration', async () => {
   const { page, errors, context } = await newPage();
   await page.clock.setFixedTime(new Date(2026, 11, 25, 12, 0));
   await register(page, `mode_${Date.now()}`);
   const root = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, scheme: document.documentElement.dataset.scheme }));
   assert.deepEqual(await root(), { theme: 'sky', scheme: 'light' }, 'auto at noon');
-  await page.waitForSelector('[data-test=sky-sun]', { state: 'attached' });
-  // Abends (zurück in der App): dunkel, Mond, Flutlicht
+  const picture = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-test=home-picture]'), '::before').backgroundImage.match(/home-(day|night)/)?.[1]);
+  assert.equal(await picture(), 'day');
+  // Abends (zurück in der App): dunkel, Nachtbild
   await page.clock.setFixedTime(new Date(2026, 11, 25, 20, 0));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await page.waitForSelector('[data-test=sky-moon]', { state: 'attached' });
-  assert.deepEqual(await root(), { theme: 'sky', scheme: 'dark' });
-  assert.equal(await page.getAttribute('[data-test=sky-lamp]', 'opacity'), '1');
-  assert.equal(await page.evaluate(() => { const r = document.querySelector('.sky-band').getBoundingClientRect(); return !!document.elementFromPoint(r.x + 40, r.y + 40)?.closest('.sky-scene'); }), false, 'the sky takes no taps');
+  await page.waitForFunction(() => document.documentElement.dataset.scheme === 'dark');
+  assert.equal(await picture(), 'night');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('[data-test=home-picture]')).pointerEvents), 'none', 'the picture takes no taps');
 
   await page.click('button[aria-label=Settings]');
   for (const [mode, theme, scheme] of [['day', 'sky', 'light'], ['night', 'sky', 'dark'], ['red', 'redmoon', 'dark'], ['auto', 'sky', 'dark']]) {
@@ -3176,48 +3184,74 @@ test('look: four modes in the settings colour the whole app, the sky is only dec
     assert.deepEqual(await root(), { theme, scheme }, mode);
     assert.equal(await page.getAttribute(`[data-sky-option=${mode}]`, 'aria-checked'), 'true');
   }
+  assert.match(await page.textContent('[data-test=picture-note]'), /made with AI/);
   await page.click('[data-sky-option=red]');
   await page.reload();
-  await page.waitForSelector('[data-test=sky-scene][data-mode=red]', { state: 'attached' });
+  await page.waitForSelector('[data-test=home-picture]', { state: 'attached' });
+  assert.equal(await picture(), 'night', 'the red moon tints the night picture');
   // Nur auf «Главная», und mit den anderen Themes gar nicht
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
-  assert.equal(await page.locator('[data-test=sky-scene]').count(), 0);
+  assert.equal(await page.locator('[data-test=home-picture]').count(), 0);
   await page.click('[data-test=main-tabs] [role=tab] >> nth=0');
-  // Bewegung reduzieren: Nebel steht
-  const fog = () => page.evaluate(() => document.querySelector('.sky-fog i').getAnimations().filter((a) => a.playState === 'running').length);
-  await page.waitForSelector('.sky-fog i', { state: 'attached' });
-  assert.equal(await fog(), 1);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  assert.equal(await fog(), 0);
+  // Ohne Netz: das Bild kommt aus dem Vorrat, auch das des anderen Modus
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const stored = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat().filter((u) => u.endsWith('.webp')));
+  assert.deepEqual(stored.map((u) => u.match(/home-\w+?(?=-)/)[0]).sort(), ['home-day', 'home-night']);
   assert.deepEqual(errors, []);
   assert.deepEqual(await page.evaluate(() => window.__cspViolations), []);
   await context.close();
 });
 
-test('look: people who already use the app keep their theme and are asked once; Home works without the sky', async () => {
+test('update: an unchanged picture comes from the old version\'s cache, a broken entry is fetched again', async () => {
+  const { page, context } = await newPage();
+  await register(page, `pic_${Date.now()}`);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  // Alte Version nachstellen: ihr Vorrat hat das Nachtbild (hier erkennbar markiert) und beim Tagbild versehentlich HTML
+  await page.evaluate(async () => {
+    const [name] = await caches.keys();
+    const urls = (await (await caches.open(name)).keys()).map((r) => r.url).filter((u) => u.endsWith('.webp'));
+    await (await navigator.serviceWorker.getRegistration()).unregister();
+    await caches.delete(name);
+    const old = await caches.open('sprintlog-old');
+    for (const u of urls) await old.put(u, u.includes('night') ? new Response('kept', { headers: { 'content-type': 'image/webp' } }) : new Response('<html>', { headers: { 'content-type': 'text/html' } }));
+  });
+  await page.reload();
+  await page.evaluate(() => navigator.serviceWorker.ready); // erst nach vollständigem Vorrat aktiv
+  const got = await page.evaluate(async () => {
+    const cache = await caches.open((await caches.keys()).find((k) => k !== 'sprintlog-old'));
+    const out = {};
+    for (const r of await cache.keys()) if (r.url.endsWith('.webp')) { const x = await cache.match(r); out[r.url.match(/home-(\w+?)-/)[1]] = [x.headers.get('content-type'), (await x.blob()).size]; }
+    return out;
+  });
+  assert.deepEqual(got.night, ['image/webp', 4], 'kept, not downloaded again');
+  assert.equal(got.day[0], 'image/webp');
+  assert.ok(got.day[1] > 10000, 'the broken entry was replaced');
+  await context.close();
+});
+
+test('look: people who already use the app keep their theme and are asked once; Home works without the picture', async () => {
   const { page, context } = await newPage();
   await register(page, `keep_${Date.now()}`);
   await page.evaluate(() => localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: 'matchday', scheme: 'dark', v: 2 })));
   await page.reload();
-  await page.waitForSelector('text=New look: the sky changes');
+  await page.waitForSelector('text=New look: the gym picture');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'matchday');
-  assert.equal(await page.locator('[data-test=sky-scene]').count(), 0);
+  assert.equal(await page.locator('[data-test=home-picture]').count(), 0);
   await page.reload();
   await page.waitForSelector('[data-test=start-panel]');
   await page.waitForTimeout(500);
-  assert.equal(await page.locator('text=New look: the sky changes').count(), 0, 'asked only once');
-  // Szene lässt sich nicht laden: der Rest von «Главная» funktioniert
+  assert.equal(await page.locator('text=New look: the gym picture').count(), 0, 'asked only once');
+  // Bild lässt sich nicht laden: der Rest von «Главная» funktioniert
   await context.close();
   // (ohne Service Worker, sonst käme die Datei aus seinem Vorrat)
   const brokenContext = await browser.newContext({ viewport: { width: 420, height: 900 }, locale: 'en-US', serviceWorkers: 'block' });
   const broken = { context: brokenContext, page: await brokenContext.newPage() };
   broken.page.setDefaultTimeout(8000);
   let refused = 0;
-  await broken.context.route(/SkyScene.*\.js/, (r) => { refused++; return r.abort(); });
+  await broken.context.route(/home-\w+-.*\.webp/, (r) => { refused++; return r.abort(); });
   await register(broken.page, `nosky_${Date.now()}`);
   await broken.page.waitForSelector('[data-test=start-panel]');
-  assert.ok(refused > 0, 'the scene was requested and refused');
-  assert.equal(await broken.page.locator('[data-test=sky-scene]').count(), 0);
+  assert.ok(refused > 0, 'the picture was requested and refused');
   await broken.page.click('[data-test=start-empty]');
   await broken.page.waitForSelector('[data-test=picker-search]');
   await broken.context.close();
