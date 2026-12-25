@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 // Start für Neulinge: Fragen je Sportart, passende Pläne, Abgleich der Sportart (offline, langsamer Server, zwei Geräte).
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { flushPromises, mount } from '@vue/test-utils';
-import templates from '../../SprintLog.Api/Data/program-templates.json';
 import { useAppStore } from '../src/stores/app';
 import { markNewcomer, useOnboardingStore } from '../src/stores/onboarding';
 import { useAthleteStore } from '../src/stores/athlete';
@@ -15,7 +16,8 @@ import TodayTodo from '../src/components/workout/TodayTodo.vue';
 import OnboardingSheet from '../src/components/OnboardingSheet.vue';
 import type { ProgramTemplate, Workout } from '../src/types';
 
-const TEMPLATES = templates as unknown as ProgramTemplate[];
+// Lesen statt importieren: im Docker-Image baut das Frontend ohne den Server-Ordner, ein Import bräche dort die Typprüfung
+const TEMPLATES = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../SprintLog.Api/Data/program-templates.json'), 'utf8')) as ProgramTemplate[];
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 type Call = { method: string; url: string; body: unknown };
 let calls: Call[];
