@@ -6,7 +6,7 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const PORT = 5199;
+const PORT = Number(process.env.E2E_PORT ?? 5199); // eigener Port: mehrere Läufe gleichzeitig möglich
 const BASE = `http://localhost:${PORT}`;
 let server;
 let browser;
@@ -1926,6 +1926,44 @@ test('routine ticks from a stale second device neither erase nor bring back tick
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await waitFor(async () => ((await done()).length === 2 ? true : null));
   assert.deepEqual(await done(), [day(-1), day(0)]);
+  assert.deepEqual(errors, []);
+});
+
+test('signing out offline keeps unsent changes for this account only and sends them after the next sign-in', async () => {
+  const { page, context, errors } = await newPage();
+  const name = `leaver_${Date.now()}`;
+  const token = await register(page, name);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  await api('PUT', '/api/routines/rt-e2eleaver', token, {
+    title: 'Leaver', kind: 'mobility', days: 127, timesPerDay: 1, times: [], startDate: today, endDate: null, reason: null,
+    steps: [{ name: 'Hip flexor', dose: null }], source: 'user', doneDates: [],
+  });
+  await page.reload();
+  await page.waitForSelector('[data-routine=rt-e2eleaver]');
+  await context.setOffline(true);
+  await page.click('[data-routine=rt-e2eleaver] [data-test=routine-check]');
+  await page.waitForSelector('[data-test=routines-today] >> text=All done for today');
+
+  // Warnung nennt die offene Änderung, obwohl keine Einheit wartet
+  await page.click('button[aria-label=Settings]');
+  await page.click('button:text-is("Log out")');
+  await page.waitForSelector('[role=alertdialog] >> text=1 change is not synced yet.');
+  await page.click('[role=alertdialog] button:text-is("Log out")');
+  await page.waitForSelector('#auth-user');
+  await context.setOffline(false);
+
+  // Jemand anderes meldet sich auf demselben Gerät an: sieht und sendet nichts davon
+  const other = await register(page, `guest_${Date.now()}`);
+  assert.equal(await page.locator('[data-routine=rt-e2eleaver]').count(), 0);
+  assert.deepEqual(await api('GET', '/api/routines', other), []);
+  await logoutViaSettings(page);
+
+  await page.fill('#auth-user', name);
+  await page.fill('#auth-pass', PASSWORD);
+  await page.click('button[type=submit]');
+  await waitFor(async () => (await api('GET', '/api/routines', token))[0].doneDates.length === 1);
+  await page.waitForSelector('[data-test=routines-today] >> text=All done for today');
   assert.deepEqual(errors, []);
 });
 
