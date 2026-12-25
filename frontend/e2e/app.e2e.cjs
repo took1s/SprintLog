@@ -1238,6 +1238,12 @@ test('AI coach: chat with context and history, errors with retry, plan from the 
   await page.click('[data-suggestion=today]');
   await page.waitForSelector('[data-role=assistant] >> text=Mock coach (en, quick)');
   assert.match(await page.innerText('[data-test=ai-remaining]'), /59 quick or 14 thorough/);
+  // Verbrauch in einfachen Worten; gründlich gilt nur für eine Frage
+  await page.click('[data-test=ai-remaining]');
+  await page.waitForSelector('[data-test=ai-usage-used] >> text=Used today: 1 of 60 points');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'ai-usage.png') });
+  await page.click('[data-test=ai-remaining]');
+  await page.waitForSelector('[data-test=ai-usage]', { state: 'detached' });
   await page.fill('[data-test=ai-input]', 'And tomorrow?');
   await page.keyboard.press('Enter');
   await page.waitForSelector('[data-role=assistant] >> text=History: 2 messages');
@@ -1318,6 +1324,7 @@ test('AI coach pro: athlete profile, thorough mode with proposal cards, AI analy
   await page.click('[data-test=ai-send]');
   await page.waitForSelector('[data-role=assistant] >> text=Mock coach (en, deep)');
   await page.waitForSelector('[data-role=assistant] >> text=Position: winger');
+  assert.equal(await page.getAttribute('[data-test=ai-mode-quick]', 'aria-checked'), 'true', 'thorough applies to one question only');
   assert.equal((await api('GET', '/api/goals', token)).length, 0, 'nothing saved before confirming');
   await page.click('[data-action=goal] [data-test=ai-action-apply]');
   await page.waitForSelector('[data-action=goal] >> text=Saved');
@@ -1381,6 +1388,7 @@ test('AI coach expert: edits the plan in chat with a day-by-day diff, retries a 
   await page.route('**/api/ai/ask', (route) => (calls++ === 0 ? route.abort('connectionreset') : route.continue()));
   await page.click('[data-test=coach-ask]');
   await page.waitForSelector('[data-test=ai-chat]');
+  await page.click('[data-test=ai-mode-deep]');
   await page.fill('[data-test=ai-input]', 'Change my plan and explain it long');
   await page.click('[data-test=ai-send]');
   await page.waitForSelector('[data-role=assistant] >> text=Mock coach (en, deep)');
@@ -1805,6 +1813,49 @@ test('Tabs: hold and slide across the main bar and the data bar, swipe between d
   assert.equal(await tp.getAttribute('[data-test=data-tabs] [aria-selected=true]', 'data-subtab'), 'overview');
   assert.deepEqual(terr, []);
   await touch.close();
+});
+
+test('Data bar on an iPhone with a notch: while scrolling, no card shows through the data bar or the tab bar, in every section', async () => {
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, locale: 'en-US' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const NOTCH = 59; // iPhone mit Dynamic Island, geöffnet vom Home-Bildschirm
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: NOTCH, bottom: 34 } });
+  await register(page, `notch_${Date.now()}`);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).paddingTop), `${NOTCH}px`, 'the notch is simulated');
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=3');
+  await page.waitForSelector('[data-test=data-tabs]');
+  // Auch kurze Abschnitte (neues Konto) sollen sich scrollen lassen
+  await page.evaluate(() => { document.querySelector('[data-test=data-content]').style.minHeight = '1600px'; });
+
+  const see = [];
+  for (const tab of await page.$$eval('[data-subtab]', (all) => all.map((b) => b.dataset.subtab))) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.tap(`[data-subtab=${tab}]`);
+    await page.waitForTimeout(600); // Übergang und Nachladen des Abschnitts
+    const start = await page.evaluate((notch) => document.querySelector('.data-tabs').getBoundingClientRect().top + window.scrollY - notch, NOTCH);
+    for (let past = 10; past <= 130; past += 20) {
+      await page.evaluate((y) => window.scrollTo(0, y), start + past);
+      await page.waitForTimeout(60);
+      const bar = await page.evaluate(() => { const r = document.querySelector('.data-tabs').getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+      assert.equal(Math.round(bar.top), NOTCH, `${tab}: the bar sticks below the notch`);
+      // Statusleiste + Leiste müssen mit und ohne Inhalt dahinter gleich aussehen
+      const clip = { x: 0, y: 0, width: 393, height: Math.floor(bar.bottom) };
+      const nav = await page.locator('[data-test=main-tabs]').boundingBox();
+      const navClip = { x: Math.ceil(nav.x + nav.height / 2), y: Math.ceil(nav.y) + 1, width: Math.floor(nav.width - nav.height), height: Math.floor(nav.height) - 3 }; // ohne die runden Enden
+      const shots = async () => [await page.screenshot({ clip }), await page.screenshot({ clip: navClip })];
+      const withCards = await shots();
+      await page.evaluate(() => { document.querySelector('[data-test=data-content]').style.visibility = 'hidden'; });
+      const without = await shots();
+      await page.evaluate(() => { document.querySelector('[data-test=data-content]').style.visibility = ''; });
+      ['data bar', 'tab bar'].forEach((name, i) => { if (!withCards[i].equals(without[i])) see.push(`${name}: ${tab} +${past}px`); });
+    }
+  }
+  assert.deepEqual(see, [], 'cards show through');
+  assert.deepEqual(errors, []);
+  await context.close();
 });
 
 test('Progress: trend list with search, picking an exercise, bodyweight reps, ranges', async () => {

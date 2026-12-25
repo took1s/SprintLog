@@ -72,7 +72,7 @@ onBeforeUnmount(() => { document.removeEventListener('focusin', onFocusIn); docu
   </header>
 
   <nav class="tabbar-wrap" :class="{ 'is-hidden': typing }" :aria-label="t('nav.main')">
-      <div ref="bar" class="tabbar glass-float scrub-bar" :class="{ 'is-scrubbing': scrub.dragging.value }" role="tablist" data-test="main-tabs">
+      <div ref="bar" class="tabbar scrub-bar" :class="{ 'is-scrubbing': scrub.dragging.value }" role="tablist" data-test="main-tabs">
           <span class="tab-indicator" :style="markerStyle" aria-hidden="true"></span>
           <button v-for="(x, i) in TABS" :key="x.key" type="button" role="tab" :aria-selected="tab === x.key" @click="select(x.key)"
                   class="tab-btn" :class="{ 'tab-active': shown === i }">

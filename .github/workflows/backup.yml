@@ -79,6 +79,7 @@ jobs:
       # Ein Backup, das nie zurückgespielt wurde, ist nur eine Hoffnung: verschlüsselte Datei entschlüsseln,
       # in eine leere PostgreSQL 17 einspielen und die Zeilenzahlen mit der Quelle vergleichen.
       - name: Restore test
+        id: restore
         if: steps.check.outputs.ready == 'true'
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
@@ -90,7 +91,7 @@ jobs:
               -o "$RUNNER_TEMP/restore/sprintlog.dump" -d "out/$FILE"
           docker run -d --name restore -e POSTGRES_PASSWORD=restore -v "$RUNNER_TEMP/restore:/in:ro" \
               -v "$PWD/.github/scripts:/s:ro" postgres:17-alpine > /dev/null
-          for i in $(seq 1 30); do docker exec restore pg_isready -U postgres -q && break; sleep 1; done
+          bash .github/scripts/wait_for_postgres.sh restore
           docker exec restore pg_restore -U postgres -d postgres --clean --if-exists --no-owner --no-privileges --exit-on-error /in/sprintlog.dump
           docker exec restore sh -c 'psql -U postgres -X -At -v ON_ERROR_STOP=1 -c "$(psql -U postgres -X -At -f /s/count_rows.sql)"' > "$RUNNER_TEMP/restored-counts.txt"
           last=$(docker exec restore psql -U postgres -X -At -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1 DESC LIMIT 1')
@@ -106,10 +107,12 @@ jobs:
           fi
           echo "::notice title=Restore test OK::$tables Tabellen, $rows Zeilen wiederhergestellt, Schema-Stand $last"
 
+      # Auch nach einem fehlgeschlagenen Restore-Test speichern: eine ungeprüfte Kopie ist besser als keine.
+      # Der Lauf bleibt rot, und der Name des Artefakts zeigt, dass die Kopie nicht geprüft ist.
       - uses: actions/upload-artifact@v7
-        if: steps.check.outputs.ready == 'true'
+        if: ${{ !cancelled() && steps.encrypt.outcome == 'success' }}
         with:
-          name: sprintlog-db-backup
+          name: sprintlog-db-backup${{ steps.restore.outcome != 'success' && '-ungeprueft' || '' }}
           path: out/*.gpg
           retention-days: 30
           if-no-files-found: error

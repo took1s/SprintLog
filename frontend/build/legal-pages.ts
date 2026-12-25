@@ -3,6 +3,7 @@
 
 import type { Plugin } from 'vite';
 import { LEGAL_DOCS, LEGAL_LOCALES, legalDoc, legalPath, type LegalDocId, type LegalLocale } from '../src/legal';
+import { OPERATOR, type Operator } from '../src/legal/operator';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const LANGUAGE = { de: 'Deutsch', en: 'English', ru: 'Русский' } as const;
@@ -16,7 +17,7 @@ export function renderLegalPage(id: LegalDocId, locale: LegalLocale): string {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(doc.title)} - SprintLog</title>
+${doc.draft ? '<meta name="robots" content="noindex">\n' : ''}<title>${esc(doc.title)} - SprintLog</title>
 <link rel="stylesheet" href="/legal.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
@@ -36,11 +37,21 @@ ${doc.draft ? `<p class="draft">${esc(doc.draft)}</p>\n` : ''}${doc.sections.map
 `;
 }
 
+/** Was vor der Veröffentlichung noch fehlt; null = alles ausgefüllt und freigegeben. */
+export function legalWarning(o: Operator = OPERATOR): string | null {
+  const missing = Object.entries(o).filter(([, v]) => v === null).map(([k]) => k);
+  if (!o.draft && !missing.length) return null;
+  return `Impressum und Datenschutz sind noch ein Entwurf (frontend/src/legal/operator.ts)${missing.length ? `, es fehlen: ${missing.join(', ')}` : ''}. Nutzer sehen den Entwurf-Hinweis.`;
+}
+
 export function legalPages(): Plugin {
   const pages = LEGAL_DOCS.flatMap((d) => LEGAL_LOCALES.map((l) => [legalPath(d, l), () => renderLegalPage(d, l)] as const));
   return {
     name: 'sprintlog-legal-pages',
     generateBundle() {
+      const warning = legalWarning();
+      // In GitHub Actions als gelber Hinweis am Lauf, damit ein Entwurf nicht unbemerkt ausgeliefert wird
+      if (warning) console.warn(process.env.GITHUB_ACTIONS ? `::warning title=Rechtstexte::${warning}` : warning);
       for (const [path, render] of pages) this.emitFile({ type: 'asset', fileName: path.slice(1), source: render() });
     },
     configureServer(server) {

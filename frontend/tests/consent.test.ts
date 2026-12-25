@@ -9,7 +9,7 @@ import { useConsentStore } from '../src/stores/consent';
 import { CONSENT_VERSION } from '../src/legal/version';
 import { LEGAL_DOCS, LEGAL_LOCALES, legalDoc } from '../src/legal';
 import { OPERATOR } from '../src/legal/operator';
-import { renderLegalPage } from '../build/legal-pages';
+import { legalWarning, renderLegalPage } from '../build/legal-pages';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 type Call = { method: string; url: string; body: unknown };
@@ -189,6 +189,19 @@ describe('Rechtstexte', () => {
   test('ohne Entwurf-Vermerk dürfen keine Angaben fehlen', () => {
     const missing = Object.values(OPERATOR).some((v) => v === null);
     expect(OPERATOR.draft || !missing).toBe(true);
+  });
+
+  test('ein Entwurf geht nicht unbemerkt raus: Hinweis auf jeder Seite, Warnung im Build', () => {
+    const open = { draft: true, name: null, address: null, email: null, region: null, logDays: null };
+    const full = { draft: false, name: 'N', address: 'A', email: 'E', region: 'R', logDays: '7' };
+    expect(legalWarning(open)).toContain('name, address, email');
+    expect(legalWarning({ ...full, email: null })).toContain('email');
+    expect(legalWarning({ ...full, draft: true })).not.toBeNull();
+    expect(legalWarning(full)).toBeNull();
+    for (const id of LEGAL_DOCS) for (const l of LEGAL_LOCALES) {
+      expect(renderLegalPage(id, l).includes('class="draft"')).toBe(OPERATOR.draft);
+      expect(renderLegalPage(id, l).includes('noindex')).toBe(OPERATOR.draft);
+    }
   });
 
   test('öffentliche Seiten kommen ohne Skript und Inline-Stil aus (CSP)', () => {
