@@ -2,12 +2,13 @@
 import { t, tn, locale, setLocale, SUPPORTED_LOCALES, LOCALE_NAMES } from '@/i18n';
 
 const TOGGLES = ['autoTimer', 'sound', 'duckMusic', 'countdown', 'vibration', 'wakeLock', 'showTechnique', 'rpePrompt', 'expertTerms', 'useRir', 'motivation', 'showProtein'] as const;
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useAppStore } from '@/stores/app';
 import AccountSecurity from '@/components/AccountSecurity.vue';
 import { formatDate } from '@/lib/format';
-import { appearance, activeScheme, inSeason, setScheme, setTheme, SCHEMES, THEMES, THEME_SWATCHES } from '@/lib/theme';
+import { appearance, activeScheme, inSeason, isSky, setScheme, setSkyMode, setTheme, skyModeOf, SCHEMES, OTHER_THEMES, THEME_SWATCHES } from '@/lib/theme';
+import type { SkyMode } from '@/lib/sky';
 import { APP_ICON_CHOICES, appIconChoice, appIconNative, resolveAppIcon, setAppIcon, type AppIconChoice } from '@/lib/appIcon';
 import { isNative } from '@/lib/native';
 import { useAiStore, type POSITIONS } from '@/stores/ai';
@@ -33,6 +34,11 @@ const leftoverDays = computed(() => !!((useAppStore().activeProgram?.matchDays ?
 const app = useAppStore();
 const { deleteAccount, failedCount, online, profile, settings, settingsOpen, syncing, unsentCount, user } = storeToRefs(app);
 const { confirmDeleteAccount, exportData, logout, syncAll } = app;
+
+// ---------- Aussehen ----------
+const SKY_MODES: readonly SkyMode[] = ['auto', 'day', 'night', 'red'];
+/** Aufgeklappt, wenn gerade eines davon aktiv ist - sonst fände man die eigene Wahl nicht. */
+const otherThemes = ref(!isSky(appearance.value.theme));
 
 // ---------- App-Icon ----------
 const ICON_SRC = { default: '/brand/icon.svg', halloween: '/brand/icon-halloween.svg' } as const;
@@ -93,8 +99,20 @@ const setRowTime = (row: ReminderRow, value: string) => { if (value) reminders.u
               </button>
 
               <h4 class="label-xs mb-3 text-accent">{{ t('appearance.title') }}</h4>
-              <div class="mb-3 grid grid-cols-2 gap-2" role="radiogroup" :aria-label="t('appearance.theme')">
-                  <button v-for="name in THEMES" :key="name" type="button" role="radio" :aria-checked="appearance.theme === name" @click="setTheme(name)" :data-theme-option="name"
+              <div class="mb-3 grid grid-cols-2 gap-2" role="radiogroup" :aria-label="t('appearance.look')">
+                  <button v-for="m in SKY_MODES" :key="m" type="button" role="radio" :aria-checked="skyModeOf(appearance) === m" :data-sky-option="m" @click="setSkyMode(m)"
+                          class="rounded-2xl border-2 p-2 text-left transition-colors" :class="skyModeOf(appearance) === m ? 'border-accent' : 'border-white/10 hover:border-white/20'">
+                      <span class="sky-swatch" :data-mode="m" aria-hidden="true"></span>
+                      <span class="mt-2 block px-1 text-sm font-bold text-white">{{ t(`appearance.modes.${m}.name`) }}</span>
+                      <span class="block px-1 pb-1 text-[11px] leading-tight text-slate-400">{{ t(`appearance.modes.${m}.description`) }}</span>
+                  </button>
+              </div>
+              <button type="button" class="mb-3 flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-left hover:border-white/20" :aria-expanded="otherThemes" data-test="other-themes" @click="otherThemes = !otherThemes">
+                  <span class="min-w-0 flex-1"><span class="block font-bold text-white">{{ t('appearance.other') }}</span><span class="block text-xs text-slate-400">{{ isSky(appearance.theme) ? t('appearance.otherHint') : t(`appearance.themes.${appearance.theme}.name`) }}</span></span>
+                  <svg class="h-3.5 w-3.5 flex-shrink-0 text-slate-400 transition-transform duration-200" :class="{ 'rotate-90': otherThemes }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>
+              </button>
+              <div v-if="otherThemes" class="mb-3 grid grid-cols-2 gap-2" role="radiogroup" :aria-label="t('appearance.theme')">
+                  <button v-for="name in OTHER_THEMES" :key="name" type="button" role="radio" :aria-checked="appearance.theme === name" @click="setTheme(name)" :data-theme-option="name"
                           class="rounded-2xl border-2 p-2 text-left transition-colors" :class="appearance.theme === name ? 'border-accent' : 'border-white/10 hover:border-white/20'">
                       <!-- Miniatur in den echten Farben des Themes (aktuelles Schema) -->
                       <span class="flex h-14 items-end gap-1.5 rounded-xl p-2" :style="{ background: THEME_SWATCHES[name][activeScheme][0] }" aria-hidden="true">
@@ -107,12 +125,13 @@ const setRowTime = (row: ReminderRow, value: string) => { if (value) reminders.u
                       <span class="block px-1 pb-1 text-[11px] leading-tight text-slate-400">{{ t(`appearance.themes.${name}.description`) }}</span>
                   </button>
               </div>
-              <div class="mb-6 flex gap-1 rounded-xl bg-white/5 p-1" role="radiogroup" :aria-label="t('appearance.scheme')">
+              <!-- Hell/Dunkel gehört zu den anderen Themes; mit Himmel bestimmt es der Modus -->
+              <div v-if="otherThemes && !isSky(appearance.theme)" class="flex gap-1 rounded-xl bg-white/5 p-1" role="radiogroup" :aria-label="t('appearance.scheme')">
                   <button v-for="scheme in SCHEMES" :key="scheme" type="button" role="radio" :aria-checked="appearance.scheme === scheme" @click="setScheme(scheme)"
                           class="flex-1 rounded-lg py-2 text-xs font-bold transition-colors" :class="appearance.scheme === scheme ? 'bg-surface text-white shadow-sm' : 'text-slate-400'">{{ t(`appearance.schemes.${scheme}`) }}</button>
               </div>
 
-              <h4 class="label-xs mb-3 text-accent">{{ t('appearance.icon.title') }}</h4>
+              <h4 class="label-xs mb-3 mt-6 text-accent">{{ t('appearance.icon.title') }}</h4>
               <div class="mb-2 grid grid-cols-3 gap-2" role="radiogroup" :aria-label="t('appearance.icon.title')">
                   <button v-for="c in APP_ICON_CHOICES" :key="c" type="button" role="radio" :aria-checked="appIconChoice === c" @click="pickIcon(c)" :data-icon-option="c"
                           class="flex min-h-[2.75rem] flex-col items-center gap-2 rounded-2xl border-2 px-2 py-3 transition-colors" :class="appIconChoice === c ? 'border-accent' : 'border-white/10 hover:border-white/20'">

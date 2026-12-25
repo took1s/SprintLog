@@ -6,8 +6,16 @@
 import { ref, watch } from 'vue';
 import { Keys, readJson, writeJson } from './storage';
 import { syncStatusBar } from './native';
+import { skyState, type SkyMode } from './sky';
 
-export const THEMES = ['matchday', 'pitch', 'clean', 'midnight', 'mono', 'striker', 'halloween'] as const;
+/**
+ * Hauptauswahl sind vier Modi (Auto, Tag, Nacht, Roter Mond) mit dem lebenden Himmel auf «Главная». Gespeichert werden sie
+ * als Theme + Schema: sky+auto, sky+light, sky+dark, redmoon - so bleibt das Format des Speichers gleich.
+ * Die übrigen Themes stehen unter "Andere Themes" und haben einen schlichten Hintergrund.
+ */
+export const SKY_THEMES = ['sky', 'redmoon'] as const;
+export const OTHER_THEMES = ['matchday', 'pitch', 'clean', 'midnight', 'mono', 'striker', 'halloween'] as const;
+export const THEMES = [...SKY_THEMES, ...OTHER_THEMES] as const;
 export type ThemeName = (typeof THEMES)[number];
 export const SCHEMES = ['auto', 'light', 'dark'] as const;
 export type SchemePreference = (typeof SCHEMES)[number];
@@ -15,14 +23,16 @@ export type SchemePreference = (typeof SCHEMES)[number];
 export interface Appearance { theme: ThemeName; scheme: SchemePreference }
 
 export const APPEARANCE_KEY = 'sprintlog:appearance';
-export const DEFAULT_APPEARANCE: Appearance = Object.freeze({ theme: 'matchday', scheme: 'auto' });
-/** Version der gespeicherten Auswahl: 2 = Matchday ist Standard (vorher Pitch Night). */
-export const APPEARANCE_VERSION = 2;
-/** Vorheriges Standard-Theme - in den Einstellungen und über die Hinweis-Meldung zurückholbar. */
-export const PREVIOUS_DEFAULT_THEME: ThemeName = 'pitch';
+export const DEFAULT_APPEARANCE: Appearance = Object.freeze({ theme: 'sky', scheme: 'auto' });
+/** Version der gespeicherten Auswahl: 3 = der Himmel ist Standard für neue Nutzer (2: Matchday, 1: Pitch Night). */
+export const APPEARANCE_VERSION = 3;
+/** Standard aus der Zeit vor Version 2: Wer nie gewählt hat, sah dieses Theme. */
+const FIRST_DEFAULT_THEME: ThemeName = 'pitch';
 
 /** Vorschaufarben für die Auswahl in den Einstellungen (gleich wie in themes.css: Hintergrund, Karte, Akzent). */
 export const THEME_SWATCHES: Record<ThemeName, Record<'light' | 'dark', [string, string, string]>> = {
+  sky: { dark: ['#060d24', '#101c40', '#f3f7ff'], light: ['#e9f1fb', '#ffffff', '#0a1638'] },
+  redmoon: { dark: ['#080305', '#1e0c11', '#ff4a3f'], light: ['#080305', '#1e0c11', '#ff4a3f'] },
   matchday: { dark: ['#0b0c0c', '#181919', '#c8f248'], light: ['#f2f2ee', '#ffffff', '#c8f248'] },
   pitch: { dark: ['#0e1311', '#161d1a', '#c6ff3d'], light: ['#f1f4ed', '#ffffff', '#c6ff3d'] },
   clean: { dark: ['#11110f', '#1c1b18', '#ff6a33'], light: ['#f6f5f2', '#ffffff', '#e84810'] },
@@ -61,34 +71,49 @@ export function resolveScheme(preference: SchemePreference, systemDark = media?.
   return preference === 'auto' ? (systemDark ? 'dark' : 'light') : preference;
 }
 
+export const isSky = (theme: ThemeName): boolean => (SKY_THEMES as readonly string[]).includes(theme);
+
+/** Gewählter Himmels-Modus; null bei den Themes ohne Himmel. */
+export function skyModeOf({ theme, scheme }: Appearance): SkyMode | null {
+  if (theme === 'redmoon') return 'red';
+  if (theme !== 'sky') return null;
+  return scheme === 'light' ? 'day' : scheme === 'dark' ? 'night' : 'auto';
+}
+
+/** Hell oder dunkel für die ganze App: mit Himmel nach dem Himmel (Auto = Tageszeit), sonst nach System/Wahl. */
+export function schemeOf(a: Appearance, now = new Date()): 'light' | 'dark' {
+  const mode = skyModeOf(a);
+  return mode ? (skyState(mode, now).light ? 'light' : 'dark') : resolveScheme(a.scheme);
+}
+
 type StoredAppearance = Partial<Appearance> & { v?: number };
 
 /**
- * Einmalige Umstellung auf das neue Standard-Theme: Wer Pitch Night hatte (gespeichert aus der Zeit, als es Standard war)
- * oder nie etwas gewählt hat, bekommt Matchday. Wer bewusst ein anderes Theme gewählt hat, behält es.
- * `migrated` meldet, dass umgestellt wurde (die App bietet dann einmal "Zurück zum alten Look" an).
+ * Neuer Standard nur für neue Nutzer. Wer die App schon benutzt, behält genau das, was er sieht; `offer` meldet, dass die
+ * App ihm den neuen Look einmal anbieten soll (App.vue) - umgestellt wird erst, wenn er zustimmt.
  */
-export function migrateAppearance(stored: StoredAppearance | null): { value: Appearance; migrated: boolean } {
-  const value = sanitizeAppearance(stored);
-  if ((stored?.v ?? 1) >= APPEARANCE_VERSION) return { value, migrated: false };
-  const wasDefault = !stored?.theme || stored.theme === PREVIOUS_DEFAULT_THEME;
-  return wasDefault ? { value: { ...value, theme: DEFAULT_APPEARANCE.theme }, migrated: true } : { value, migrated: false };
+export function migrateAppearance(stored: StoredAppearance | null, knownUser: boolean): { value: Appearance; offer: boolean } {
+  if (!stored) return knownUser ? { value: { theme: FIRST_DEFAULT_THEME, scheme: 'auto' }, offer: true } : { value: DEFAULT_APPEARANCE, offer: false };
+  if ((stored.v ?? 1) >= APPEARANCE_VERSION) return { value: sanitizeAppearance(stored), offer: false };
+  const value = sanitizeAppearance({ ...stored, theme: stored.theme ?? FIRST_DEFAULT_THEME });
+  return { value, offer: knownUser && !isSky(value.theme) };
 }
 
 const stored = readJson<StoredAppearance>(APPEARANCE_KEY);
-const initial = migrateAppearance(stored);
-export const appearance = ref<Appearance>(initial.value);
-/**
- * Auf diesem Gerät gerade umgestellt und schon einmal angemeldet gewesen (also kein neuer Nutzer):
- * Die App zeigt einmal eine Meldung mit "Alter Look" (App.vue).
- */
-export const themeMigrated = ref(initial.migrated && readJson(Keys.user) != null);
+const initial = migrateAppearance(stored, readJson(Keys.user) != null);
+export const appearance = ref<Appearance>({ ...initial.value });
+/** Bisheriger Nutzer, der den neuen Look noch nicht kennt: einmal anbieten. */
+export const newLookOffer = ref(initial.offer);
 if ((stored?.v ?? 1) < APPEARANCE_VERSION) writeJson(APPEARANCE_KEY, { ...initial.value, v: APPEARANCE_VERSION });
+
+/** Uhr für Himmel und Auto-Modus: eine Quelle, damit Schriftfarbe und Himmel gleichzeitig wechseln. */
+export const skyClock = ref(new Date());
 /** Aufgelöstes Schema (für Komponenten, z. B. Diagrammfarben neu zeichnen). */
-export const activeScheme = ref<'light' | 'dark'>(resolveScheme(appearance.value.scheme));
+export const activeScheme = ref<'light' | 'dark'>(schemeOf(appearance.value));
 
 export function applyAppearance(next: Appearance = appearance.value, root: HTMLElement | null = typeof document === 'undefined' ? null : document.documentElement): void {
-  const scheme = resolveScheme(next.scheme);
+  skyClock.value = new Date();
+  const scheme = schemeOf(next, skyClock.value);
   activeScheme.value = scheme;
   void syncStatusBar(scheme);
   if (!root) return;
@@ -107,11 +132,23 @@ export function initAppearance(): void {
   if (started) return;
   started = true;
   media?.addEventListener?.('change', () => { if (appearance.value.scheme === 'auto') applyAppearance(); });
+  // Einmal pro Minute und beim Zurückkehren in die App - im Hintergrund steht die Uhr
+  const tick = () => {
+    if (document.visibilityState === 'hidden') return;
+    skyClock.value = new Date();
+    if (schemeOf(appearance.value, skyClock.value) !== activeScheme.value) applyAppearance();
+  };
+  window.setInterval(tick, 60_000);
+  document.addEventListener('visibilitychange', tick);
   watch(appearance, (value) => { writeJson(APPEARANCE_KEY, { ...value, v: APPEARANCE_VERSION }); applyAppearance(value); }, { deep: true });
 }
 
 export function setTheme(theme: ThemeName): void { appearance.value = { ...appearance.value, theme }; }
 export function setScheme(scheme: SchemePreference): void { appearance.value = { ...appearance.value, scheme }; }
+
+export function setSkyMode(mode: SkyMode): void {
+  appearance.value = mode === 'red' ? { ...appearance.value, theme: 'redmoon' } : { theme: 'sky', scheme: mode === 'day' ? 'light' : mode === 'night' ? 'dark' : 'auto' };
+}
 
 /** Aktueller Wert eines Farb-Tokens als CSS-Farbe (für Canvas-Diagramme, die keine CSS-Variablen kennen). */
 export function tokenColor(name: string, alpha = 1, root: HTMLElement | null = typeof document === 'undefined' ? null : document.documentElement): string {

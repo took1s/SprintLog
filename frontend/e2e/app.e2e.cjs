@@ -1181,8 +1181,8 @@ test('today follows the weekday, coach replaces the plan day (no double day), pa
   await page.waitForSelector('[data-test=start-panel]');
 
   // Heute laut Wochentag (nicht stur der erste Tag der Reihe)
-  await page.waitForSelector('[data-test=start-plan] >> text=Day today');
-  assert.equal((await page.textContent('[data-test=plan-kicker]')).trim(), 'Today in your plan');
+  await page.waitForSelector('[data-test=today-title] >> text="Day today"'); // Wochentag in Klammern steht nicht in der Überschrift
+  await page.waitForSelector('[data-test=start-plan].today-cta');
 
   // Coach ersetzt den heutigen Plan-Tag: Karte sagt "ersetzt", kein Doppeltag; nach dem Übernehmen Bestätigung + Kalender
   await page.click('[data-test=coach-ask]');
@@ -1202,10 +1202,11 @@ test('today follows the weekday, coach replaces the plan day (no double day), pa
 
   // Start: die Ersatz-Einheit ist der Haupt-Knopf; "Plan-Tag wiederherstellen" macht es rückgängig
   await page.click('nav >> text=HOME');
-  await page.waitForSelector('[data-test=start-replacement] >> text=Lighter legs');
+  await page.waitForSelector('[data-test=start-replacement]');
+  await page.waitForSelector('[data-test=today-title] >> text=Lighter legs');
   assert.equal(await page.locator('[data-test=start-plan]').count(), 0);
   await page.click('[data-test=replacement-undo]');
-  await page.waitForSelector('[data-test=start-plan] >> text=Day today');
+  await page.waitForSelector('[data-test=today-title] >> text="Day today"');
 
   // Schmerz an der Übung: Chip -> Skala -> gespeichert, im Verlauf sichtbar
   await page.click('[data-test=start-plan]');
@@ -1741,6 +1742,7 @@ test('Neon Striker theme: selectable in settings, decor behind content, shot onl
   const { page, errors, context } = await newPage();
   await register(page, `st_${Date.now()}`);
   await page.click('button[aria-label=Settings]');
+  await page.click('[data-test=other-themes]');
   await page.click('[data-theme-option=striker]');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'striker');
   await page.keyboard.press('Escape');
@@ -2945,7 +2947,7 @@ test('no cut-off words: section title, tab bars and chart labels fit on every ph
   page.setDefaultTimeout(8000);
   const token = await register(page, `fit_${Date.now()}`);
   await api('POST', '/api/workouts', token, { clientId: crypto.randomUUID(), date: new Date(Date.now() - 3600_000).toISOString(), workoutType: 'Gym', durationSeconds: 3600, sessionRpe: 7, sets: [{ exerciseId: 1, setNumber: 1, weight: 60, reps: 8 }] });
-  const THEMES = ['matchday', 'pitch', 'clean', 'midnight', 'mono', 'striker', 'halloween'];
+  const THEMES = ['sky', 'redmoon', 'matchday', 'pitch', 'clean', 'midnight', 'mono', 'striker', 'halloween'];
   const cut = new Set();
   for (const lang of ['ru', 'de', 'en']) {
     await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
@@ -3015,6 +3017,137 @@ test('accessibility basics on the main screens (names, labels, unique ids, tap t
   assert.deepEqual(errors, []);
 });
 
+/** Bisheriger Nutzer mit Plan heute, Routine und Eiweiß - für die Prüfungen der «Главная». */
+async function homeWithPlan(page, token, name) {
+  const wd = (new Date().getDay() + 6) % 7;
+  const plan = await api('POST', '/api/programs', token, { name: 'Plan', goal: 'Strength', weeks: 6, days: [{ name, exercises: [{ exerciseId: 1, sets: 3, repsMin: 5, repsMax: 5 }] }] });
+  await api('POST', `/api/programs/${plan.id}/activate`, token);
+  await api('PUT', `/api/programs/${plan.id}/schedule`, token, { trainingDays: 1 << wd, matchDays: 0 });
+  const day = new Date().toLocaleDateString('sv');
+  await api('PUT', '/api/routines/rt-e2ehome01', token, { title: 'Hip stretch', kind: 'mobility', days: 127, timesPerDay: 3, times: [], startDate: day, endDate: null, reason: null, steps: [{ name: 'Hip flexor', dose: null }], source: 'user', doneDates: [day] });
+  await api('PUT', '/api/protein/pe-e2ehome01', token, { day, grams: 45, food: 'Shake', time: '09:00' });
+}
+
+test('Home: heading, main button, rings and the labelled week fit on the first screen of an iPhone, in ru and de, with long names', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const cdp = await context.newCDPSession(page);
+  const token = await register(page, `sky_${Date.now()}`);
+  await homeWithPlan(page, token, 'Oberkörper Zugbewegungen und Rumpfstabilität');
+  const cut = [];
+  for (const [device, height, insets] of [['home screen app', 844, { top: 59, bottom: 34 }], ['Safari', 664, { top: 0, bottom: 0 }]]) {
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await page.setViewportSize({ width: 390, height });
+    for (const lang of ['ru', 'de']) {
+      await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
+      await page.reload();
+      await page.waitForSelector('[data-ring=protein]');
+      await page.waitForSelector('[data-test=sky-scene]', { state: 'attached' });
+      cut.push(...await page.evaluate((where) => {
+        const out = [];
+        const nav = document.querySelector('[data-test=main-tabs]').getBoundingClientRect().top;
+        for (const sel of ['[data-test=today-title]', '.today-cta', '[data-test=home-rings]', '[data-test=week-strip] .week-day-name']) {
+          const r = document.querySelector(sel).getBoundingClientRect();
+          if (r.top < 0 || r.bottom > nav) out.push(`${where}: ${sel} ends at ${Math.round(r.bottom)}, tab bar starts at ${Math.round(nav)}`);
+        }
+        const title = document.querySelector('[data-test=today-title]');
+        if (title.scrollWidth > title.clientWidth) out.push(`${where}: heading cut off`);
+        // Mond und Sonne stehen unter dem Text, nie dahinter
+        const text = document.querySelector('.home-sky-text').getBoundingClientRect().bottom;
+        for (const orb of document.querySelectorAll('.sky-orb')) if (orb.getBoundingClientRect().top < text) out.push(`${where}: sun or moon behind the text`);
+        if (document.querySelectorAll('h1').length !== 1) out.push(`${where}: more than one main heading`);
+        return out;
+      }, `${device} ${lang}`));
+    }
+  }
+  assert.deepEqual(cut, []);
+  // Ringe: Zahlen und derselbe Weg wie die bisherigen Zeilen
+  assert.equal(await page.textContent('[data-ring=routines] b'), '1/3');
+  await page.tap('[data-ring=routines]');
+  await page.waitForSelector('[data-test=routine-today-steps]');
+  assert.equal((await api('GET', '/api/routines', token))[0].doneDates.length, 1, 'a tap on the ring changes no data');
+  await page.tap('[data-ring=protein]');
+  await page.waitForSelector('[data-test=protein-today]');
+  await page.locator('[data-test=main-tabs] [role=tab]').first().tap();
+  await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => window.scrollY), 0, 'coming back does not jump to the routine again');
+  await page.tap('[data-ring=readiness]');
+  await page.waitForSelector('[data-wellness="sleep-4"]');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('look: four modes in the settings colour the whole app, the sky is only decoration', async () => {
+  const { page, errors, context } = await newPage();
+  await page.clock.setFixedTime(new Date(2026, 11, 25, 12, 0));
+  await register(page, `mode_${Date.now()}`);
+  const root = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, scheme: document.documentElement.dataset.scheme }));
+  assert.deepEqual(await root(), { theme: 'sky', scheme: 'light' }, 'auto at noon');
+  await page.waitForSelector('[data-test=sky-sun]', { state: 'attached' });
+  // Abends (zurück in der App): dunkel, Mond, Flutlicht
+  await page.clock.setFixedTime(new Date(2026, 11, 25, 20, 0));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForSelector('[data-test=sky-moon]', { state: 'attached' });
+  assert.deepEqual(await root(), { theme: 'sky', scheme: 'dark' });
+  assert.equal(await page.getAttribute('[data-test=sky-lamp]', 'opacity'), '1');
+  assert.equal(await page.evaluate(() => { const r = document.querySelector('.sky-band').getBoundingClientRect(); return !!document.elementFromPoint(r.x + 40, r.y + 40)?.closest('.sky-scene'); }), false, 'the sky takes no taps');
+
+  await page.click('button[aria-label=Settings]');
+  for (const [mode, theme, scheme] of [['day', 'sky', 'light'], ['night', 'sky', 'dark'], ['red', 'redmoon', 'dark'], ['auto', 'sky', 'dark']]) {
+    await page.click(`[data-sky-option=${mode}]`);
+    assert.deepEqual(await root(), { theme, scheme }, mode);
+    assert.equal(await page.getAttribute(`[data-sky-option=${mode}]`, 'aria-checked'), 'true');
+  }
+  await page.click('[data-sky-option=red]');
+  await page.reload();
+  await page.waitForSelector('[data-test=sky-scene][data-mode=red]', { state: 'attached' });
+  // Nur auf «Главная», und mit den anderen Themes gar nicht
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  assert.equal(await page.locator('[data-test=sky-scene]').count(), 0);
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=0');
+  // Bewegung reduzieren: Nebel steht
+  const fog = () => page.evaluate(() => document.querySelector('.sky-fog i').getAnimations().filter((a) => a.playState === 'running').length);
+  await page.waitForSelector('.sky-fog i', { state: 'attached' });
+  assert.equal(await fog(), 1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await fog(), 0);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(await page.evaluate(() => window.__cspViolations), []);
+  await context.close();
+});
+
+test('look: people who already use the app keep their theme and are asked once; Home works without the sky', async () => {
+  const { page, context } = await newPage();
+  await register(page, `keep_${Date.now()}`);
+  await page.evaluate(() => localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: 'matchday', scheme: 'dark', v: 2 })));
+  await page.reload();
+  await page.waitForSelector('text=New look: the sky changes');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'matchday');
+  assert.equal(await page.locator('[data-test=sky-scene]').count(), 0);
+  await page.reload();
+  await page.waitForSelector('[data-test=start-panel]');
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('text=New look: the sky changes').count(), 0, 'asked only once');
+  // Szene lässt sich nicht laden: der Rest von «Главная» funktioniert
+  await context.close();
+  // (ohne Service Worker, sonst käme die Datei aus seinem Vorrat)
+  const brokenContext = await browser.newContext({ viewport: { width: 420, height: 900 }, locale: 'en-US', serviceWorkers: 'block' });
+  const broken = { context: brokenContext, page: await brokenContext.newPage() };
+  broken.page.setDefaultTimeout(8000);
+  let refused = 0;
+  await broken.context.route(/SkyScene.*\.js/, (r) => { refused++; return r.abort(); });
+  await register(broken.page, `nosky_${Date.now()}`);
+  await broken.page.waitForSelector('[data-test=start-panel]');
+  assert.ok(refused > 0, 'the scene was requested and refused');
+  assert.equal(await broken.page.locator('[data-test=sky-scene]').count(), 0);
+  await broken.page.click('[data-test=start-empty]');
+  await broken.page.waitForSelector('[data-test=picker-search]');
+  await broken.context.close();
+});
+
 test('match-day periodization: MD phase on the start screen and lighter plan day before the match', async () => {
   const { page, errors } = await newPage();
   const token = await register(page, `md_${Date.now()}`);
@@ -3025,7 +3158,7 @@ test('match-day periodization: MD phase on the start screen and lighter plan day
   await page.reload();
   await page.waitForSelector('[data-test=today-md]');
   assert.match(await page.textContent('[data-test=today-md]'), /^MD-1/);
-  assert.match(await page.textContent('[data-test=start-plan]'), /MD-1: −40% sets/);
+  assert.match(await page.textContent('[data-test=today-details]'), /MD-1: −40% sets/);
   await page.click('[data-test=start-plan]');
   await page.waitForSelector('[data-test=session-md]');
   assert.equal((await page.textContent('[data-test=session-md]')).trim(), 'MD-1');

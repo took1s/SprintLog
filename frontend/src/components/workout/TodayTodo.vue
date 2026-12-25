@@ -8,6 +8,7 @@ import { useAppStore } from '@/stores/app';
 import { useAthleteStore } from '@/stores/athlete';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { useHealthStore } from '@/stores/health';
+import { useProteinVisible } from '@/stores/proteinVisible';
 import AppIcon from '../AppIcon.vue';
 import TeamIcon from '../TeamIcon.vue';
 
@@ -26,7 +27,7 @@ const proteinPct = computed(() => (protein.value.target ? Math.min(100, Math.rou
 const { football } = storeToRefs(useOnboardingStore());
 /** Der erste Testtag ergibt erst Sinn, wenn jemand ein paar Mal trainiert hat. */
 const FIRST_TESTS_AFTER = 3;
-const showProtein = computed(() => app.settings.showProtein || athlete.proteinEntries.some((e) => e.pending !== 'delete') || athlete.daily.some((d) => (d.proteinG ?? 0) > 0));
+const showProtein = useProteinVisible();
 const testsDue = computed(() => football.value && (due.value.state === 'due' || due.value.state === 'overdue' || (due.value.state === 'none' && app.allWorkouts.length >= FIRST_TESTS_AFTER)));
 const watch = computed(() => health.offers[0] ?? null);
 const any = computed(() => showProtein.value || matchDue.value || teamDue.value || testsDue.value || !!testDay.value || !!watch.value);

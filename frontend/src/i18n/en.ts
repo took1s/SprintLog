@@ -1322,6 +1322,8 @@ export const en = {
     daysOption: { one: '{n} time', other: '{n} times' },
   },
   start: {
+    begin: 'Start',
+    rings: { protein: 'Protein', checkIn: 'log how you feel' },
     first: { title: 'Ready for your first workout?', text: 'Pick exercises and tick off sets. You can choose a plan now or later.', cta: 'Start first workout', plan: 'Choose a plan' },
     area: 'Where you train', running: 'Workout in progress', resume: 'Continue',
     todayList: 'Today',
@@ -1343,8 +1345,17 @@ export const en = {
     scheme: 'Mode',
     schemes: { auto: 'Auto', light: 'Light', dark: 'Dark' },
     season: 'Season',
-    newLook: 'New look: calmer and closer to iOS. The old one stays under Settings → Appearance.',
-    oldLook: 'Old look',
+    newLook: 'New look: the sky changes with the time of day. Try it? The current one stays under “Other themes”.',
+    tryLook: 'Turn on',
+    look: 'Look',
+    other: 'Other themes',
+    otherHint: 'Plain background, no sky',
+    modes: {
+      auto: { name: 'Auto', description: 'Follows the time of day' },
+      day: { name: 'Day', description: 'Always light' },
+      night: { name: 'Night', description: 'Always dark' },
+      red: { name: 'Red moon', description: 'Dark and red' },
+    },
     icon: {
       title: 'App icon',
       auto: 'Automatic',
@@ -1355,6 +1366,8 @@ export const en = {
       webHint: 'On the iPhone home screen: remove SprintLog and add it again via Share → Add to Home Screen - it then gets the chosen icon. In the app from TestFlight it switches by itself.',
     },
     themes: {
+      sky: { name: 'Auto', description: 'Follows the time of day' },
+      redmoon: { name: 'Red moon', description: 'Dark and red' },
       matchday: { name: 'Matchday', description: 'Calm and native - system font, lime only where it matters' },
       pitch: { name: 'Pitch Night', description: 'The previous look - scoreboard type, lime accent' },
       clean: { name: 'Clean Pro', description: 'Calm and bright, orange accent' },

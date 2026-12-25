@@ -4,17 +4,18 @@
 // damit sie nicht über der Tastatur klebt.
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import { storeToRefs } from 'pinia';
-import { t } from '@/i18n';
+import { intlLocale, t } from '@/i18n';
 import { useAppStore } from '@/stores/app';
 import { useAiStore } from '@/stores/ai';
 import { tap } from '@/lib/native';
 import { useScrub } from '@/lib/scrub';
+import { appearance, isSky } from '@/lib/theme';
 import AppIcon from '@/components/AppIcon.vue';
 
 const app = useAppStore();
 const ai = useAiStore();
 onMounted(() => { if (!ai.status) void ai.loadStatus(); });
-const { online, sessionActive, shownUnsent, syncState, syncing, tab } = storeToRefs(app);
+const { clockDate, online, sessionActive, shownUnsent, syncState, syncing, tab } = storeToRefs(app);
 const { openSettings, syncAll } = app;
 
 // Reihenfolge = Position des gleitenden Markers
@@ -24,6 +25,11 @@ const TABS = [
 ] as const;
 const index = computed(() => Math.max(0, TABS.findIndex((x) => x.key === tab.value)));
 const title = computed(() => t(TABS[index.value]!.label));
+/** «Главная» hat ihre Überschrift auf dem Himmel (TodayHero) - im Kopf steht dort nur das Datum. */
+const home = computed(() => tab.value === 'Home');
+const dateLabel = computed(() => clockDate.value.toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long' }));
+/** Über dem dunklen Boden von «Главная» ist auch die Leiste dunkel. */
+const barTheme = computed(() => (home.value && isSky(appearance.value.theme) ? { 'data-theme': appearance.value.theme, 'data-scheme': 'dark' } : {}));
 function select(key: (typeof TABS)[number]['key']) {
   if (tab.value === key) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } // erneut antippen = nach oben (wie iOS)
   tap();
@@ -48,8 +54,9 @@ onBeforeUnmount(() => { document.removeEventListener('focusin', onFocusIn); docu
 </script>
 
 <template>
-  <header class="app-header">
-      <h1 class="app-title display" :class="{ 'is-long': title.length > 7 }" data-test="app-title">{{ title }}</h1>
+  <header class="app-header" :class="{ 'is-home': home }">
+      <p v-if="home" class="today-date" data-test="app-title"><span data-test="today-date">{{ dateLabel }}</span></p>
+      <h1 v-else class="app-title display" :class="{ 'is-long': title.length > 7 }" data-test="app-title">{{ title }}</h1>
       <div class="flex flex-shrink-0 items-center gap-2">
           <!-- Synchron: ein ruhiger Punkt. Offen/offline/Fehler: Text unter dem Titel, damit dieser ganz lesbar bleibt - Antippen sendet sofort. -->
           <component :is="shownUnsent ? 'button' : 'span'" :type="shownUnsent ? 'button' : undefined"
@@ -70,7 +77,7 @@ onBeforeUnmount(() => { document.removeEventListener('focusin', onFocusIn); docu
       </div>
   </header>
 
-  <nav class="tabbar-wrap" :class="{ 'is-hidden': typing }" :aria-label="t('nav.main')">
+  <nav class="tabbar-wrap" v-bind="barTheme" :class="{ 'is-hidden': typing }" :aria-label="t('nav.main')">
       <div ref="bar" class="tabbar scrub-bar" :class="{ 'is-scrubbing': scrub.dragging.value }" role="tablist" data-test="main-tabs">
           <span class="tab-indicator" :style="markerStyle" aria-hidden="true"></span>
           <button v-for="(x, i) in TABS" :key="x.key" type="button" role="tab" :aria-selected="tab === x.key" @click="select(x.key)"

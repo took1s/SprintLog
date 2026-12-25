@@ -1329,6 +1329,8 @@ export const ru: Messages = {
     daysOption: { one: '{n} раз', few: '{n} раза', many: '{n} раз', other: '{n} раза' },
   },
   start: {
+    begin: 'Начать',
+    rings: { protein: 'Белок', checkIn: 'отметь самочувствие' },
     first: { title: 'Готов к первой тренировке?', text: 'Выбери упражнения и отмечай подходы. План можно взять сейчас или позже.', cta: 'Начать первую тренировку', plan: 'Выбрать план' },
     area: 'Где тренируешься', running: 'Тренировка идёт', resume: 'Продолжить',
     todayList: 'Сегодня',
@@ -1350,8 +1352,17 @@ export const ru: Messages = {
     scheme: 'Режим',
     schemes: { auto: 'Авто', light: 'Светлый', dark: 'Тёмный' },
     season: 'Сезон',
-    newLook: 'Новый вид: спокойнее и ближе к iOS. Прежний остаётся в Настройки → Оформление.',
-    oldLook: 'Вернуть',
+    newLook: 'Новый вид: небо меняется со временем дня. Попробуешь? Прежний останется в «Других темах».',
+    tryLook: 'Включить',
+    look: 'Вид',
+    other: 'Другие темы',
+    otherHint: 'Простой фон, без неба',
+    modes: {
+      auto: { name: 'Авто', description: 'По времени суток' },
+      day: { name: 'День', description: 'Всегда светло' },
+      night: { name: 'Ночь', description: 'Всегда темно' },
+      red: { name: 'Красная луна', description: 'Тёмный, красный' },
+    },
     icon: {
       title: 'Значок приложения',
       auto: 'Авто',
@@ -1362,6 +1373,8 @@ export const ru: Messages = {
       webHint: 'На экране «Домой» iPhone: удали SprintLog и добавь заново через «Поделиться» → «На экран Домой» - тогда появится выбранный значок. В приложении из TestFlight он меняется сам.',
     },
     themes: {
+      sky: { name: 'Авто', description: 'По времени суток' },
+      redmoon: { name: 'Красная луна', description: 'Тёмный, красный' },
       matchday: { name: 'Matchday', description: 'Спокойный и нативный - системный шрифт, лайм только для главного' },
       pitch: { name: 'Pitch Night', description: 'Прежний вид - шрифт как на табло, лаймовый акцент' },
       clean: { name: 'Clean Pro', description: 'Спокойный и светлый, оранжевый акцент' },
