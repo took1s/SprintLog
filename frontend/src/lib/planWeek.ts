@@ -1,7 +1,6 @@
-// Woche im Bereich «План»: was an jedem Tag war oder ansteht und wie hoch sein Balken ist. Reine Funktionen (getestet).
-// Höhe = Arbeitssätze: die einzige Größe, die geplante UND eingetragene Einheiten gemeinsam haben. Belastung (RPE × Minuten)
-// gibt es erst nach dem Training. Wo Sätze nichts sagen (Spiel, Mannschaft, langer Lauf), ist der Balken fest gleich hoch -
-// geschätzt wird nichts.
+// Woche im Bereich «План»: was an jedem Tag war oder ansteht. Reine Funktionen (getestet).
+// Umfang = Arbeitssätze: die einzige Größe, die geplante UND eingetragene Einheiten gemeinsam haben. Wo Sätze nichts sagen
+// (Spiel, Mannschaft, langer Lauf), steht null - geschätzt wird nichts.
 import { isWorkingSet, trackingOf } from './analytics';
 import { indexByDay } from './calendar';
 import { adjustForMd, mdInfo, type MdLabel } from './matchDay';
@@ -21,29 +20,21 @@ export type WeekEvent =
   | { kind: 'plan'; day: ProgramDay | null; exercises: EffectivePrescription[]; sets: number | null; lighter: { label: MdLabel; pct: number } | null; open: boolean }
   | { kind: 'extra'; item: PlannedWorkout; sets: number | null; open: boolean };
 
-export type BarTone = 'rest' | 'done' | 'planned' | 'missed';
+export type DayTone = 'rest' | 'done' | 'planned' | 'missed';
 
 export interface PlanWeekDay {
   day: string;
   date: Date;
   isToday: boolean;
   past: boolean;
-  tone: BarTone;
-  /** Zeichen über dem Balken: Spiel vor Mannschaft vor "mehr als ein Termin". */
+  tone: DayTone;
+  /** Zeichen in der Kachel: Spiel vor Mannschaft vor "mehr als ein Termin". */
   mark: 'match' | 'team' | 'more' | null;
   /** Wichtigstes zuerst; leer = Ruhetag. */
   events: WeekEvent[];
   /** Arbeitssätze des Tages; null = kein Training oder in Sätzen nicht messbar. */
   sets: number | null;
-  /** Balkenhöhe 0-1. */
-  height: number;
 }
-
-export const REST_HEIGHT = 0.05;
-/** Training ohne vergleichbare Zahl: immer gleich hoch. */
-export const PLAIN_HEIGHT = 0.6;
-/** Auch eine sehr kurze Einheit bleibt deutlich über dem Ruhetag. */
-export const MIN_HEIGHT = 0.2;
 
 /** Ein 40-Minuten-Lauf ist "1 Satz": ab dieser Dauer (s) sagt die Satzzahl nichts mehr. */
 const LONG_SET = 300;
@@ -117,7 +108,7 @@ export function planWeek(i: PlanWeekInput): PlanWeekDay[] {
   /** Vor dem Start des Plans gab es ihn nicht - dort ist nichts "verpasst". */
   const since = program?.startedAt ? localDay(new Date(program.startedAt)) : '';
 
-  const week = days.map((day): PlanWeekDay => {
+  return days.map((day): PlanWeekDay => {
     const date = parseDay(day);
     const wd = weekdayOf(date);
     const open = day >= today;
@@ -156,18 +147,20 @@ export function planWeek(i: PlanWeekInput): PlanWeekDay[] {
     if (isTeamDay(schedule, wd) && !has('Team')) events.push({ kind: 'team', sets: null, open });
 
     const known = events.map((e) => e.sets).filter((n): n is number => n != null);
-    const tone: BarTone = !events.length ? 'rest'
+    const tone: DayTone = !events.length ? 'rest'
       : done.length || events.some((e) => e.kind === 'extra' && e.item.status === 'done') ? 'done'
       : open ? 'planned' : 'missed';
     const mark = kind === 'match' || has('Match') ? 'match' : has('Team') || events.some((e) => e.kind === 'team') ? 'team' : events.length > 1 ? 'more' : null;
-    return { day, date, mark, isToday: day === today, past: day < today, tone, events, sets: known.length ? known.reduce((a, b) => a + b, 0) : null, height: 0 };
+    return { day, date, mark, isToday: day === today, past: day < today, tone, events, sets: known.length ? known.reduce((a, b) => a + b, 0) : null };
   });
-
-  const max = Math.max(1, ...week.map((d) => d.sets ?? 0));
-  for (const d of week) d.height = !d.events.length ? REST_HEIGHT : d.sets == null ? PLAIN_HEIGHT : Math.max(MIN_HEIGHT, d.sets / max);
-  return week;
 }
 
 /** Status eines vergangenen, nicht eingetragenen Termins (nur für Anzeige). */
 export const isMissed = (e: WeekEvent, day: Pick<PlanWeekDay, 'day' | 'past'>, today: string): boolean =>
   day.past && e.kind !== 'logged' && !(e.kind === 'extra' && displayStatus(e.item, today) === 'done');
+
+/** Trainings der Woche: erledigt von allen, die eingetragen sind oder im Plan stehen. Spiele und Mannschaft zählen nicht mit. */
+export function weekProgress(week: readonly PlanWeekDay[]): { done: number; total: number } {
+  const events = week.flatMap((d) => d.events).filter((e) => e.kind === 'plan' || e.kind === 'extra' || (e.kind === 'logged' && e.workout.workoutType !== 'Match' && e.workout.workoutType !== 'Team'));
+  return { done: events.filter((e) => e.kind === 'logged' || (e.kind === 'extra' && e.item.status === 'done')).length, total: events.length };
+}

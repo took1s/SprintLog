@@ -2,7 +2,7 @@
 import { ref } from 'vue';
 
 export type SessionPicture = 'press' | 'pull' | 'legs' | 'core' | 'field' | 'general';
-export type PictureName = 'home' | SessionPicture;
+export type PictureName = 'home' | 'plan' | SessionPicture;
 
 /** Wie viele Bilder gerade auf der Seite stehen (PagePicture zählt mit). */
 export const pictures = ref(0);
