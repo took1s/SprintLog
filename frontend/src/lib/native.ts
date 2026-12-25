@@ -40,14 +40,15 @@ let access: string | null = null;
 let refresh: string | null = null;
 let loading: Promise<void> | null = null;
 
-const preferences = () => import('@capacitor/preferences').then((m) => m.Preferences);
+// Modul statt Plugin zurückgeben: ein Promise darf nie direkt mit einem Capacitor-Plugin enden (siehe nativePlugin.ts).
+const preferences = () => import('@capacitor/preferences');
 
 /** Einmal beim Start: Tokens aus dem App-Speicher lesen (vor dem ersten API-Aufruf abwarten). */
 export function loadNativeSession(): Promise<void> {
   if (!isNative()) return Promise.resolve();
   loading ??= (async () => {
     try {
-      const prefs = await preferences();
+      const { Preferences: prefs } = await preferences();
       access = (await prefs.get({ key: ACCESS_KEY })).value;
       refresh = (await prefs.get({ key: REFRESH_KEY })).value;
     } catch { /* ohne Speicher: neu anmelden */ }
@@ -63,7 +64,7 @@ export const nativeSession = {
     access = nextAccess;
     refresh = nextRefresh;
     try {
-      const prefs = await preferences();
+      const { Preferences: prefs } = await preferences();
       await prefs.set({ key: ACCESS_KEY, value: nextAccess });
       await prefs.set({ key: REFRESH_KEY, value: nextRefresh });
     } catch { /* bleibt bis zum Neustart im Speicher */ }
@@ -73,7 +74,7 @@ export const nativeSession = {
     refresh = null;
     if (!isNative()) return;
     try {
-      const prefs = await preferences();
+      const { Preferences: prefs } = await preferences();
       await prefs.remove({ key: ACCESS_KEY });
       await prefs.remove({ key: REFRESH_KEY });
     } catch { /* ignore */ }
