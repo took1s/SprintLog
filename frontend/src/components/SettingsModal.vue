@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useAppStore } from '@/stores/app';
 import AccountSecurity from '@/components/AccountSecurity.vue';
+import PrivacySettings from '@/components/PrivacySettings.vue';
 import { formatDate } from '@/lib/format';
 import { appearance, activeScheme, inSeason, setScheme, setTheme, SCHEMES, THEMES, THEME_SWATCHES } from '@/lib/theme';
 import { APP_ICON_CHOICES, appIconChoice, appIconNative, resolveAppIcon, setAppIcon, type AppIconChoice } from '@/lib/appIcon';
@@ -191,6 +192,7 @@ const setRowTime = (row: ReminderRow, value: string) => { if (value) reminders.u
               </button>
 
               <AccountSecurity />
+              <PrivacySettings />
 
               <h4 class="label-xs mb-3 text-accent">{{ t('settings.account') }}</h4>
               <button @click="logout" class="mb-3 w-full rounded-xl border border-white/10 bg-white/5 py-3 text-tiny font-bold caps tracking-widest text-slate-300 hover:text-white">{{ t('settings.logout') }}</button>

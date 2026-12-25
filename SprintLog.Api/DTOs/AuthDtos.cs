@@ -1,5 +1,6 @@
 using System.Net.Mail;
 using System.Text.RegularExpressions;
+using SprintLog.Api.Endpoints;
 using SprintLog.Api.Infrastructure;
 
 namespace SprintLog.Api.DTOs;
@@ -16,14 +17,16 @@ public static class PasswordRules
         .AddIf(password is { Length: > MaxLength }, field, $"Password must not exceed {MaxLength} characters.");
 }
 
-public record RegisterRequest(string? Username, string? Password)
+/// <param name="HealthConsent">Fassung des Einwilligungstextes, der bei der Registrierung angekreuzt wurde (ältere Apps: null).</param>
+public record RegisterRequest(string? Username, string? Password, string? HealthConsent = null)
 {
     public const int MinPasswordLength = PasswordRules.MinLength;
     private static readonly Regex UsernamePattern = new("^[A-Za-z0-9_.-]{3,32}$", RegexOptions.Compiled);
 
     public ValidationErrors Validate() => PasswordRules.Check(new ValidationErrors()
         .AddIf(string.IsNullOrWhiteSpace(Username) || !UsernamePattern.IsMatch(Username.Trim()),
-            "username", "Username must be 3-32 characters: letters, digits, '_', '.', '-'."), Password);
+            "username", "Username must be 3-32 characters: letters, digits, '_', '.', '-'.")
+        .AddIf(HealthConsent is not null && !ConsentEndpoints.IsValidVersion(HealthConsent), "healthConsent", "Unknown version."), Password);
 }
 
 public record DeleteAccountRequest(string? Password);

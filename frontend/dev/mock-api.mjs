@@ -179,7 +179,7 @@ async function readBody(req) {
 }
 
 function addUser(username, password) {
-  const user = { id: db.nextUserId++, username, password, createdAt: new Date().toISOString() };
+  const user = { id: db.nextUserId++, username, password, createdAt: new Date().toISOString(), consents: { health: null, ai: null } };
   db.users.push(user);
   return user;
 }
@@ -246,7 +246,7 @@ async function handleApi(req, res, url) {
   const tooShort = (pw) => !pw || pw.length < 8;
 
   if (method === 'POST' && (path === '/api/auth/register' || path === '/api/auth/login')) {
-    const { username = '', password = '' } = await readBody(req);
+    const { username = '', password = '', healthConsent = null } = await readBody(req);
     if (path.endsWith('register')) {
       const errors = {};
       if (!/^[A-Za-z0-9_.-]{3,32}$/.test(username.trim())) errors.username = ["Username must be 3-32 characters: letters, digits, '_', '.', '-'."];
@@ -254,6 +254,7 @@ async function handleApi(req, res, url) {
       if (Object.keys(errors).length) return problem(res, 400, 'One or more validation errors occurred.', errors);
       if (findUser(username)) return problem(res, 409, 'Username is already taken.');
       const u = addUser(username.trim(), password);
+      if (healthConsent) u.consents.health = { version: healthConsent, grantedAt: new Date().toISOString() };
       return signIn(req, res, 201, u, { recoveryCodes: regenerateCodes(u) });
     }
     const u = findUser(username);
@@ -503,6 +504,15 @@ async function handleApi(req, res, url) {
     return problem(res, 404, 'Not Found');
   }
 
+  // ---------- Einwilligungen (wie /api/profile/consents) ----------
+  if (method === 'GET' && path === '/api/profile/consents') return json(res, 200, user.consents);
+  const consentKind = /^\/api\/profile\/consents\/(health|ai)$/.exec(path)?.[1];
+  if (method === 'PUT' && consentKind) {
+    const { version, granted } = await readBody(req);
+    user.consents[consentKind] = granted ? { version, grantedAt: new Date().toISOString() } : null;
+    return json(res, 200, user.consents);
+  }
+
   if (path.startsWith('/api/ai/')) {
     const limit = 60;
     const costs = { quick: 1, deep: 4, plan: 6, analysis: 6 };
@@ -511,6 +521,7 @@ async function handleApi(req, res, url) {
     const quota = () => json(res, 429, { title: 'ai_quota', status: 429, code: 'ai_quota' });
     if (method === 'GET' && path === '/api/ai/status') return json(res, 200, { enabled: process.env.MOCK_AI !== '0', remaining: Math.max(0, limit - used), dailyLimit: limit, costs });
     if (process.env.MOCK_AI === '0') return json(res, 503, { title: 'ai_disabled', status: 503, code: 'ai_disabled' });
+    if (!user.consents.ai) return json(res, 403, { title: 'ai_consent', status: 403, code: 'ai_consent' });
     const body = await readBody(req);
     const profile = db.athlete?.[user.id];
     if (method === 'POST' && path === '/api/ai/ask') {
@@ -967,6 +978,8 @@ function serveStatic(res, url) {
 // ---------- Demo-Daten ----------
 function seedDemo() {
   const user = addUser('demo', 'demo-password');
+  const version = /CONSENT_VERSION = '([^']+)'/.exec(readFileSync(new URL('../src/legal/version.ts', import.meta.url), 'utf8'))[1];
+  for (const kind of ['health', 'ai']) user.consents[kind] = { version, grantedAt: new Date().toISOString() };
   user.createdAt = new Date(Date.now() - 80 * 86400_000).toISOString();
   const plan = [
     { type: 'Gym', sets: [[1, 70, 8], [1, 72.5, 8], [1, 75, 6], [44, 55, 10], [44, 55, 10], [69, 10, 12], [9, 30, 10]] },

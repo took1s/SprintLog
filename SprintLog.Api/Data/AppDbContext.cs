@@ -29,6 +29,7 @@ public class AppDbContext : DbContext
     public DbSet<FitnessTest> FitnessTests => Set<FitnessTest>();
     public DbSet<DailyLog> DailyLogs => Set<DailyLog>();
     public DbSet<ProteinEntry> ProteinEntries => Set<ProteinEntry>();
+    public DbSet<UserConsent> UserConsents => Set<UserConsent>();
     public DbSet<PlannedWorkout> PlannedWorkouts => Set<PlannedWorkout>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -197,6 +198,14 @@ public class AppDbContext : DbContext
             e.ToTable("DailyLogs");
             e.HasIndex(d => new { d.UserId, d.Day }).IsUnique();
             e.HasOne<User>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserConsent>(e =>
+        {
+            e.HasIndex(c => new { c.UserId, c.Kind });
+            e.Property(c => c.Kind).HasMaxLength(16);
+            e.Property(c => c.Version).HasMaxLength(20);
+            e.HasOne<User>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ProteinEntry>(e =>

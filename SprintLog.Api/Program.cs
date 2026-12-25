@@ -270,7 +270,7 @@ app.UseStaticFiles(new StaticFileOptions
     {
         // Service Worker und HTML nie cachen, damit Updates sofort ankommen.
         var path = ctx.File.Name;
-        if (path is "sw.js" or "index.html" or "manifest.json")
+        if (path is "sw.js" or "manifest.json" || path.EndsWith(".html", StringComparison.Ordinal))
             ctx.Context.Response.Headers.CacheControl = "no-cache";
     }
 });
@@ -298,6 +298,7 @@ app.MapAthleteEndpoints();
 app.MapMonitoringEndpoints();
 app.MapAiEndpoints();
 app.MapProfileEndpoints();
+app.MapConsentEndpoints();
 app.MapMemoryEndpoints();
 
 var monitoring = app.Services.GetRequiredService<MonitoringOptions>();
