@@ -320,46 +320,8 @@
 /* ---------- Segmentleisten zum Durchziehen (lib/scrub.ts) ---------- */
 /* Horizontal gehört die Geste der Leiste, vertikal darf die Seite weiter scrollen; kein iOS-Textmenü beim Halten */
 .scrub-bar, .scrub-bar * { touch-action: pan-y pinch-zoom; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.scrub-bar.is-scrubbing .tab-indicator, .scrub-bar.is-scrubbing .data-tab-marker { transition: none; scale: 1.03 1.06; }
-.scrub-bar.is-scrubbing .tab-btn, .scrub-bar.is-scrubbing .data-tab { transition-duration: 0.08s; }
-
-/* Datenbereich: Leiste klebt oben (unter der Notch), Hintergrund erst wenn sie klebt */
-/* Messmarke direkt über der Leiste, um die Notch nach oben versetzt: die Leiste klebt unter der Notch, nicht am Bildschirmrand */
-.data-tabs-sentinel { position: relative; top: calc(-1 * env(safe-area-inset-top, 0px)); height: 1px; }
-.data-tabs {
-  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30;
-  margin: 0 -1rem 1.5rem; padding: 0.5rem;
-  /* Kein Übergang: beim schnellen Scrollen wäre die Leiste sonst kurz durchsichtig */
-}
-@media (min-width: 640px) { .data-tabs { margin-left: -2rem; margin-right: -2rem; padding-left: 2rem; padding-right: 2rem; } }
-.data-tabs.is-stuck {
-  /* Fast deckend statt Blur: billig zu zeichnen beim Scrollen, und kein Inhalt scheint durch die Beschriftung */
-  background: rgb(var(--c-bg));
-  /* Streifen unter der Notch mit abdecken, damit dort kein Inhalt durchscheint */
-  box-shadow: 0 calc(-1 * env(safe-area-inset-top, 0px)) 0 0 rgb(var(--c-bg)), 0 10px 24px -18px rgb(0 0 0 / 0.6);
-}
-.data-tabbar {
-  position: relative; display: grid; padding: 4px; border-radius: var(--r-xl);
-  background: rgb(var(--c-well) / 0.08); border: var(--border-w) solid rgb(var(--c-fg) / 0.06);
-}
-.data-tab-marker {
-  position: absolute; top: 4px; bottom: 4px; left: 4px; border-radius: calc(var(--r-xl) - 4px);
-  background: rgb(var(--c-accent) / 0.16); box-shadow: inset 0 0 0 1.5px rgb(var(--accent-ring) / 0.75);
-  transition: transform 0.24s var(--ease-out);
-}
-.data-tab {
-  position: relative; display: flex; min-height: 3.25rem; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  padding: 6px 1px; border-radius: calc(var(--r-xl) - 4px); color: rgb(var(--c-subtle));
-  transition: color 0.2s ease;
-}
-.data-tab:hover { color: rgb(var(--c-fg)); }
-.data-tab svg { transition: transform 0.24s var(--ease-out); }
-.data-tab-active, .data-tab-active:hover { color: rgb(var(--c-accent-text)); }
-.data-tab-active svg { transform: translateY(-1px) scale(1.08); }
-.data-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(9.5px, 2.6vw, 11px); font-weight: 600; letter-spacing: -0.02em; }
-/* Kleinste iPhones (320 pt): jeder Pixel für die Wörter, sonst steht dort "Прогре..." */
-@media (max-width: 350px) { .data-tabs { padding-left: 1px; padding-right: 1px; } .data-tab { padding-left: 0; padding-right: 0; } .data-tab-label { letter-spacing: -0.045em; } }
-.data-tab:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: -2px; }
+.scrub-bar.is-scrubbing .tab-indicator { transition: none; scale: 1.03 1.06; }
+.scrub-bar.is-scrubbing .tab-btn { transition-duration: 0.08s; }
 
 /* ---------- Training: Studio, KI, Übungs-Eigenschaften ---------- */
 .workout-chip {
@@ -985,11 +947,6 @@
 /* Inhalt: seitlich wischen wechselt den Abschnitt (waagrechte Scroller behalten ihre Geste) */
 .swipe-nav, .swipe-nav * { touch-action: pan-y pinch-zoom; }
 .swipe-nav .overflow-x-auto, .swipe-nav .overflow-x-auto * { touch-action: manipulation; }
-.dnext-enter-active, .dprev-enter-active { transition: opacity 0.18s ease, transform 0.22s var(--ease-out); }
-.dnext-leave-active, .dprev-leave-active { transition: opacity 0.09s ease; }
-.dnext-enter-from { opacity: 0; transform: translate3d(18px, 0, 0); }
-.dprev-enter-from { opacity: 0; transform: translate3d(-18px, 0, 0); }
-.dnext-leave-to, .dprev-leave-to { opacity: 0; }
 
 /* ---------- Theme "Neon Striker" (eigene Gestaltung): Speedlines, Mittelkreis, ein Schuss pro Sitzung ---------- */
 /* Überschriften leicht schräg = Tempo (Oswald hat keinen Kursivschnitt; Skew statt synthetischer Kursive) */
@@ -1416,9 +1373,6 @@ input[type="number"] { -moz-appearance: textfield; }
 :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .chip { font-size: 14px; font-weight: 600; padding: 0.4375rem 0.875rem; }
 :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .chip-idle { background: rgb(var(--c-fg) / 0.06); border-color: transparent; box-shadow: none; color: rgb(var(--c-fg-2)); }
 :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .catalog-search { background: rgb(var(--c-fg) / 0.06); border-color: transparent; }
-:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .data-tabbar { background: rgb(var(--c-fg) / 0.04); border-color: transparent; }
-:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .data-tab-marker { background: rgb(var(--c-fg) / 0.09); box-shadow: none; }
-:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .data-tab-active, :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .data-tab-active:hover { color: rgb(var(--c-fg)); }
 :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .routine-today, :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .planned-today { border-color: rgb(var(--c-fg) / 0.06); background: rgb(var(--c-surface)); }
 :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .routine-today.is-complete { border-color: rgb(var(--c-success) / 0.35); }
 :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .routine-today-title { font-size: 15px; font-weight: 650; color: rgb(var(--c-fg)); }

@@ -38,6 +38,7 @@ export const de: Messages = {
   },
   units: {
     g: 'g',
+    t: 't',
     sets: { one: '{n} Satz', other: '{n} Sätze' },
     workouts: { one: '{n} Einheit', other: '{n} Einheiten' },
     sessions: { one: '{n} Einheit', other: '{n} Einheiten' },
@@ -443,9 +444,9 @@ export const de: Messages = {
     notification: { title: 'Pause vorbei', body: 'Nächster Satz - los geht\'s!' },
   },
   data: {
-    tabs: { overview: 'Überblick', athlete: 'Athlet', ai: 'Coach-Analyse', history: 'Verlauf', progress: 'Trend', records: 'Rekorde', calendar: 'Kalender' },
-    tabsShort: { overview: 'Überblick', athlete: 'Athlet', ai: 'Analyse', history: 'Verlauf', progress: 'Trend', records: 'Rekorde', calendar: 'Kalender' },
-    tabsLabel: 'Datenbereiche - halten und ziehen zum Wechseln',
+    pages: { overview: 'Überblick', ai: 'Coach-Analyse', history: 'Verlauf', progress: 'Fortschritt', records: 'Rekorde', calendar: 'Monat', body: 'Gewicht, Eiweiß', sleep: 'Schlaf', tests: 'Tests' },
+    back: 'Zurück',
+    tiles: { week: 'diese Woche', none: 'keine Einträge', unknown: 'nicht geladen', protein: 'Eiweiß {g} g', weekRow: 'Diese Woche: {n}' },
     empty: 'Noch keine Daten',
     emptyInfo: 'Trage unter Training deine ersten Sätze ein und schließe die Einheit ab.',
     startTraining: 'Training starten',
@@ -1217,7 +1218,7 @@ export const de: Messages = {
     pickBrand: 'Wähle deine Uhr - ich zeige die Schritte:',
     connect: 'Apple Health verbinden',
     stepApp: 'Hier auf „Apple Health verbinden“ tippen und im iPhone-Fenster alles erlauben.',
-    stepAppWeb: 'SprintLog auf dem iPhone (App) öffnen, Daten → Athlet, „Apple Health verbinden“ tippen - alles erlauben.',
+    stepAppWeb: 'SprintLog auf dem iPhone (App) öffnen, Daten → Uhr und Apple Health, „Apple Health verbinden“ tippen - alles erlauben.',
     stepCheck: 'Nach ein paar Minuten „Aktualisieren“: unter „Was ankommt“ siehst du, welche Daten da sind.',
     brands: {
       apple: { name: 'Apple Watch', s1: 'Die Apple Watch schreibt selbst in Health - nichts einzuschalten.', s2: 'Für Tempo und Sprints auf der Uhr „Fußball“ oder „Outdoor-Lauf“ starten.', s3: 'Mit der Uhr schlafen - dann gibt es Schlaf, Ruhepuls und HRV.', note: '' },
@@ -1650,7 +1651,7 @@ export const de: Messages = {
     ranges: { week: '7 Tage', month: '30 Tage', all: 'Gesamt' },
     chart: 'Schlafstunden',
     caption: { day: 'Stunden pro Nacht, gestrichelt = Durchschnitt. Nächte ohne Daten zählen nicht.', week: 'Durchschnitt pro Woche, gestrichelt = alle Nächte.', month: 'Durchschnitt pro Monat, gestrichelt = alle Nächte.' },
-    empty: 'Noch keine Schlafdaten. Trag deine Stunden im täglichen Check-in ein (Tab Plan) oder verbinde unten deine Uhr.',
+    empty: 'Noch keine Schlafdaten. Trag deine Stunden im täglichen Check-in ein (Tab Plan) oder verbinde deine Uhr: Daten → Uhr und Apple Health.',
     none: 'Keine Nächte in diesem Zeitraum.',
   },
   wellness: {

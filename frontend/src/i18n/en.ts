@@ -37,6 +37,7 @@ export const en = {
   },
   units: {
     g: 'g',
+    t: 't',
     sets: { one: '{n} set', other: '{n} sets' },
     workouts: { one: '{n} workout', other: '{n} workouts' },
     sessions: { one: '{n} session', other: '{n} sessions' },
@@ -442,9 +443,9 @@ export const en = {
     notification: { title: 'Rest is over', body: 'Next set - let\'s go!' },
   },
   data: {
-    tabs: { overview: 'Overview', athlete: 'Athlete', ai: 'Coach review', history: 'History', progress: 'Progress', records: 'Records', calendar: 'Calendar' },
-    tabsShort: { overview: 'Overview', athlete: 'Athlete', ai: 'Review', history: 'History', progress: 'Progress', records: 'Records', calendar: 'Calendar' },
-    tabsLabel: 'Data sections - hold and slide to switch',
+    pages: { overview: 'Overview', ai: 'Coach review', history: 'History', progress: 'Progress', records: 'Records', calendar: 'Month', body: 'Weight and protein', sleep: 'Sleep', tests: 'Tests' },
+    back: 'Back',
+    tiles: { week: 'this week', none: 'no entries', unknown: 'not loaded', protein: 'protein {g} g', weekRow: 'This week: {n}' },
     empty: 'No data yet',
     emptyInfo: 'Log your first sets under Training and finish the session.',
     startTraining: 'Start training',
@@ -1216,7 +1217,7 @@ export const en = {
     pickBrand: 'Pick your watch - I\'ll show the steps:',
     connect: 'Connect Apple Health',
     stepApp: 'Here, tap Connect Apple Health and allow everything in the iPhone dialog.',
-    stepAppWeb: 'Open SprintLog on your iPhone (the app), go to Data → Athlete and tap Connect Apple Health - allow everything.',
+    stepAppWeb: 'Open SprintLog on your iPhone (the app), go to Data → Watch and Apple Health and tap Connect Apple Health - allow everything.',
     stepCheck: 'After a few minutes tap Refresh: What comes in shows which data arrived.',
     brands: {
       apple: { name: 'Apple Watch', s1: 'Apple Watch writes to Health on its own - nothing to switch on.', s2: 'For speed and sprints, start a Soccer or Outdoor Run workout on the watch.', s3: 'Sleep with the watch on - then you get sleep, resting HR and HRV.', note: '' },
@@ -1649,7 +1650,7 @@ export const en = {
     ranges: { week: '7 days', month: '30 days', all: 'All time' },
     chart: 'Hours of sleep',
     caption: { day: 'Hours per night, dashed line = average. Nights without data are left out.', week: 'Average per week, dashed line = average of all nights.', month: 'Average per month, dashed line = average of all nights.' },
-    empty: 'No sleep data yet. Enter your hours in the daily check-in (Plan tab) or connect your watch below.',
+    empty: 'No sleep data yet. Enter your hours in the daily check-in (Plan tab) or connect your watch: Data → Watch and Apple Health.',
     none: 'No nights in this period.',
   },
   wellness: {

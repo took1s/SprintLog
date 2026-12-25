@@ -63,11 +63,17 @@ export function summarize(series: readonly SeriesPoint[], lowerIsBetter = false)
   };
 }
 
-/** Punkte für eine Mini-Linie (SVG polyline) in einem w×h-Feld; die Werte werden auf die Höhe gestreckt. */
-export function sparkPoints(values: readonly number[], w: number, h: number, pad = 2): string {
+/**
+ * Punkte für eine Mini-Linie (SVG polyline) in einem w×h-Feld; die Werte werden auf die Höhe gestreckt.
+ * `minSpan`: kleinste gezeigte Spanne, damit 0,1 kg Unterschied nicht wie ein Absturz aussieht.
+ */
+export function sparkPoints(values: readonly number[], w: number, h: number, pad = 2, minSpan = 0): string {
   if (!values.length) return '';
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const extra = Math.max(0, minSpan - (high - low)) / 2;
+  const min = low - extra;
+  const max = high + extra;
   const span = max - min || 1;
   const step = values.length > 1 ? (w - pad * 2) / (values.length - 1) : 0;
   return values

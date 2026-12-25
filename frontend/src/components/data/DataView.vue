@@ -1,94 +1,124 @@
 <script setup lang="ts">
-import { t } from '@/i18n';
+// «Данные»: Kacheln (DataTiles.vue), dahinter je Thema eine ganze Seite im selben Bereich - wie bei «План».
+// Welche Seite offen ist, steht im Store: Ringe, Rekorde, «gespeichert» usw. springen direkt dorthin.
+import { computed, defineAsyncComponent, nextTick, onMounted, useTemplateRef, watch, type Component } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useAppStore, type DataTab } from '@/stores/app';
+import { t } from '@/i18n';
+import { useAppStore, type DataPage } from '@/stores/app';
+import { useAiStore } from '@/stores/ai';
+import { useSwipeNav } from '@/lib/scrub';
 import CoachHint from '@/components/CoachHint.vue';
 import Spinner from '@/components/Spinner.vue';
-import OverviewPanel from './OverviewPanel.vue';
+import DataTiles from './DataTiles.vue';
 import ObsidianModal from './ObsidianModal.vue';
-import DataTabs from './DataTabs.vue';
-import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef } from 'vue';
-import { useSwipeNav } from '@/lib/scrub';
-import { useAiStore } from '@/stores/ai';
-const AiAnalysisPanel = defineAsyncComponent(() => import('./AiAnalysisPanel.vue'));
-// Abschnitte erst laden, wenn sie gebraucht werden (kleinerer Start); kurz nach dem Öffnen im Leerlauf vorladen,
+
+// Seiten erst laden, wenn sie gebraucht werden (kleinerer Start); kurz nach dem Öffnen im Leerlauf vorladen,
 // damit der Wechsel trotzdem ohne Wartezeit ist.
 const loaders = {
+  overview: () => import('./OverviewPanel.vue'),
+  ai: () => import('./AiAnalysisPanel.vue'),
   history: () => import('./HistoryPanel.vue'),
   progress: () => import('./ProgressPanel.vue'),
   records: () => import('./RecordsPanel.vue'),
   calendar: () => import('./CalendarPanel.vue'),
-  athlete: () => import('@/components/athlete/AthletePanel.vue'),
+  weight: () => import('@/components/athlete/DailyBodyCard.vue'),
+  trends: () => import('@/components/athlete/BodyTrendsCard.vue'),
+  sleep: () => import('@/components/athlete/SleepCard.vue'),
+  tests: () => import('@/components/athlete/FitnessTestsCard.vue'),
+  watch: () => import('@/components/athlete/WatchCard.vue'),
+} as const;
+const lazy = (name: keyof typeof loaders) => defineAsyncComponent(loaders[name] as () => Promise<Component>);
+
+interface Page { parts: Component[]; /** Überschrift, wenn der Inhalt keine eigene hat. */ title?: boolean; /** Lebt von erfassten Einheiten. */ workouts?: boolean }
+const PAGES: Record<DataPage, Page> = {
+  overview: { parts: [lazy('overview')], title: true, workouts: true },
+  history: { parts: [lazy('history')], title: true, workouts: true },
+  progress: { parts: [lazy('progress')], title: true, workouts: true },
+  records: { parts: [lazy('records')], title: true, workouts: true },
+  // Plan-Tage, geplante Einheiten und Routinen gibt es auch ohne erfasste Einheiten
+  calendar: { parts: [lazy('calendar')] },
+  ai: { parts: [lazy('ai')] },
+  body: { parts: [lazy('weight'), lazy('trends')] },
+  sleep: { parts: [lazy('sleep')] },
+  tests: { parts: [lazy('tests')] },
+  watch: { parts: [lazy('watch')] },
 };
-const HistoryPanel = defineAsyncComponent(loaders.history);
-const ProgressPanel = defineAsyncComponent(loaders.progress);
-const RecordsPanel = defineAsyncComponent(loaders.records);
-const CalendarPanel = defineAsyncComponent(loaders.calendar);
-const AthletePanel = defineAsyncComponent(loaders.athlete);
 
 const app = useAppStore();
-const { dataTab, loadingHistory, allWorkouts, tab } = storeToRefs(app);
-
 const ai = useAiStore();
+const { allWorkouts, dataPage, loadingHistory, tab } = storeToRefs(app);
 onMounted(() => {
   if (!ai.status) void ai.loadStatus();
   window.setTimeout(() => { for (const load of Object.values(loaders)) void load().catch(() => undefined); }, 1200);
 });
-// Der KI-Tab erscheint nur, wenn der Server einen API-Key hat
-const TABS = computed<DataTab[]>(() => (ai.enabled ? ['overview', 'athlete', 'ai', 'history', 'progress', 'records', 'calendar'] : ['overview', 'athlete', 'history', 'progress', 'records', 'calendar']));
 
-// Richtung des Wechsels für den kurzen Übergang (weiter = von rechts)
-const direction = ref<1 | -1>(1);
-const tabsBar = useTemplateRef<InstanceType<typeof DataTabs>>('tabsBar');
-function go(next: DataTab) {
-  if (next === dataTab.value) return;
-  direction.value = TABS.value.indexOf(next) >= TABS.value.indexOf(dataTab.value) ? 1 : -1;
-  dataTab.value = next;
-  tabsBar.value?.revealTop();
+/** Die Analyse gibt es nur, wenn der Server einen API-Key hat. */
+const page = computed(() => (dataPage.value === 'ai' && !ai.enabled ? null : dataPage.value));
+const current = computed(() => (page.value ? PAGES[page.value] : null));
+
+// Weg zurück: Rekorde -> Übung -> zurück zu den Rekorden, jeweils an die alte Stelle
+const trail: { page: DataPage | null; y: number }[] = [];
+const backButton = useTemplateRef<HTMLButtonElement>('backButton');
+let returnTo: number | null = null;
+watch(page, async (next, before) => {
+  const y = returnTo ?? 0;
+  if (next === null) trail.length = 0;
+  else if (returnTo === null) trail.push({ page: before, y: window.scrollY });
+  returnTo = null;
+  await nextTick();
+  window.scrollTo(0, y);
+  if (next) backButton.value?.focus({ preventScroll: true });
+  else document.querySelector<HTMLElement>(`[data-section="${before}"]`)?.focus({ preventScroll: true });
+});
+function back() {
+  const last = trail.pop();
+  returnTo = last?.y ?? 0;
+  dataPage.value = last?.page ?? null;
 }
 
-// Seitlich wischen im Inhalt = nächster/vorheriger Abschnitt
+// Nach rechts wischen = zurück
 const content = useTemplateRef<HTMLElement>('content');
-useSwipeNav(content, (dir) => {
-  const i = TABS.value.indexOf(dataTab.value) + dir;
-  const next = TABS.value[i];
-  if (next) go(next);
-});
+useSwipeNav(content, (dir) => { if (dir < 0) back(); });
 </script>
 
 <template>
   <section>
-    <DataTabs ref="tabsBar" :tabs="TABS" :model-value="dataTab" @update:model-value="go" />
+    <div v-if="page && current" :key="page" ref="content" class="data-page swipe-nav" :data-page="page" data-test="data-page">
+      <button ref="backButton" type="button" class="data-back" data-back data-test="data-back" @click="back">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 6l-6 6 6 6"/></svg>
+        {{ t('data.back') }}
+      </button>
+      <h2 v-if="current.title" class="display mb-4 text-3xl text-white">{{ t(`data.pages.${page as 'overview' | 'history' | 'progress' | 'records'}`) }}</h2>
 
-    <CoachHint id="data" class="mt-4 !mb-0" />
-
-    <!-- Wischen wechselt den Abschnitt; der kurze Übergang zeigt die Richtung -->
-    <div ref="content" class="swipe-nav" data-test="data-content">
-      <Transition :name="direction > 0 ? 'dnext' : 'dprev'" mode="out-in">
-        <div :key="dataTab">
-          <AiAnalysisPanel v-if="dataTab === 'ai' && ai.enabled" />
-          <!-- Athlet: Tests und Körperwerte gehen auch ohne erfasste Einheiten -->
-          <AthletePanel v-else-if="dataTab === 'athlete'" />
-          <!-- Kalender: Plan-Tage, geplante Einheiten und Routinen gibt es auch ohne erfasste Einheiten -->
-          <CalendarPanel v-else-if="dataTab === 'calendar' && !loadingHistory" />
-
-          <Spinner v-else-if="loadingHistory" />
-
-          <div v-else-if="!allWorkouts.length" class="glass-panel rounded-2xl px-6 py-12 text-center">
-            <p class="font-mono text-sm caps tracking-widest text-slate-400">{{ t('data.empty') }}</p>
-            <p class="mt-2 text-xs text-slate-500">{{ t('data.emptyInfo') }}</p>
-            <button @click="tab = 'Training'" class="cyber-btn mt-6 rounded-xl px-5 py-3 text-xs font-bold">{{ t('data.startTraining') }}</button>
-          </div>
-
-          <template v-else>
-            <OverviewPanel v-if="dataTab === 'overview'" />
-            <HistoryPanel v-else-if="dataTab === 'history'" />
-            <ProgressPanel v-else-if="dataTab === 'progress'" />
-            <RecordsPanel v-else-if="dataTab === 'records'" />
-          </template>
-        </div>
-      </Transition>
+      <Spinner v-if="loadingHistory && (current.workouts || page === 'calendar')" />
+      <div v-else-if="current.workouts && !allWorkouts.length" class="glass-panel rounded-2xl px-6 py-12 text-center">
+        <p class="font-mono text-sm caps tracking-widest text-slate-400">{{ t('data.empty') }}</p>
+        <p class="mt-2 text-xs text-slate-500">{{ t('data.emptyInfo') }}</p>
+        <button @click="tab = 'Training'" class="cyber-btn mt-6 rounded-xl px-5 py-3 text-xs font-bold">{{ t('data.startTraining') }}</button>
+      </div>
+      <template v-else>
+        <!-- Die Balken der Kachel in groß: Wochen und Vergleich liegen im Überblick -->
+        <button v-if="page === 'progress'" type="button" class="data-weeks" data-test="progress-weeks" @click="dataPage = 'overview'">
+          {{ t('data.last12') }}
+          <svg class="h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <component :is="part" v-for="(part, i) in current.parts" :key="i" />
+      </template>
     </div>
+
+    <template v-else>
+      <CoachHint id="data" />
+      <DataTiles @open="dataPage = $event" />
+    </template>
     <ObsidianModal />
   </section>
 </template>
+
+<style scoped>
+.data-back { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.25rem; margin: -0.5rem 0 0.75rem -0.375rem; padding-right: 0.75rem; font-size: 16px; font-weight: 600; color: rgb(var(--c-fg-2)); }
+.data-back:focus-visible, .data-weeks:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
+.data-weeks { display: flex; min-height: 3.25rem; width: 100%; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; border: solid rgb(var(--c-fg) / 0.14); border-width: 1px 0; text-align: left; font-size: 16px; font-weight: 600; color: rgb(var(--c-fg)); }
+/* Die Seite ist schon der Rahmen: keine Karte um den ganzen Inhalt */
+.data-page > section.glass-panel { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.data-page > section + section { margin-top: 2.5rem; }
+</style>

@@ -38,7 +38,7 @@ const rings = computed<Ring[]>(() => {
     out.push({
       id: 'protein', label: t('start.rings.protein'), value: String(today), unit: t('units.g'), part: target ? today / target.goal : 0,
       aria: `${label}: ${today}${target ? ` / ${target.goal}` : ''} ${t('units.g')}`,
-      run: () => { app.tab = 'Data'; app.dataTab = 'athlete'; },
+      run: () => { app.tab = 'Data'; app.dataPage = 'body'; },
     });
   }
   const ready = app.readinessToday;

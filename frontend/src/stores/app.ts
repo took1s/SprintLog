@@ -113,7 +113,8 @@ export type TrainingArea = 'Gym' | 'Football';
 export const MATCH = 'Match';
 /** Mannschaftstraining im Verein: ohne Sätze, Minuten × sRPE zählen in die Last. */
 export const TEAM = 'Team';
-export type DataTab = 'overview' | 'athlete' | 'ai' | 'history' | 'progress' | 'records' | 'calendar';
+/** Seiten hinter den Kacheln und Zeilen von «Данные». */
+export type DataPage = 'overview' | 'ai' | 'history' | 'progress' | 'records' | 'calendar' | 'body' | 'sleep' | 'tests' | 'watch';
 export type SortMode = 'fav' | 'freq' | 'recent' | 'az' | 'za';
 
 // ---------- Typen der laufenden Einheit ----------
@@ -312,13 +313,14 @@ export const useAppStore = defineStore('app', () => {
     tab.value = 'Training';
   }
   const areaOf = (sets: readonly { category?: string }[]): TrainingArea => (sets.some((s) => s.category === 'Football') && !sets.some((s) => s.category === 'Gym') ? 'Football' : 'Gym');
-  const dataTab = ref<DataTab>('overview');
+  /** Offene Seite im Datenbereich; null = die Kacheln. */
+  const dataPage = ref<DataPage | null>(null);
   /** Kalender auf diesem Tag öffnen (yyyy-MM-dd); CalendarPanel übernimmt und setzt zurück. */
   const calendarFocus = ref<string | null>(null);
   function openCalendarDay(day: string) {
     calendarFocus.value = day;
     tab.value = 'Data';
-    dataTab.value = 'calendar';
+    dataPage.value = 'calendar';
   }
 
   // Übungsliste
@@ -2243,7 +2245,7 @@ export const useAppStore = defineStore('app', () => {
     stopTimer();
     finishModal.value.open = false;
     tab.value = 'Data';
-    dataTab.value = 'history';
+    dataPage.value = 'history';
     // 2. ... dann synchronisieren.
     // Neue Einheit: die Zusammenfassung bestätigt das Speichern schon - kein zweiter "Gespeichert"-Toast
     await syncAndAnnounce(saved.clientId, editing ? t('finish.toast.updated') : '', t(editing ? 'finish.toast.updatedOffline' : 'finish.toast.savedOffline'));
@@ -2433,7 +2435,7 @@ export const useAppStore = defineStore('app', () => {
     if (!persistQueue() && !(await sendUnstored(saved, before))) { m.error = t('sync.storageFull'); return; }
     m.open = false;
     tab.value = 'Data';
-    dataTab.value = 'history';
+    dataPage.value = 'history';
     await syncAndAnnounce(saved.clientId, t(editing ? 'finish.toast.updated' : 'match.toast.saved'), t(editing ? 'finish.toast.updatedOffline' : 'finish.toast.savedOffline'));
   }
 
@@ -3041,7 +3043,7 @@ export const useAppStore = defineStore('app', () => {
 
   function openProgress(key: string) {
     tab.value = 'Data';
-    dataTab.value = 'progress';
+    dataPage.value = 'progress';
     progress.value.key = key;
   }
 
@@ -3166,12 +3168,13 @@ export const useAppStore = defineStore('app', () => {
   watch(sessionActive, updateWakeLock);
   // Suche im Katalog: Namen aller Sprachen nachladen (Suchindex rechnet danach neu)
   watch(search, (q) => { if (q.trim()) void loadAllLocales(); });
-  watch(dataTab, (value) => { if (value === 'progress' && !progress.value.key) selectDefaultProgress(); });
+  watch(dataPage, (value) => { if (value === 'progress' && !progress.value.key) selectDefaultProgress(); });
   // Läuft eine Einheit (gerade begonnen oder nach einem Neustart der App wieder da): vom Startbildschirm direkt zu ihr
   watch(sessionActive, (active) => { if (active && tab.value === 'Home') openTraining(areaOf(session.value.sets.length ? session.value.sets : session.value.plan?.targets ?? [])); });
   watch(area, () => { muscleFilters.value = []; });
-  watch(tab, (value) => {
+  watch(tab, (value, before) => {
     muscleFilters.value = [];
+    if (before === 'Data') dataPage.value = null; // beim nächsten Öffnen wieder die Kacheln, wie im Plan die Woche
     if (value === 'Plan' && online.value) void loadPrograms();
     if (value === 'Data' && online.value) void loadHistory();
   });
@@ -3345,7 +3348,7 @@ export const useAppStore = defineStore('app', () => {
     user, authMode, authForm, authBusy, authError, authFields, authNotice, authOptions, resetToken, recoveryCodes, booting, security,
     online, syncing, updateWorker,
     exercises, history, favorites, queue, loadingExercises, loadingHistory, programs, templates, loadingPrograms, programEditor, expandedDay,
-    tab, area, openTraining, dataTab, search, sortMode, sortOpen, muscleFilters,
+    tab, area, openTraining, dataPage, search, sortMode, sortOpen, muscleFilters,
     session, showReview, finishModal, setModal, customModal,
     gyms, mainGym, currentGym, sessionGym, addGym, removeGym, makeMainGym, setSessionGym, gymRecords, recordKeyFor,
     noteSheetFor, openNoteSheet, closeNoteSheet, setExerciseNote, liveSessionForAi, applyWorkoutChange, switchHoldSide, updateExerciseFlags,

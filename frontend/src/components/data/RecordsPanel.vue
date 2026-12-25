@@ -3,6 +3,7 @@ import { t, tn } from '@/i18n';
 import { exerciseName } from '@/i18n/content';
 import { storeToRefs } from 'pinia';
 import { useAppStore, recordHeadline } from '@/stores/app';
+import { recordDate } from '@/lib/dataTiles';
 import { formatDate, formatNumber, formatSeconds } from '@/lib/format';
 
 const app = useAppStore();
@@ -35,7 +36,7 @@ const { openProgress } = app;
           </div>
           <div class="ml-3 text-right">
               <div class="font-mono text-sm font-black text-yellow-400">{{ recordHeadline(r) }}</div>
-              <div class="font-mono text-tiny text-slate-500">{{ formatDate((r.minAssist || (r.trackingType === 'Duration' ? r.longest : r.maxWeight) || r.topSpeed || r.longest || r.maxDistance || {}).date || r.lastDate, { day: '2-digit', month: 'short', year: '2-digit' }) }}</div>
+              <div class="font-mono text-tiny text-slate-500">{{ formatDate(recordDate(r), { day: '2-digit', month: 'short', year: '2-digit' }) }}</div>
           </div>
       </button>
   </div>
