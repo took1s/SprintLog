@@ -302,7 +302,7 @@ Einmalige Einrichtung für das Backup (GitHub -> Settings -> Secrets and variabl
 - `DB_CONNECTION_STRING`: derselbe Wert wie `ConnectionStrings__DefaultConnection` in Render
 - `BACKUP_PASSPHRASE`: langes Passwort, z. B. aus dem Passwortmanager (ohne Passphrase ist das Backup nicht lesbar)
 
-Jedes Backup wird direkt nach dem Erstellen entschlüsselt, in eine leere PostgreSQL 17 zurückgespielt und die Zeilenzahl jeder Tabelle mit der Quelle verglichen (Schritt *Restore test*).
+Jedes Backup wird direkt nach dem Erstellen entschlüsselt, in eine leere PostgreSQL 17 zurückgespielt und die Zeilenzahl jeder Tabelle mit der Quelle verglichen (Schritt *Restore test*). Schlägt dieser Test fehl, bleibt der Lauf rot, die Datei wird aber trotzdem gespeichert: als Artefakt `sprintlog-db-backup-ungeprueft`.
 
 Backup wiederherstellen:
 
