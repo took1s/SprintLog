@@ -102,12 +102,17 @@ describe('Pause', () => {
     w.unmount();
   });
 
-  it('nächste Pause läuft schon: bleibt', async () => {
+  it('Meldung stapelt sich nicht: nächste Pause oder Trainingsende räumt sie weg', () => {
+    const messages = () => useUiStore().toasts.map((x) => x.message);
     app.startTimer(90);
     app.dismissTimer();
+    expect(messages()).toEqual(['Rest timer closed']);
     app.startTimer(60);
-    await undo();
+    expect(messages()).toEqual([]);
     expect(app.timer.duration).toBe(60);
+    app.dismissTimer();
+    app.stopTimer();
+    expect(messages()).toEqual([]);
   });
 });
 
