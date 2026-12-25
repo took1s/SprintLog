@@ -16,10 +16,12 @@ import App from './App.vue';
 import { useAppStore } from './stores/app';
 import { initMonitoring } from './lib/monitoring';
 import { initScrollLock } from './lib/scrollLock';
+import { initAndroidBack } from './lib/androidBack';
 
 // Theme vor dem ersten Rendern setzen (kein Aufflackern).
 initAppearance();
 initScrollLock();
+initAndroidBack();
 
 const app = createApp(App);
 const pinia = createPinia();

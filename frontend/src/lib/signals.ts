@@ -5,7 +5,7 @@
 // - iOS-App: eigenes Plugin "AudioDuck" (AVAudioSession .duckOthers) - zuverlässig, auch Spotify/Apple Music
 // - Safari/PWA: Audio Session API (navigator.audioSession.type = 'transient'), sonst ohne Ducking
 // Ohne Unterstützung bleibt alles wie bisher: Signal einfach über die Musik.
-import { isNative } from './native';
+import { isNative, nativePlatform } from './native';
 import { lazyPlugin } from './nativePlugin';
 import { audioContextRunning, countdownTick, suspendAudio } from './feedback';
 
@@ -23,7 +23,7 @@ const webSession = () => (navigator as AudioSessionNavigator).audioSession ?? nu
 
 /** Kann das Gerät andere Audio-Quellen leiser stellen? (Einstellungen zeigen sonst einen Hinweis.) */
 export function duckingSupported(): boolean {
-  return isNative() || !!webSession();
+  return (isNative() && nativePlatform() === 'ios') || !!webSession(); // Android: noch kein eigenes Plugin
 }
 
 let ducked = false;

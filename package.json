@@ -14,7 +14,8 @@
     "mock:demo": "node ./frontend/dev/mock-api.mjs --demo",
     "test:e2e": "node --test frontend/e2e/app.e2e.cjs",
     "build:native": "npm run typecheck && vite build --mode native --config frontend/vite.config.ts",
-    "ios:sync": "npm run build:native && cap sync ios"
+    "ios:sync": "npm run build:native && cap sync ios",
+    "android:sync": "npm run build:native && cap sync android"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.0",
@@ -40,6 +41,7 @@
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "8.0.1",
+    "@capacitor/android": "8.6.0",
     "@capacitor/core": "8.6.0",
     "@capacitor/haptics": "8.0.2",
     "@capacitor/ios": "8.6.0",

@@ -1,6 +1,6 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-// iPhone-App: dieselbe Vue-App, gebaut mit "npm run build:native" nach frontend/native-dist.
+// iPhone- und Android-App: dieselbe Vue-App, gebaut mit "npm run build:native" nach frontend/native-dist.
 // Die Oberfläche liegt im App-Paket (startet sofort, auch offline), Daten kommen von der API auf Render.
 const config: CapacitorConfig = {
   appId: 'com.took1s.sprintlog',
@@ -15,8 +15,9 @@ const config: CapacitorConfig = {
     allowsLinkPreview: false,
     scrollEnabled: true,
   },
+  android: { backgroundColor: '#0b0c0c' },
   plugins: {
-    LocalNotifications: { iconColor: '#c6ff3d' },
+    LocalNotifications: { iconColor: '#c6ff3d', smallIcon: 'ic_stat_sprintlog' },
   },
 };
 
