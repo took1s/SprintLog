@@ -184,7 +184,7 @@ export const en = {
     sort: { fav: 'Favorites', freq: 'Most used', recent: 'Recently trained', az: 'A - Z', za: 'Z - A' },
   },
   plan: {
-    week: { program: 'Program', back: 'Back to the week', notLogged: 'not logged', noPlanTitle: 'No plan yet', noPlanText: 'Answer 4 questions or pick a ready-made program.', restNext: 'Next workout: {day}', barHint: 'Bar height: number of sets', active: '{n} active', none: 'none yet', startToday: 'Start today' },
+    week: { program: 'Program', back: 'Back to the week', notLogged: 'not logged', noPlanTitle: 'No plan yet', noPlanText: 'Answer 4 questions or pick a ready-made program.', restNext: 'Next workout: {day}', progress: '{done} of {total} done', active: '{n} active', none: 'none yet', startToday: 'Start today' },
     endDay: 'End plan day',
     finish: 'Finish',
     sets: 'sets',

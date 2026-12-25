@@ -7,7 +7,7 @@ export const TOUR: readonly TourStep[] = [
   { id: 'start', tab: 'Home', targets: ['.start-panel .today-cta', '[data-test=start-plan]'] },
   // Läuft gerade eine Einheit, gibt es den Haken schon - sonst die Hantelscheibe, die sie startet
   { id: 'log', tab: 'Training', targets: ['[data-test=log-ghost]', '[data-test=start-session]'] },
-  { id: 'plan', tab: 'Plan', targets: ['[data-test=open-builder]', '[data-test=plan-week] .pw-bars'] },
+  { id: 'plan', tab: 'Plan', targets: ['[data-test=open-builder]', '[data-test=plan-week] .pw-days'] },
   { id: 'progress', tab: 'Data', targets: ['[data-test=coach-ask]', '[data-test=main-tabs] [aria-selected=true]'] },
 ];
 

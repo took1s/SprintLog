@@ -601,6 +601,7 @@
 @supports (height: 1svh) {
   :is([data-theme='sky'], [data-theme='redmoon']) .pic-top { --pic-text: clamp(env(safe-area-inset-top) + var(--pic-min), 100svh - var(--tabbar-space) - var(--pic-need), var(--pic-max)); }
 }
+:is([data-theme='sky'], [data-theme='redmoon']) .plan-top { --pic-need: 25.75rem; --pic-min: 9rem; --pic-max: calc(env(safe-area-inset-top) + 14.75rem); }
 :is([data-theme='sky'], [data-theme='redmoon']) .training-top { --pic-need: 29.25rem; --pic-min: 9rem; --pic-max: max(22rem, min(86vw, 28rem)); }
 :is([data-theme='sky'], [data-theme='redmoon']) .pic-top::before { background: rgb(var(--c-bg)); }
 .page-pic {
@@ -616,8 +617,11 @@
 /* «Главная»: das Motiv (Hantel und Ball) endet bei 72 % der Bildhöhe, darum unten angelegt */
 .page-pic[data-picture='home'] { --pic: url('../assets/pictures/home-night.webp'); }
 [data-scheme='light'] .page-pic[data-picture='home'] { --pic: url('../assets/pictures/home-day.webp'); }
+/* «План»: Kabine mit Taktiktafel */
+.page-pic[data-picture='plan'] { --pic: url('../assets/pictures/plan-night.webp'); --pic-at: center 14%; --pic-light: 1.6; --pic-height: 1.22; }
+[data-scheme='light'] .page-pic[data-picture='plan'] { --pic: url('../assets/pictures/plan-day.webp'); }
 /* «Тренировка»: Bild nach dem Schwerpunkt der Einheit (lib/picture.ts) */
-.page-pic:not([data-picture='home']) { --pic-at: center 72%; --pic-light: 2.3; --pic-height: 1.2; }
+.page-pic:not([data-picture='home'], [data-picture='plan']) { --pic-at: center 72%; --pic-light: 2.3; --pic-height: 1.2; }
 .page-pic[data-picture='press'] { --pic: url('../assets/pictures/press-night.webp'); }
 .page-pic[data-picture='pull'] { --pic: url('../assets/pictures/pull-night.webp'); }
 .page-pic[data-picture='legs'] { --pic: url('../assets/pictures/legs-night.webp'); }
@@ -637,7 +641,7 @@
 [data-scheme='light'] .page-pic[data-picture='core'] { --pic: url('../assets/pictures/core-day.webp'); }
 [data-scheme='light'] .page-pic[data-picture='field'] { --pic: url('../assets/pictures/field-day.webp'); }
 [data-scheme='light'] .page-pic[data-picture='general'] { --pic: url('../assets/pictures/general-day.webp'); }
-[data-scheme='light'] .page-pic:not([data-picture='home'])::before { filter: brightness(1.3); }
+[data-scheme='light'] .page-pic:not([data-picture='home'], [data-picture='plan'])::before { filter: brightness(1.3); }
 [data-scheme='light'] .page-pic[data-picture='field']::before { filter: brightness(1.1); }
 
 /* ---------- «Тренировка» vor dem Start: TrainingStart.vue ---------- */

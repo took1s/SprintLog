@@ -32,6 +32,10 @@ describe('PlanView', () => {
     const detail = () => w.get('[data-test=plan-day]').text();
     expect(detail()).toContain('Pull');
     expect(detail()).toContain('4 × 8');
+    expect(w.get('[data-test=plan-week-title]').text()).toBe('Week 4 of 8');
+    expect(w.get('[data-test=plan-week-line]').text()).toBe('0 of 2 done');
+    // «Начать» steht über den Übungen: auch bei langer Liste ohne Scrollen erreichbar
+    expect(detail().indexOf('Start')).toBeLessThan(detail().indexOf('4 × 8'));
     expect(w.findAll('[data-test=plan-start]')).toHaveLength(1);
     await w.get('[data-day="2026-12-26"]').trigger('click');
     expect(detail()).toContain('Rest');
