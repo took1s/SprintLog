@@ -87,6 +87,7 @@ export const en = {
     pending: { one: '{n} pending', other: '{n} pending' },
     connected: 'Connected',
     disconnected: 'No connection - data is stored on this device',
+    storageFull: 'Not saved: browser storage is full and sending to the server failed. Keep the app open, check your connection and try again.',
   },
   nav: { home: 'Home', training: 'Training', gym: 'Gym', field: 'Field', plan: 'Plan', data: 'Data', settings: 'Settings', main: 'Main sections' },
   update: { available: 'A new version of SprintLog is available.', reload: 'Reload' },
