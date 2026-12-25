@@ -38,7 +38,7 @@ async function logTraining(rpe: number) {
   askRpe.value = false;
   await health.logAsTraining(watch.value, rpe);
 }
-function openAthlete() { app.tab = 'Data'; app.dataTab = 'athlete'; }
+function openBody() { app.tab = 'Data'; app.dataPage = 'body'; }
 </script>
 
 <template>
@@ -48,7 +48,7 @@ function openAthlete() { app.tab = 'Data'; app.dataTab = 'athlete'; }
           <span class="todo-icon" aria-hidden="true">
               <svg viewBox="0 0 36 36" class="h-9 w-9 -rotate-90"><circle cx="18" cy="18" r="14" class="todo-ring-track" /><circle cx="18" cy="18" r="14" class="todo-ring-fill" :style="{ strokeDasharray: 88, strokeDashoffset: 88 * (1 - proteinPct / 100) }" /></svg>
           </span>
-          <button type="button" class="min-w-0 flex-1 text-left" @click="openAthlete">
+          <button type="button" class="min-w-0 flex-1 text-left" @click="openBody">
               <span class="block text-sm font-bold text-white">{{ t('body.protein') }}</span>
               <span class="block font-mono text-[11px] text-slate-400">{{ protein.today }}<template v-if="protein.target"> / {{ protein.target.goal }}</template> g</span>
           </button>

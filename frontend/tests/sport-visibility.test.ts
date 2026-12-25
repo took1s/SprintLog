@@ -9,7 +9,7 @@ import { useOnboardingStore } from '../src/stores/onboarding';
 import { useAthleteStore } from '../src/stores/athlete';
 import { cycleDay, kindOf } from '../src/lib/schedule';
 import TrainingStart from '../src/components/workout/TrainingStart.vue';
-import AthletePanel from '../src/components/athlete/AthletePanel.vue';
+import DataTiles from '../src/components/data/DataTiles.vue';
 import HistoryPanel from '../src/components/data/HistoryPanel.vue';
 import PlanBuilderSheet from '../src/components/PlanBuilderSheet.vue';
 import type { ProgramTemplate, Workout } from '../src/types';
@@ -50,11 +50,12 @@ describe('without football', () => {
   test('tests are hidden, but logged results stay visible', async () => {
     const { onboarding } = signedIn();
     onboarding.setSport('gym');
-    const w = mount(AthletePanel, { shallow: true });
-    expect(w.findComponent({ name: 'FitnessTestsCard' }).exists()).toBe(false);
-    useAthleteStore().tests = [{ id: 1, test: 'sprint10', date: '2026-01-01', value: 1.8 }] as never;
+    const w = mount(DataTiles);
+    expect(w.find('[data-section=tests]').exists()).toBe(false);
+    expect(w.findAll('.dt-grid .dt-tile')).toHaveLength(5);
+    useAthleteStore().tests = [{ clientId: 'a', test: 'sprint10', day: '2026-01-01', value: 1.8, updatedAt: '' }];
     await nextTick();
-    expect(w.findComponent({ name: 'FitnessTestsCard' }).exists()).toBe(true);
+    expect(w.get('[data-section=tests]').text()).toContain('1.80');
   });
 
   test('history keeps the filter for matches that were logged earlier', async () => {
