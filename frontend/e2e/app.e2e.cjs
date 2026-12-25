@@ -1482,6 +1482,10 @@ test('Calendar: month grid with load and kinds, browse months and years, open a 
   await page.mouse.up();
   await page.waitForFunction((t) => document.querySelector('[data-test=calendar-title]').innerText !== t, current);
 
+  // Zurück zu heute: Im Dezember liegt der nächste Monat schon im neuen Jahr
+  await cal.locator('[data-test=calendar-today]').click();
+  await page.waitForFunction((t) => document.querySelector('[data-test=calendar-title]').innerText === t, current);
+
   // Jahr: Vorjahr hat eine Einheit im März; Mini-Monat öffnet den Monat
   await cal.locator('[data-test=calendar-view-year]').click();
   await cal.locator('[data-test=calendar-prev]').click();
