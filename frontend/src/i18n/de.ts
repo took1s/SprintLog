@@ -1322,6 +1322,8 @@ export const de: Messages = {
     daysOption: { one: '{n}-mal', other: '{n}-mal' },
   },
   start: {
+    begin: 'Starten',
+    rings: { protein: 'Eiweiß', checkIn: 'Befinden eintragen' },
     first: { title: 'Bereit für dein erstes Training?', text: 'Wähle Übungen und hake Sätze ab. Einen Plan kannst du jetzt oder später nehmen.', cta: 'Erstes Training starten', plan: 'Plan wählen' },
     area: 'Wo trainierst du', running: 'Training läuft', resume: 'Weitermachen',
     todayList: 'Heute',
@@ -1343,8 +1345,17 @@ export const de: Messages = {
     scheme: 'Modus',
     schemes: { auto: 'Auto', light: 'Hell', dark: 'Dunkel' },
     season: 'Saison',
-    newLook: 'Neuer Look: ruhiger und näher an iOS. Der alte bleibt unter Einstellungen → Darstellung.',
-    oldLook: 'Alter Look',
+    newLook: 'Neuer Look: Der Himmel ändert sich mit der Tageszeit. Ausprobieren? Der bisherige bleibt unter „Andere Themes“.',
+    tryLook: 'Einschalten',
+    look: 'Look',
+    other: 'Andere Themes',
+    otherHint: 'Schlichter Hintergrund, ohne Himmel',
+    modes: {
+      auto: { name: 'Auto', description: 'Nach Tageszeit' },
+      day: { name: 'Tag', description: 'Immer hell' },
+      night: { name: 'Nacht', description: 'Immer dunkel' },
+      red: { name: 'Roter Mond', description: 'Dunkel und rot' },
+    },
     icon: {
       title: 'App-Symbol',
       auto: 'Automatisch',
@@ -1355,6 +1366,8 @@ export const de: Messages = {
       webHint: 'Auf dem iPhone-Home-Bildschirm: SprintLog entfernen und über Teilen → Zum Home-Bildschirm neu hinzufügen - dann erscheint das gewählte Symbol. In der App aus TestFlight wechselt es von selbst.',
     },
     themes: {
+      sky: { name: 'Auto', description: 'Nach Tageszeit' },
+      redmoon: { name: 'Roter Mond', description: 'Dunkel und rot' },
       matchday: { name: 'Matchday', description: 'Ruhig und nativ - Systemschrift, Lime nur fürs Wichtigste' },
       pitch: { name: 'Pitch Night', description: 'Der bisherige Look - Anzeigetafel-Schrift, Lime-Akzent' },
       clean: { name: 'Clean Pro', description: 'Ruhig und hell, Orange-Akzent' },

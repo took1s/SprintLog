@@ -139,6 +139,7 @@ function skipPain(r: Routine) {
 const flash = ref<string | null>(null);
 watch(() => reminders.focus, async (f) => {
   if (!f || f.kind !== 'routine' || !f.target || !forToday.value.some((r) => r.clientId === f.target)) return;
+  reminders.focus = null; // erledigt - sonst springt der Bildschirm bei jeder Rückkehr wieder hierher
   open.value = f.target;
   flash.value = f.target;
   await nextTick();

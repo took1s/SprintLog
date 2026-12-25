@@ -25,7 +25,7 @@ import { clearWidget, startWidgetSync } from '@/stores/widget';
 import { useHealthStore } from '@/stores/health';
 import { useAthleteStore } from '@/stores/athlete';
 const athlete = useAthleteStore();
-import { appearance, PREVIOUS_DEFAULT_THEME, setTheme, themeMigrated } from '@/lib/theme';
+import { appearance, newLookOffer, setSkyMode } from '@/lib/theme';
 import { useUiStore } from '@/stores/ui';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { useTourStore } from '@/stores/tour';
@@ -110,11 +110,13 @@ const reminders = useRemindersStore();
 watch(isAuthenticated, (signedIn) => {
   if (signedIn) { void reminders.start(); startWidgetSync(); void useHealthStore().start(); } else { void reminders.clear(); void clearWidget(); }
 }, { immediate: true });
-// Neues Standard-Theme: einmal sagen, dass es umgestellt wurde und wie man zurückkommt (nur bisherige Nutzer)
+// «Главная» mit Himmel: der Seitenhintergrund darunter ist der dunkle Boden (app.css)
+watch([isAuthenticated, tab, booting], () => { document.documentElement.classList.toggle('is-home', isAuthenticated.value && !booting.value && tab.value === 'Home'); }, { immediate: true });
+// Neuer Look: bisherigen Nutzern einmal anbieten, nie still umstellen
 watch([isAuthenticated, booting], ([signedIn, boot]) => {
-  if (!signedIn || boot || !themeMigrated.value) return;
-  themeMigrated.value = false;
-  useUiStore().toast(t('appearance.newLook'), 'info', { label: t('appearance.oldLook'), run: () => setTheme(PREVIOUS_DEFAULT_THEME) }, 10000);
+  if (!signedIn || boot || !newLookOffer.value) return;
+  newLookOffer.value = false;
+  useUiStore().toast(t('appearance.newLook'), 'info', { label: t('appearance.tryLook'), run: () => setSkyMode('auto') }, 10000);
 }, { immediate: true });
 
 // Mitteilung angetippt: Startbildschirm zeigen (Routinen, Einheit des Tages, Wochenbericht liegen dort)

@@ -557,43 +557,26 @@
 .routine-legend.is-missed { background: rgb(var(--c-danger-text) / 0.2); border-color: rgb(var(--c-danger-text) / 0.5); }
 .routine-legend.is-off { opacity: 0.5; }
 
-/* Главный экран: карточка дня */
-.today-hero {
-  --tone: var(--c-accent);
-  position: relative; margin-top: 1rem; overflow: hidden; border-radius: 1.5rem; padding: 1.25rem;
-  border: var(--border-w) solid rgb(var(--tone) / 0.35);
-  background:
-    radial-gradient(120% 90% at 100% 0%, rgb(var(--tone) / 0.2), transparent 55%),
-    linear-gradient(160deg, rgb(var(--c-surface) / 0.95), rgb(var(--c-surface) / 0.75));
-  box-shadow: 0 18px 40px -24px rgb(var(--tone) / 0.55);
-}
-.today-hero.is-light { --tone: var(--c-warn); }
-.today-hero.is-rest { --tone: var(--c-fg); }
-.today-hero.is-match { --tone: var(--c-gold); }
-.today-hero.is-rehab { --tone: var(--c-success); }
-.today-hero.is-team { --tone: var(--c-warn); }
-.today-dot { height: 8px; width: 8px; flex-shrink: 0; border-radius: 9999px; background: rgb(var(--tone)); box-shadow: 0 0 0 4px rgb(var(--tone) / 0.18); }
-.today-title { font-size: 1.75rem; line-height: 1.05; color: rgb(var(--c-fg)); }
-.today-date { font-size: var(--fs-tiny); font-weight: 700; text-transform: var(--label-case); letter-spacing: var(--label-tracking); color: rgb(var(--c-fg-2)); }
-.today-text { font-size: 15px; line-height: 1.35; color: rgb(var(--c-fg-2)); }
+/* ---------- «Главная»: Überschrift auf dem Himmel, darunter der Boden mit Hauptaktion, Ringen und Woche ----------
+   Keine Karten. Mit Himmel (sky/redmoon) reicht der Hintergrund über die ganze Breite und unter die Statusleiste;
+   die übrigen Themes zeigen denselben Aufbau auf ihrem schlichten Hintergrund. */
+.app-header.is-home { z-index: 1; margin-bottom: 0.5rem; }
+.today-date { min-width: 0; font-size: 15px; line-height: 1.25; color: rgb(var(--c-fg-2)); }
+.today-date > span { display: block; }
+.today-date > span::first-letter { text-transform: uppercase; }
+.today-hero { position: relative; }
+.home-sky { position: relative; }
+.home-sky-text { position: relative; }
+.today-title { font-size: 2.125rem; line-height: 1.06; color: rgb(var(--c-fg)); overflow-wrap: break-word; text-wrap: balance; }
+.today-title.is-long { font-size: clamp(1.5rem, 7.4vw, 1.875rem); }
+.today-title.is-giant { hyphens: auto; } /* nur Wörter, die sonst nicht in die Zeile passen */
+.today-text { margin-top: 0.5rem; max-width: 34rem; font-size: 16px; line-height: 1.35; color: rgb(var(--c-fg-2)); }
+.today-md { margin-top: 0.25rem; font-size: 14px; font-weight: 600; line-height: 1.35; color: rgb(var(--c-fg-2)); }
+.home-ground { position: relative; padding-top: 1rem; color: rgb(var(--c-fg-2)); }
+/* Hauptaktion: hier wie im Bereich Training (Grundform), auf «Главная» als ruhige Pille mit nur einem Wort */
 .today-cta-kicker { display: block; font-size: var(--fs-tiny); font-weight: 700; text-transform: var(--label-case); letter-spacing: var(--label-tracking); opacity: 0.8; }
 .today-cta-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.125rem; font-weight: 800; line-height: 1.2; }
 .today-cta-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; opacity: 0.8; }
-/* Plan-Tag, der (noch) nicht dran ist: ruhige Zeile statt Haupt-Knopf */
-.today-next {
-  display: flex; width: 100%; min-height: 4rem; align-items: center; gap: 12px; border-radius: 1.1rem; padding: 0.75rem 1rem;
-  color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.05); border: var(--border-w) solid rgb(var(--c-fg) / 0.08);
-  transition: transform 0.12s ease, background-color 0.15s ease;
-}
-.today-next .today-cta-kicker, .today-next .today-cta-meta { color: rgb(var(--c-muted)); opacity: 1; }
-.today-next:active { transform: scale(0.985); }
-.today-hero.is-train .today-title { color: rgb(var(--c-accent-text)); }
-.today-hero.is-light .today-title { color: rgb(var(--c-warn-text)); }
-.today-hero.is-match .today-title { color: rgb(var(--c-gold)); }
-.today-hero.is-rehab .today-title { color: rgb(var(--c-success-text)); }
-.today-hero.is-team .today-title { color: rgb(var(--c-warn-text)); }
-.today-ask { display: flex; height: 2.25rem; width: 2.25rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 12px; color: rgb(var(--c-accent-text)); background: rgb(var(--c-fg) / 0.06); border: var(--border-w) solid rgb(var(--c-fg) / 0.1); }
-.today-ask:active { transform: scale(0.94); }
 .today-cta {
   display: flex; width: 100%; min-height: 4rem; align-items: center; gap: 12px; border-radius: 1.1rem; padding: 0.75rem 1rem;
   color: rgb(var(--c-on-accent)); background: rgb(var(--c-accent));
@@ -602,11 +585,101 @@
 }
 .today-cta:hover { filter: brightness(1.05); }
 .today-cta:active { transform: scale(0.985); }
-.today-secondary {
-  display: flex; min-height: 3rem; align-items: center; justify-content: center; gap: 6px; border-radius: 0.9rem; padding: 0 12px;
-  font-size: 13px; font-weight: 700; color: rgb(var(--c-fg-2)); background: rgb(var(--c-fg) / 0.05); border: var(--border-w) solid rgb(var(--c-fg) / 0.1);
+.home-ground > .today-cta { min-height: 3.375rem; justify-content: center; border-radius: var(--r-pill); padding: 0.5rem 1.25rem; font-size: 17px; font-weight: 700; line-height: 1.2; }
+/* Plan-Tag, der (noch) nicht dran ist: ruhige Zeile statt Haupt-Knopf */
+.today-next {
+  display: flex; width: 100%; min-height: 4rem; align-items: center; gap: 12px; border-radius: 1.1rem; padding: 0.75rem 1rem;
+  color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.05); border: var(--border-w) solid rgb(var(--c-fg) / 0.08);
+  transition: transform 0.12s ease, background-color 0.15s ease;
 }
-.today-secondary:active { transform: scale(0.97); }
+.today-next .today-cta-kicker, .today-next .today-cta-meta { color: rgb(var(--c-muted)); opacity: 1; }
+.today-next:active { transform: scale(0.985); }
+.home-ground > .today-next { min-height: 3.5rem; padding: 0.5rem 0; border: 0; border-bottom: 1px solid rgb(var(--c-fg) / 0.16); border-radius: 0; background: none; }
+.today-next-kicker { display: block; font-size: 14px; line-height: 1.35; color: rgb(var(--c-muted)); }
+.today-next-title { display: block; overflow-wrap: break-word; font-size: 18px; font-weight: 700; line-height: 1.25; }
+.home-link { display: flex; min-height: 2.75rem; width: 100%; align-items: center; padding: 0.25rem 0; text-align: left; font-size: 14px; line-height: 1.35; color: rgb(var(--c-fg-2)); }
+.home-link.is-center { justify-content: center; font-weight: 600; }
+
+.home-rings { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 1rem; }
+.home-ring { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 4px; border-radius: var(--r-md); }
+.home-ring:active .home-ring-dial { transform: scale(0.95); }
+.home-ring-dial { position: relative; height: 70px; width: 70px; transition: transform 0.12s ease; }
+.home-ring-dial svg { height: 100%; width: 100%; transform: rotate(-90deg); fill: none; stroke-width: 5; stroke-linecap: round; }
+.home-ring-track { stroke: rgb(var(--c-fg) / 0.15); }
+.home-ring-fill { stroke: rgb(var(--c-ring, var(--accent-ring))); transition: stroke-dashoffset 0.6s var(--ease-out); }
+.home-ring-value { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-num); font-size: 21px; font-weight: 700; line-height: 1; color: rgb(var(--c-fg)); }
+.home-ring-value small { align-self: center; margin-left: 2px; font-size: 0.72em; font-weight: 600; }
+.home-ring-value.is-long { font-size: 18px; }
+.home-ring-label { max-width: 100%; font-size: 14px; line-height: 1.25; text-align: center; color: rgb(var(--c-fg-2)); }
+.coach-note { margin-top: 1rem; font-size: 15px; line-height: 1.4; color: rgb(var(--c-fg-2)); }
+.coach-note-title { font-weight: 700; color: rgb(var(--c-fg)); }
+
+:is([data-theme='sky'], [data-theme='redmoon']) { --c-ring: var(--c-fg); }
+/* Höhe der offenen Szene: so viel, dass Knopf, Ringe und Woche ohne Scrollen über die Tab-Leiste passen */
+:is([data-theme='sky'], [data-theme='redmoon']) .home-sky {
+  --sky-over: 14rem; --sky-low: 46px; --sky-top-gap: 66px;
+  --sky-band: 190px;
+  padding-bottom: var(--sky-band);
+}
+@supports (height: 1svh) {
+  :is([data-theme='sky'], [data-theme='redmoon']) .home-sky { --sky-band: clamp(140px, calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 512px), 236px); }
+}
+:is([data-theme='sky'], [data-theme='redmoon']) .home-ground { padding-top: 0.5rem; }
+/* Ohne Szene (noch nicht geladen, Fehler): schlichter Verlauf, auf dem der Text genauso lesbar ist */
+:is([data-theme='sky'], [data-theme='redmoon']) .home-sky::before, .sky-scene, .home-ground[data-theme]::before {
+  content: ''; position: absolute; left: 50%; width: 100vw; margin-left: -50vw; pointer-events: none;
+}
+:is([data-theme='sky'], [data-theme='redmoon']) .home-sky::before { top: calc(-1 * var(--sky-over)); bottom: 0; background: rgb(var(--c-bg)); }
+.home-ground[data-theme]::before { top: 0; bottom: -10rem; min-height: 24rem; background: linear-gradient(rgb(var(--c-ground)), rgb(var(--c-ground-2)) 20rem); }
+.home-ground[data-theme] > * { position: relative; }
+:is([data-theme='sky'], [data-theme='redmoon']).is-home, :is([data-theme='sky'], [data-theme='redmoon']).is-home body { background-color: rgb(var(--c-ground-2)); }
+:is([data-theme='sky'], [data-theme='redmoon']) :is(.today-date, .today-text, .today-md, .app-header.is-home .sync-pill, .app-header.is-home .header-btn) { color: rgb(var(--c-fg)); } /* auf dem Himmel nur die stärkste Farbe: Kontrast geprüft in tests/sky.test.ts */
+
+/* Szene (SkyScene.vue). Bewegt wird nur der Nebel: zwei Flächen per transform, also ohne Neuzeichnen */
+.sky-scene { top: calc(-1 * var(--sky-over)); bottom: 0; overflow: hidden; background: linear-gradient(var(--sky-1) var(--sky-over), var(--sky-2) calc(100% - var(--sky-band)), var(--sky-3) calc(100% - 40px)); }
+/* Vom Home-Bildschirm geöffnet schreibt iOS die Uhrzeit immer weiß: am Tag ist der Himmel unter der Statusleiste tiefer blau */
+.sky-scene[data-light='true']::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--sky-over) - 4.5rem + 12px); opacity: 0;
+  background: linear-gradient(rgb(var(--c-sky-top)) calc(100% - 28px), transparent);
+}
+@media (display-mode: standalone) { .sky-scene[data-light='true']::before { opacity: 1; } }
+.sky-band { position: absolute; left: 0; right: 0; bottom: 0; height: var(--sky-band); }
+.sky-fill { position: absolute; inset: 0; height: 100%; width: 100%; }
+.sky-land { position: absolute; left: 0; right: 0; bottom: 0; height: 90px; width: 100%; overflow: visible; }
+.sky-orb { position: absolute; height: 60px; width: 60px; margin: 0 0 -30px -30px; border-radius: 9999px; }
+.sky-orb.is-sun { background: color-mix(in srgb, rgb(var(--c-sun)), rgb(var(--c-sun-low)) calc(var(--warm, 0) * 100%)); box-shadow: 0 0 34px 12px rgb(var(--c-sky-white) / 0.55); }
+.sky-orb.is-moon { background: radial-gradient(circle at 40% 35%, rgb(var(--c-sky-white)), rgb(var(--c-moon-shade))); box-shadow: 0 0 36px 8px rgb(var(--c-sky-white) / 0.3); }
+.sky-orb.is-red { height: 76px; width: 76px; margin: 0 0 -38px -38px; background: radial-gradient(circle at 42% 38%, rgb(var(--c-red-1)), rgb(var(--c-red-2)) 55%, rgb(var(--c-red-3))); box-shadow: 0 0 40px 12px rgb(var(--c-red-2) / 0.42); }
+.sky-crater { fill: rgb(var(--c-crater)); filter: blur(1.6px); }
+.sky-white { fill: rgb(var(--c-sky-white)); }
+.sky-stop { stop-color: rgb(var(--c-sky-white)); }
+.sky-hill-far { fill: var(--hill-far); }
+.sky-hill-near { fill: var(--hill-near); }
+.sky-steel { fill: rgb(var(--c-ground-2)); }
+.sky-mast, .sky-goal { overflow: visible; }
+.sky-goal { fill: none; stroke: rgb(var(--c-sky-white) / 0.75); stroke-width: 1.5; }
+.sky-goal .is-net { stroke-width: 0.7; opacity: 0.6; }
+.sky-pitch { fill: rgb(var(--c-ground)); stroke: rgb(var(--c-line)); stroke-width: 1.6; }
+.sky-fog { position: absolute; left: 0; right: 0; bottom: 14px; height: 110px; }
+.sky-fog i { position: absolute; inset: 0 -90px; will-change: transform; background-repeat: no-repeat; }
+.sky-fog-a {
+  background-image: radial-gradient(closest-side, rgb(var(--fog) / 0.5), rgb(var(--fog) / 0.22) 55%, transparent), radial-gradient(closest-side, rgb(var(--fog) / 0.42), rgb(var(--fog) / 0.18) 55%, transparent), radial-gradient(closest-side, rgb(var(--fog) / 0.45), transparent);
+  background-size: 52% 34px, 46% 26px, 56% 40px; background-position: 0 58%, 62% 22%, 100% 84%; animation: sky-drift 38s ease-in-out infinite alternate;
+}
+.sky-fog-b {
+  background-image: radial-gradient(closest-side, rgb(var(--fog) / 0.42), rgb(var(--fog) / 0.2) 55%, transparent), radial-gradient(closest-side, rgb(var(--fog) / 0.4), transparent);
+  background-size: 60% 38px, 44% 24px; background-position: 26% 92%, 88% 48%; animation: sky-drift 26s ease-in-out infinite alternate-reverse;
+}
+.sky-scene.is-paused i { animation-play-state: paused; }
+@keyframes sky-drift { from { transform: translate3d(-70px, 0, 0); } to { transform: translate3d(70px, 0, 0); } }
+@media (prefers-reduced-motion: reduce) { .sky-fog i { animation: none; } .home-ring-fill { transition: none; } }
+
+/* Vorschau der vier Modi in den Einstellungen */
+.sky-swatch { position: relative; display: block; height: 3.5rem; overflow: hidden; border-radius: 0.75rem; background: linear-gradient(rgb(var(--sw-1)), rgb(var(--sw-2)) 72%, rgb(var(--sw-3)) 72%); }
+.sky-swatch::after { content: ''; position: absolute; left: 50%; top: 20%; height: 1.25rem; width: 1.25rem; margin-left: -0.625rem; border-radius: 9999px; background: rgb(var(--sw-orb)); }
+.sky-swatch[data-mode='auto'] { background: linear-gradient(90deg, rgb(var(--sw-1)) 50%, rgb(var(--sw-2)) 50%); }
+.sky-swatch[data-mode='auto']::after { background: linear-gradient(90deg, rgb(var(--sw-orb)) 50%, rgb(var(--c-sky-white)) 50%); }
+
 .section-label { margin-bottom: 0.25rem; font-size: var(--fs-tiny); font-weight: 800; text-transform: var(--label-case); letter-spacing: var(--label-tracking); color: rgb(var(--c-subtle)); }
 /* Rundgang: der Schatten dunkelt alles außer der Taste ab */
 .tour-spot {
@@ -626,6 +699,7 @@
 
 /* Nichts zu tun: auch keine Überschrift "Heute" */
 .today-list > .section-label:only-child { display: none; }
+/* Unter dem ersten Blick: Listen des Tages */
 .start-panel .routine-today, .start-panel .planned-today { margin-top: 0.75rem; }
 /* Дела дня */
 .todo-row { display: flex; min-height: 3.5rem; align-items: center; gap: 12px; border-radius: 1rem; padding: 8px 12px; border: var(--border-w) solid rgb(var(--c-fg) / 0.08); background: rgb(var(--c-fg) / 0.03); }
@@ -666,7 +740,7 @@
 .md-chip.is-high, .md-chip.is-peak { color: rgb(var(--c-warn-text)); background: rgb(var(--c-warn) / 0.14); }
 .week-md { min-height: 10px; white-space: nowrap; font-family: var(--font-num, ui-monospace, monospace); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: rgb(var(--c-subtle)); }
 .week-md.is-match { color: rgb(var(--c-gold-text)); }
-.week-day.is-today .week-md { color: rgb(var(--c-accent-text)); }
+.week-day.is-today .week-md { color: rgb(var(--c-fg)); }
 
 /* Routine-Player: Vollbild, großer Ring mit Restzeit */
 .routine-player { background: radial-gradient(120% 70% at 50% 0%, rgb(var(--c-accent) / 0.12), transparent 60%), rgb(var(--c-bg)); }
@@ -768,31 +842,19 @@
 .lib-chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 9999px; padding: 2px 8px; font-size: var(--fs-tiny); font-weight: 700; color: rgb(var(--c-subtle)); background: rgb(var(--c-fg) / 0.05); }
 .lib-chip.is-evidence { color: rgb(var(--c-success-text)); background: rgb(var(--c-success) / 0.1); }
 
-/* Woche auf dem Startbildschirm */
-.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.week-day {
-  position: relative; display: flex; min-height: 4.25rem; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 14px;
-  color: rgb(var(--c-subtle)); background: rgb(var(--c-fg) / 0.03); border: var(--border-w) solid transparent;
-  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease, color 0.2s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-.week-day:active { transform: scale(0.94); }
+/* Woche auf dem Startbildschirm: ein Balken je Tag mit Beschriftung */
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.week-day { display: flex; min-height: 2.75rem; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; padding-top: 6px; border-radius: 6px; color: rgb(var(--c-muted)); -webkit-tap-highlight-color: transparent; }
 .week-day:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
-.week-day-name { font-size: var(--fs-micro); font-weight: 800; text-transform: var(--label-case); letter-spacing: var(--label-tracking); }
-.week-day-num { display: flex; height: 1.625rem; min-width: 1.625rem; align-items: center; justify-content: center; border-radius: 9999px; font-family: var(--font-num, ui-monospace, monospace); font-size: 16px; font-weight: 800; line-height: 1; color: rgb(var(--c-fg)); }
-.week-day.is-past .week-day-num { color: rgb(var(--c-fg) / 0.65); }
-.week-day.is-today { color: rgb(var(--c-accent-text)); background: rgb(var(--c-accent) / 0.12); border-color: rgb(var(--accent-ring) / 0.6); }
-.week-day.is-selected { border-color: rgb(var(--c-fg) / 0.35); }
-.week-day.is-today.is-selected { border-color: rgb(var(--accent-ring)); }
-.week-dots { display: flex; height: 6px; gap: 3px; }
-.week-dot { height: 5px; width: 5px; border-radius: 9999px; }
-.week-dot.is-training { box-shadow: inset 0 0 0 1.5px rgb(var(--accent-ring)); }
-.week-dot.is-done { background: rgb(var(--accent-ring)); }
-.week-dot.is-match { background: rgb(var(--c-gold)); }
-.week-dot.is-team { background: rgb(var(--c-warn)); }
-.week-dot.is-extra { background: rgb(var(--c-gym)); }
-.week-dot.is-routines { background: rgb(var(--c-success)); }
-.week-dot.is-routines-part { box-shadow: inset 0 0 0 1.5px rgb(var(--c-success)); }
+.week-bar { height: 5px; width: 100%; border-radius: 3px; background: rgb(var(--c-fg) / 0.13); }
+.week-bar.is-training { background: rgb(var(--c-fg) / 0.42); }
+.week-bar.is-done { background: rgb(var(--c-ring, var(--accent-ring))); }
+.week-bar.is-match { background: rgb(var(--c-gold)); }
+.week-bar.is-now { background: rgb(var(--c-today)); }
+.week-day-name { display: block; font-size: 13px; line-height: 1.2; }
+.week-day-name::first-letter { text-transform: uppercase; }
+.week-day.is-today .week-day-name { font-weight: 700; color: rgb(var(--c-fg)); }
+.week-day.is-selected:not(.is-today) .week-day-name { color: rgb(var(--c-fg)); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Wochenbericht */
 .report-card { position: relative; overflow: hidden; border-color: rgb(var(--c-gold) / 0.35); background: linear-gradient(150deg, rgb(var(--c-gold) / 0.1), rgb(var(--c-accent) / 0.04) 55%, transparent); }
@@ -1312,41 +1374,32 @@ input[type="number"] { -moz-appearance: textfield; }
 
 /* ---------- Matchday (Standard-Theme): flach und ruhig, Lime nur als Signal ----------
    Was die Tokens nicht abdecken: Leuchten und Verläufe aus, Statusfarbe nur im Punkt, Abschnittstitel und Chips wie in iOS. */
-[data-theme='matchday'] .today-hero { background: rgb(var(--c-surface)); border-color: rgb(var(--c-fg) / 0.06); box-shadow: none; }
-[data-theme='matchday'] .today-hero .today-title { color: rgb(var(--c-fg)); }
-[data-theme='matchday'] .today-dot { box-shadow: none; }
-[data-theme='matchday'] .today-date { font-size: 13px; font-weight: 600; }
-[data-theme='matchday'] .today-cta-kicker { font-size: 12px; }
-[data-theme='matchday'] .today-cta, [data-theme='matchday'] .cyber-btn, [data-theme='matchday'] .btn-primary { box-shadow: none; }
-[data-theme='matchday'] .section-label { font-size: 20px; font-weight: 700; letter-spacing: -0.015em; color: rgb(var(--c-fg)); }
-[data-theme='matchday'] .label-xs { font-size: 13px; font-weight: 600; color: rgb(var(--c-muted)); }
-[data-theme='matchday'] .stat-label { font-size: 13px; font-weight: 500; color: rgb(var(--c-muted)); }
-[data-theme='matchday'] .chip { font-size: 14px; font-weight: 600; padding: 0.4375rem 0.875rem; }
-[data-theme='matchday'] .chip-idle { background: rgb(var(--c-fg) / 0.06); border-color: transparent; box-shadow: none; color: rgb(var(--c-fg-2)); }
-[data-theme='matchday'] .catalog-search { background: rgb(var(--c-fg) / 0.06); border-color: transparent; }
-[data-theme='matchday'] .data-tabbar { background: rgb(var(--c-fg) / 0.04); border-color: transparent; }
-[data-theme='matchday'] .data-tab-marker { background: rgb(var(--c-fg) / 0.09); box-shadow: none; }
-[data-theme='matchday'] .data-tab-active, [data-theme='matchday'] .data-tab-active:hover { color: rgb(var(--c-fg)); }
-[data-theme='matchday'] .week-day { background: transparent; color: rgb(var(--c-subtle)); }
-[data-theme='matchday'] .week-day.is-today { background: transparent; border-color: transparent; color: rgb(var(--c-fg)); }
-[data-theme='matchday'] .week-day.is-today .week-day-num { color: rgb(var(--c-on-accent)); background: rgb(var(--c-accent)); }
-[data-theme='matchday'] .week-day.is-selected, [data-theme='matchday'] .week-day.is-today.is-selected { border-color: transparent; background: rgb(var(--c-fg) / 0.07); }
-[data-theme='matchday'] .week-day.is-today .week-md { color: rgb(var(--c-fg-2)); }
-[data-theme='matchday'] .routine-today, [data-theme='matchday'] .planned-today { border-color: rgb(var(--c-fg) / 0.06); background: rgb(var(--c-surface)); }
-[data-theme='matchday'] .routine-today.is-complete { border-color: rgb(var(--c-success) / 0.35); }
-[data-theme='matchday'] .routine-today-title { font-size: 15px; font-weight: 650; color: rgb(var(--c-fg)); }
-[data-theme='matchday'] .routine-today-title.is-done { color: rgb(var(--c-success-text)); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .today-cta-kicker { font-size: 12px; }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .today-cta, :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .cyber-btn, :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .btn-primary { box-shadow: none; }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .section-label { font-size: 20px; font-weight: 700; letter-spacing: -0.015em; color: rgb(var(--c-fg)); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .label-xs { font-size: 13px; font-weight: 600; color: rgb(var(--c-muted)); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .stat-label { font-size: 13px; font-weight: 500; color: rgb(var(--c-muted)); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .chip { font-size: 14px; font-weight: 600; padding: 0.4375rem 0.875rem; }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .chip-idle { background: rgb(var(--c-fg) / 0.06); border-color: transparent; box-shadow: none; color: rgb(var(--c-fg-2)); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .catalog-search { background: rgb(var(--c-fg) / 0.06); border-color: transparent; }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .data-tabbar { background: rgb(var(--c-fg) / 0.04); border-color: transparent; }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .data-tab-marker { background: rgb(var(--c-fg) / 0.09); box-shadow: none; }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .data-tab-active, :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .data-tab-active:hover { color: rgb(var(--c-fg)); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .routine-today, :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .planned-today { border-color: rgb(var(--c-fg) / 0.06); background: rgb(var(--c-surface)); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .routine-today.is-complete { border-color: rgb(var(--c-success) / 0.35); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .routine-today-title { font-size: 15px; font-weight: 650; color: rgb(var(--c-fg)); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .routine-today-title.is-done { color: rgb(var(--c-success-text)); }
 /* Akzent-getönte Hinweis-Kästen und kleine Akzent-Labels: in Matchday neutral (Lime bleibt für Aktion, aktiven Tab, Fortschritt) */
-[data-theme='matchday'] :is(.border-accent\/20, .border-accent\/25, .border-accent\/30, .border-accent\/40) { border-color: rgb(var(--c-fg) / 0.08); }
-[data-theme='matchday'] .bg-accent\/5 { background-color: rgb(var(--c-fg) / 0.04); }
-[data-theme='matchday'] .bg-accent\/10 { background-color: rgb(var(--c-fg) / 0.07); }
-[data-theme='matchday'] :is(p, span, div, h3, h4):is(.text-tiny, .text-micro).text-accent { color: rgb(var(--c-muted)); }
-[data-theme='matchday'] .shadow-glow { box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.5); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) :is(.border-accent\/20, .border-accent\/25, .border-accent\/30, .border-accent\/40) { border-color: rgb(var(--c-fg) / 0.08); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .bg-accent\/5 { background-color: rgb(var(--c-fg) / 0.04); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .bg-accent\/10 { background-color: rgb(var(--c-fg) / 0.07); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) :is(p, span, div, h3, h4):is(.text-tiny, .text-micro).text-accent { color: rgb(var(--c-muted)); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .shadow-glow { box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.5); }
 /* Systemschrift läuft breiter als Oswald: Überschriften eine Stufe kleiner, damit sie nicht umbrechen */
-[data-theme='matchday'] .display.text-5xl { font-size: 2.5rem; }
-[data-theme='matchday'] .display.text-4xl { font-size: 2rem; }
-[data-theme='matchday'] .display.text-3xl { font-size: 1.625rem; }
-[data-theme='matchday'] .display.text-2xl { font-size: 1.375rem; }
-[data-theme='matchday'] .display.text-xl { font-size: 1.1875rem; }
-[data-theme='matchday'] .workout-chip-ai, [data-theme='matchday'] .workout-chip-ai:hover { color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.06); border-color: transparent; }
-[data-theme='matchday'] .workout-chip-ai svg { color: rgb(var(--c-accent-text)); }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .display.text-5xl { font-size: 2.5rem; }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .display.text-4xl { font-size: 2rem; }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .display.text-3xl { font-size: 1.625rem; }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .display.text-2xl { font-size: 1.375rem; }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .display.text-xl { font-size: 1.1875rem; }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .workout-chip-ai, :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .workout-chip-ai:hover { color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.06); border-color: transparent; }
+:is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .workout-chip-ai svg { color: rgb(var(--c-accent-text)); }
