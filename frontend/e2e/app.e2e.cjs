@@ -1970,6 +1970,32 @@ test('signing out offline keeps unsent changes for this account only and sends t
   assert.deepEqual(errors, []);
 });
 
+test('another account in a second tab: the first tab follows and never sends its data to the new account', async () => {
+  const { page, context, errors } = await newPage();
+  const token = await register(page, `taba_${Date.now()}`);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  await api('PUT', '/api/routines/rt-e2etabs', token, {
+    title: 'First tab', kind: 'mobility', days: 127, timesPerDay: 1, times: [], startDate: today, endDate: null, reason: null,
+    steps: [{ name: 'Hip flexor', dose: null }], source: 'user', doneDates: [],
+  });
+  await page.reload();
+  await page.waitForSelector('[data-routine=rt-e2etabs]');
+
+  const second = await context.newPage();
+  await second.goto(BASE);
+  await second.waitForSelector('[data-routine=rt-e2etabs]');
+  await logoutViaSettings(second);
+  const other = await register(second, `tabb_${Date.now()}`);
+
+  // Der erste Tab lädt von selbst neu und zeigt das neue Konto
+  await page.waitForSelector('[data-routine=rt-e2etabs]', { state: 'detached' });
+  await page.waitForSelector('h3:has-text("Bench Press")');
+  assert.deepEqual(await api('GET', '/api/routines', other), []);
+  assert.equal((await api('GET', '/api/routines', token)).length, 1);
+  assert.deepEqual(errors, []);
+});
+
 test('extra sessions: never on a match day, double day allowed, start from the start screen, done after saving; coach card moves the plan first', async () => {
   const { page, errors } = await newPage();
   const token = await register(page, `planned_${Date.now()}`);

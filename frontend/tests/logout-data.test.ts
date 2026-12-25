@@ -158,6 +158,25 @@ describe('zwei Konten auf einem Gerät', () => {
     expectOnlyUnsent(7);
   });
 
+  it('in einem anderen Tab anderes Konto angemeldet: dieser Tab sendet nichts mehr und lädt neu', async () => {
+    const writes = server();
+    const app = useAppStore();
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    await login('anna');
+    await settle();
+    void app.init();
+    // Anderer Tab: gemeinsamer Speicher, dieser Tab hat noch den alten Nutzer im Speicher
+    localStorage.setItem('sprintlog:user', JSON.stringify({ userId: 8, username: 'ben' }));
+    writes.length = 0;
+    useAthleteStore().setDaily('2026-11-13', { proteinG: 30 });
+    await settle();
+    expect(writes).toEqual([]);
+    expect(stored(7, 'daily')).toMatchObject([{ proteinG: 30, pending: true }]);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'sprintlog:user' }));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
   it('Kontowechsel mitten im Senden: der Rest geht nicht an das neue Konto', async () => {
     let release!: () => void;
     const slow = new Promise<void>((r) => { release = r; });

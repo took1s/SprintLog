@@ -785,7 +785,14 @@ export const useAppStore = defineStore('app', () => {
   // Eine Instanz für die ganze App: gleichzeitige 401 teilen sich genau einen Refresh.
   /** Zählt An- und Abmeldungen: Anfragen eines früheren Kontos erkennen sich daran als veraltet. */
   let accountEpoch = 0;
-  const account = () => accountEpoch;
+  /** In einem anderen Tab ist inzwischen ein anderes Konto angemeldet (Cookies und Speicher teilen sich alle Tabs). */
+  function otherTabSwitched(): boolean {
+    const id = user.value?.userId;
+    const stored = id ? readJson<AuthUser>(Keys.user)?.userId : null;
+    return !!stored && stored !== id;
+  }
+  // NaN ist auch sich selbst ungleich: Nach dem Wechsel im anderen Tab geht von hier keine Anfrage mehr raus
+  const account = () => (otherTabSwitched() ? NaN : accountEpoch);
   const client = createApi({
     account,
     onUnauthorized: () => handleUnauthorized(),
@@ -2958,6 +2965,8 @@ export const useAppStore = defineStore('app', () => {
 
     window.addEventListener('online', () => { online.value = true; void refreshAll(); });
     window.addEventListener('offline', () => { online.value = false; });
+    // Anderes Konto in einem anderen Tab: neu laden, dieser Tab zeigt dann dasselbe Konto. Nicht Gesendetes bleibt beim alten.
+    window.addEventListener('storage', (e) => { if (e.key === Keys.user && otherTabSwitched()) window.location.reload(); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         now.value = Date.now();
