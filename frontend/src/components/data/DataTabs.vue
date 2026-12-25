@@ -30,7 +30,8 @@ const markerStyle = computed(() => ({
   transform: scrub.dragging.value ? `translate3d(${scrub.offset.value}px, 0, 0)` : `translate3d(${index.value * 100}%, 0, 0)`,
 }));
 
-// Klebt die Leiste oben? Dann bekommt sie einen Hintergrund (vorher wirkt sie wie Teil der Seite)
+// Klebt die Leiste oben? Dann bekommt sie einen Hintergrund (vorher wirkt sie wie Teil der Seite).
+// Die Messmarke liegt um die Notch höher (.data-tabs-sentinel), verlässt den Bildschirm also genau dann, wenn die Leiste klebt.
 const sentinel = useTemplateRef<HTMLElement>('sentinel');
 const stuck = ref(false);
 let observer: IntersectionObserver | null = null;
@@ -45,8 +46,7 @@ onBeforeUnmount(() => observer?.disconnect());
 function revealTop() {
   const node = sentinel.value;
   if (!node) return;
-  const safe = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
-  const y = node.getBoundingClientRect().top + window.scrollY - safe;
+  const y = node.getBoundingClientRect().top + window.scrollY; // Notch steckt schon in der Lage der Messmarke
   if (window.scrollY > y + 1) window.scrollTo({ top: y });
 }
 defineExpose({ revealTop });
@@ -64,7 +64,7 @@ const ICONS: Record<DataTab, string[]> = {
 </script>
 
 <template>
-  <div ref="sentinel" class="h-px" aria-hidden="true"></div>
+  <div ref="sentinel" class="data-tabs-sentinel" aria-hidden="true"></div>
   <div class="data-tabs" :class="{ 'is-stuck': stuck }">
     <div ref="bar" class="data-tabbar scrub-bar" :class="{ 'is-scrubbing': scrub.dragging.value }" :style="columns"
          role="tablist" :aria-label="t('data.tabsLabel')" data-test="data-tabs">
