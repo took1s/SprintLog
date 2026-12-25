@@ -2772,7 +2772,10 @@ export const useAppStore = defineStore('app', () => {
   // =====================================================================
   // Pausentimer
   // =====================================================================
+  /** Meldung "Pause geschlossen": höchstens eine, und weg, sobald sie nicht mehr passt (neue Pause, Training beendet). */
+  let restToast = 0;
   function startTimer(seconds: number) {
+    ui.dismiss(restToast);
     timer.value = { endAt: Date.now() + seconds * 1000, duration: seconds };
     persistTimer();
   }
@@ -2783,6 +2786,7 @@ export const useAppStore = defineStore('app', () => {
     checkTimer();
   }
   function stopTimer() {
+    ui.dismiss(restToast);
     timer.value = { endAt: null, duration: 0 };
     persistTimer();
   }
@@ -2791,7 +2795,7 @@ export const useAppStore = defineStore('app', () => {
     const old = timer.value;
     if (!old.endAt) return;
     stopTimer();
-    toast(t('timer.restClosed'), 'info', { label: t('timer.restore'), run: () => {
+    restToast = toast(t('timer.restClosed'), 'info', { label: t('timer.restore'), run: () => {
       if (timer.value.endAt || !user.value) return; // inzwischen läuft die nächste Pause
       timer.value = old;
       persistTimer();
