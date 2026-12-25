@@ -5,7 +5,7 @@
 // - "Fertig" schließt eine Übung ab: kein hängender nächster Satz mehr; automatisch, sobald das Plan-Ziel erfüllt ist.
 // - ⋯ öffnet ein Aktions-Sheet (über allen Blöcken, nichts wird verdeckt).
 import AppIcon from '@/components/AppIcon.vue';
-import { computed, defineAsyncComponent, onBeforeUnmount, ref } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue';
 import { painTone } from '@/lib/routines';
 import { storeToRefs } from 'pinia';
 import { t, tn } from '@/i18n';
@@ -14,6 +14,7 @@ import { useAppStore } from '@/stores/app';
 import { effortScale, effortSentence, effortText, optionLabel, quickOptions } from '@/lib/effort';
 import { useGoalsStore } from '@/stores/goals';
 import { useAiStore } from '@/stores/ai';
+import { useGuideStore } from '@/stores/guide';
 import ElapsedClock from './ElapsedClock.vue';
 import { cardioText, formatClock, formatCompact, formatDate, formatNumber } from '@/lib/format';
 import DurationInput from '@/components/DurationInput.vue';
@@ -153,6 +154,17 @@ function popClass(index: number) {
 const sheetFor = ref<number | null>(null);
 const sheetBlock = computed(() => workoutBlocks.value.find((b) => b.exercise.id === sheetFor.value) ?? null);
 const sheetIndex = computed(() => workoutBlocks.value.findIndex((b) => b.exercise.id === sheetFor.value));
+
+// Anfänger: Karte der nächsten neuen Übung öffnet sich von selbst. Kurz warten, damit man sieht, wo man ist.
+const guide = useGuideStore();
+const GUIDE_DELAY = 500;
+let guideTimer = 0;
+watch(() => guide.blocks, (now, before) => guide.blocksChanged(now, before));
+watch(() => (sheetFor.value == null && !gymOpen.value && !drag.value ? guide.due : null), (id) => {
+  clearTimeout(guideTimer);
+  if (id != null) guideTimer = window.setTimeout(() => { void guide.openDue(id); }, GUIDE_DELAY);
+}, { immediate: true });
+onBeforeUnmount(() => clearTimeout(guideTimer));
 
 /** Aktion ausführen, dann Sheet schließen (Reihenfolge wichtig: die Aktion liest den Block aus dem Sheet). */
 function act(fn: () => void) { fn(); sheetFor.value = null; }

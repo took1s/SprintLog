@@ -8,6 +8,7 @@ import { useAppStore } from '@/stores/app';
 import { useUiStore } from '@/stores/ui';
 import type { Exercise } from '@/types';
 import { useGoalsStore } from '@/stores/goals';
+import { useGuideStore } from '@/stores/guide';
 import { techniqueFor } from '@/lib/figure';
 import { metaFor } from '@/lib/exerciseMeta';
 import { localizedTechnique } from '@/i18n/techniqueText';
@@ -21,6 +22,7 @@ import { vSheetDrag } from '@/lib/gestures';
 const app = useAppStore();
 const goals = useGoalsStore();
 const ui = useUiStore();
+const guide = useGuideStore();
 const { exerciseInfo, picker, records, workoutBlocks } = storeToRefs(app);
 const { closeExerciseInfo, exerciseFor, addExercises, lastSetLabel, openExerciseInfo, pairingsOf, togglePicked } = app;
 
@@ -34,7 +36,7 @@ const howto = computed(() => howtoFor(ex.value));
 /** Langsam mit Pause an beiden Endpunkten. Bei "Bewegung reduzieren" steht die Figur still, dann gibt es nichts zu verlangsamen. */
 const slow = ref(false);
 const canSlow = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-watch(() => ex.value?.id, () => { slow.value = false; });
+watch(() => ex.value?.id, (id) => { slow.value = false; if (id != null) guide.markSeen(id); }, { immediate: true });
 const howtoSteps = computed(() => (howto.value ? [
   { key: 'setup', label: t('info.setup'), items: howto.value.setup },
   { key: 'move', label: t('info.move'), items: howto.value.move },
@@ -55,6 +57,13 @@ const isWeight = computed(() => (ex.value?.trackingType ?? 'WeightReps') === 'We
 const goalView = computed(() => (ex.value ? goals.viewFor(ex.value.id) : null));
 const inWorkout = computed(() => !!ex.value && workoutBlocks.value.some((b) => b.exercise.id === ex.value!.id));
 const selected = computed(() => !!ex.value && picker.value.selected.includes(ex.value.id));
+/** Von selbst aufgegangen: Taste zurück zum Satz und eine, die das abschaltet. */
+const byItself = computed(() => exerciseInfo.value?.source === 'guide');
+function stopGuide() {
+  guide.setOn(false);
+  closeExerciseInfo();
+  ui.toast(t('info.guideOff'), 'info');
+}
 const fromPicker = computed(() => exerciseInfo.value?.source === 'picker' && picker.value.open);
 
 function pick() {
@@ -65,7 +74,7 @@ function pick() {
 }
 
 /** "Passt gut zu ...". Beim Ersetzen und über fremden Fenstern (Tests, Coach) wäre ein zweites Hinzufügen verwirrend. */
-const pairings = computed(() => (ex.value && exerciseInfo.value?.source !== 'overlay' && picker.value.replaceFor == null ? pairingsOf(ex.value) : []));
+const pairings = computed(() => (ex.value && exerciseInfo.value?.source !== 'overlay' && !byItself.value && picker.value.replaceFor == null ? pairingsOf(ex.value) : []));
 /** Bei offener Auswahl nur vormerken, sonst direkt in die Einheit. */
 function addPairing(e: Exercise) {
   if (picker.value.open) togglePicked(e.id);
@@ -231,6 +240,10 @@ function goal() {
                   </template>
               </div>
 
+              <div v-if="byItself" class="border-t border-white/5 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                  <button type="button" @click="closeExerciseInfo" class="btn-primary w-full rounded-xl py-4 text-sm" data-test="guide-go">{{ t('info.guideGo') }}</button>
+                  <button type="button" @click="stopGuide" class="mt-1 min-h-[2.75rem] w-full text-sm font-bold text-slate-400" data-test="guide-off">{{ t('info.guideStop') }}</button>
+              </div>
               <div v-if="fromPicker" class="border-t border-white/5 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                   <button type="button" @click="pick" :disabled="inWorkout" class="w-full rounded-xl py-4 text-sm" :class="selected ? 'btn-secondary' : 'btn-primary'" data-test="info-pick">
                       {{ inWorkout ? t('picker.inWorkout') : selected ? t('info.selected') : t('info.select') }}

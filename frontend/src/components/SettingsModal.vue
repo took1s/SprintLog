@@ -13,6 +13,7 @@ import { isNative } from '@/lib/native';
 import { useAiStore, type POSITIONS } from '@/stores/ai';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { SPORTS } from '@/lib/onboarding';
+import { useGuideStore } from '@/stores/guide';
 import { useTourStore } from '@/stores/tour';
 import AppIcon from '@/components/AppIcon.vue';
 import { useRemindersStore } from '@/stores/reminders';
@@ -23,6 +24,7 @@ const ai = useAiStore();
 /** RIR ist eine Spielart der Fachbegriffe - ohne sie gibt es nichts umzuschalten. */
 const toggles = computed(() => TOGGLES.filter((k) => k !== 'useRir' || useAppStore().settings.expertTerms));
 const onboarding = useOnboardingStore();
+const guide = useGuideStore();
 function startTour() { useAppStore().settingsOpen = false; useTourStore().start(); }
 const shownSport = computed(() => onboarding.sport ?? 'football');
 /** Der Plan enthält noch Spiel- oder Team-Tage: nichts still ändern, nur darauf hinweisen. */
@@ -143,6 +145,10 @@ const setRowTime = (row: ReminderRow, value: string) => { if (value) reminders.u
                          class="flex cursor-pointer items-center justify-between rounded-xl border border-white/5 bg-black/20 p-3">
                       <span class="text-sm text-slate-200">{{ t(`settings.toggles.${key}`) }}</span>
                       <input v-model="settings[key]" type="checkbox" class="h-5 w-5">
+                  </label>
+                  <label class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/5 bg-black/20 p-3">
+                      <span class="text-sm text-slate-200">{{ t('settings.guide') }}</span>
+                      <input :checked="guide.on" @change="guide.setOn(($event.target as HTMLInputElement).checked)" type="checkbox" class="h-5 w-5 flex-shrink-0" data-test="settings-guide">
                   </label>
               </div>
 
