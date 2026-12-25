@@ -8,6 +8,7 @@ import { createClientSync, isNetworkError, isTemporaryError, newClientId } from 
 import { RETEST_DUE, testDue, type TestId, type TestResult } from '../lib/fitnessTests';
 import { attemptNote, bestOf, BLOCKS, type Attempt, type BlockId, type Endurance, type Timing } from '../lib/testDay';
 import { addDays } from '../lib/routines';
+import { entriesOn, proteinSum, validGrams, type ProteinEntry } from '../lib/proteinEntries';
 import { readJson, userKeys, writeJson } from '../lib/storage';
 import { localDay } from '../lib/wellness';
 import { useUiStore } from './ui';
@@ -73,6 +74,7 @@ export function weightTrend(logs: readonly DailyLog[], today: string, days = 56)
 export const useAthleteStore = defineStore('athlete', () => {
   const tests = ref<TestResult[]>([]);
   const daily = ref<DailyLog[]>([]);
+  const proteinEntries = ref<ProteinEntry[]>([]);
   /** Eingabe eines Testtags (Sheet). */
   const testSheet = ref<{ open: boolean; day: string; only: TestId | null }>({ open: false, day: localDay(), only: null });
 
@@ -218,14 +220,56 @@ export const useAthleteStore = defineStore('athlete', () => {
     void pushDaily();
   }
 
-  /** Eiweiß hinzufügen (Schnellknöpfe); negativ = korrigieren, nie unter 0. */
-  function addProtein(grams: number, day = today.value) {
-    const cur = daily.value.find((d) => d.day === day)?.proteinG ?? 0;
-    setDaily(day, { proteinG: Math.max(0, Math.min(600, cur + grams)) });
+  // ---------- Eiweiß: ein Eintrag je Mahlzeit ----------
+
+  const persistProtein = () => { const k = keys(); if (k) writeJson(k.protein, proteinEntries.value); };
+  const proteinSync = createClientSync<ProteinEntry>({
+    path: '/api/protein',
+    items: () => proteinEntries.value,
+    setItems: (list) => { proteinEntries.value = list; },
+    persist: persistProtein,
+    api: () => app().api(),
+    body: ({ day, grams, food, time }) => ({ day, grams, food: food ?? null, time: time ?? null }),
+    onRejected: (_e, err) => { console.warn('[protein] rejected', err); useUiStore().toast(t('body.proteinRejected'), 'error'); },
+  });
+  function changeProtein(list: ProteinEntry[]) {
+    proteinEntries.value = list;
+    persistProtein();
+    void proteinSync.push();
   }
 
+  /** Eiweiß hinzufügen; ohne Tag = der Tag in diesem Moment (nicht der Minutentakt der App - wichtig um Mitternacht). */
+  function addProtein(grams: number, day?: string, food: ProteinEntry['food'] = null): string | null {
+    const g = validGrams(grams);
+    if (g == null) return null;
+    const now = new Date();
+    const on = day ?? localDay(now);
+    const time = on === localDay(now) ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` : null;
+    const entry: ProteinEntry = { clientId: newClientId('pe'), day: on, grams: g, food, time, updatedAt: now.toISOString(), pending: 'put' };
+    changeProtein([...proteinEntries.value, entry]);
+    return entry.clientId;
+  }
+
+  function updateProtein(clientId: string, grams: number) {
+    const g = validGrams(grams);
+    if (g == null) return;
+    changeProtein(proteinEntries.value.map((e) => (e.clientId === clientId ? { ...e, grams: g, updatedAt: new Date().toISOString(), pending: 'put' as const } : e)));
+  }
+
+  function removeProtein(clientId: string) {
+    changeProtein(proteinEntries.value.map((e) => (e.clientId === clientId ? { ...e, updatedAt: new Date().toISOString(), pending: 'delete' as const } : e)));
+  }
+
+  /** Gelöschten Eintrag zurückholen (gleiche Id: auch wenn das Löschen schon gesendet ist, entsteht kein Doppel). */
+  function restoreProtein(entry: ProteinEntry) {
+    changeProtein([...proteinEntries.value.filter((e) => e.clientId !== entry.clientId), { ...entry, updatedAt: new Date().toISOString(), pending: 'put' }]);
+  }
+
+  const proteinOn = (day: string) => proteinSum(proteinEntries.value, daily.value.find((d) => d.day === day)?.proteinG, day);
+  const proteinEntriesOn = (day: string) => entriesOn(proteinEntries.value, day);
+
   const latestWeight = computed(() => [...daily.value].reverse().find((d) => d.weightKg != null)?.weightKg ?? useAiStore().profile.weightKg ?? null);
-  const protein = computed(() => ({ today: todayLog.value?.proteinG ?? 0, target: proteinTarget(latestWeight.value) }));
+  const protein = computed(() => ({ today: proteinOn(today.value), target: proteinTarget(latestWeight.value) }));
 
   // ---------- Laden ----------
 
@@ -235,8 +279,10 @@ export const useAthleteStore = defineStore('athlete', () => {
     tests.value = readJson<TestResult[]>(k.fitnessTests, []);
     testDay.value = readJson<TestDaySession | null>(k.testDay, null);
     daily.value = readJson<DailyLog[]>(k.daily, []);
+    proteinEntries.value = readJson<ProteinEntry[]>(k.protein, []);
     if (!app().online) return;
     await testSync.pull();
+    await proteinSync.pull();
     try {
       await pushDaily();
       const fresh = await app().api().get<DailyLog[]>('/api/daily?days=180');
@@ -248,13 +294,14 @@ export const useAthleteStore = defineStore('athlete', () => {
     }
   }
 
-  async function pushPending() { await Promise.allSettled([testSync.push(), pushDaily()]); }
+  async function pushPending() { await Promise.allSettled([testSync.push(), proteinSync.push(), pushDaily()]); }
 
-  function clear() { tests.value = []; daily.value = []; testSheet.value = { open: false, day: localDay(), only: null }; testDay.value = null; testDayOpen.value = false; }
+  function clear() { tests.value = []; daily.value = []; proteinEntries.value = []; testSheet.value = { open: false, day: localDay(), only: null }; testDay.value = null; testDayOpen.value = false; }
 
   return {
     connect, tests, daily, today, due, todayLog, testSheet, latestWeight, protein,
-    saveResults, removeResult, openTests, closeTests, setDaily, addProtein, load, pushPending, clear,
+    saveResults, removeResult, openTests, closeTests, setDaily, load,
+    proteinEntries, addProtein, updateProtein, removeProtein, restoreProtein, proteinOn, proteinEntriesOn, pushPending, clear,
     testDay, testDayOpen, startTestDay, patchTestDay, finishTestDay, discardTestDay, openTestDay, closeTestDay,
     RETEST_DUE,
   };

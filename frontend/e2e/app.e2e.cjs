@@ -2260,8 +2260,10 @@ test('athlete data: fitness tests with levels, protein, weight and match details
   await page.click('[data-test=protein-add]');
   await page.fill('[data-test=weight-input]', '75.4');
   await page.click('[data-test=weight-save]');
-  const daily = await waitFor(async () => { const l = await api('GET', '/api/daily', token); return l[0]?.proteinG === 70 && l[0]?.weightKg === 75.4 ? l : null; });
+  const daily = await waitFor(async () => { const l = await api('GET', '/api/daily', token); return l[0]?.weightKg === 75.4 ? l : null; });
   assert.equal(daily.length, 1);
+  const protein = await waitFor(async () => { const l = await api('GET', '/api/protein', token); return l.length === 2 ? l : null; });
+  assert.deepEqual(protein.map((p) => `${p.food}:${p.grams}`).sort(), ['null:40', 'quark:30']);
 
   // Spiel mit Position, Endstand und Selbsteinschätzung
   await page.click('nav >> text=FIELD');
@@ -2354,16 +2356,29 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   await page.click('button[aria-label="Plus 0.1 kg"]');
   assert.equal(await page.inputValue('[data-test=weight-input]'), '76.6');
   await page.click('[data-test=weight-save]');
-  // Eiweiß gestern: Quark + Shake, Shake rückgängig
+  // Eiweiß gestern: Quark + Shake; Shake ändern, löschen, zurückholen, wieder löschen
   await page.click('[data-protein="quark"]');
   await page.click('[data-protein="shake"]');
   assert.equal((await page.textContent('[data-test=protein-today]')).trim(), '54');
-  await page.click('[data-test=protein-undo]');
-  assert.equal((await page.textContent('[data-test=protein-today]')).trim(), '30');
+  const total = async (n) => page.waitForFunction((v) => document.querySelector('[data-test=protein-today]').textContent.trim() === v, String(n));
+  await page.click('[data-test=protein-entry] button:has-text("Shake")');
+  await page.fill('[data-test=protein-entry-grams]', '40');
+  await page.click('[data-test=protein-entry-save]');
+  await total(70);
+  await page.click('[data-test=protein-entry] button:has-text("Shake")');
+  await page.click('[data-test=protein-entry-delete]');
+  await total(30);
+  await page.click('[data-test=toast-action]');
+  await total(70);
+  await page.click('[data-test=protein-entry] button:has-text("Shake")');
+  await page.click('[data-test=protein-entry-delete]');
+  await total(30);
+  const entries = await waitFor(async () => { const l = await api('GET', '/api/protein', token); return l.length === 1 ? l : null; });
+  assert.deepEqual([entries[0].day, entries[0].grams, entries[0].food, entries[0].time], [day(-1), 30, 'quark', null]);
   const daily = await waitFor(async () => {
     const l = await api('GET', '/api/daily', token);
     const y = l.find((d) => d.day === day(-1));
-    return y?.weightKg === 76.6 && y?.proteinG === 30 && l.find((d) => d.day === day(0))?.weightKg === 76.4 ? l : null;
+    return y?.weightKg === 76.6 && l.find((d) => d.day === day(0))?.weightKg === 76.4 ? l : null;
   });
   assert.ok(daily);
   // Uhr-Anleitung je Marke

@@ -25,6 +25,11 @@ public static class AthleteEndpoints
         var daily = app.MapGroup("/api/daily").RequireAuthorization().WithTags("Daily log");
         daily.MapGet("/", GetDaily);
         daily.MapPut("/{day}", PutDaily);
+
+        var protein = app.MapGroup("/api/protein").RequireAuthorization().WithTags("Protein");
+        protein.MapGet("/", GetProtein);
+        protein.MapPut("/{clientId}", PutProtein);
+        protein.MapDelete("/{clientId}", DeleteProtein);
     }
 
     private static async Task<IResult> GetTests(HttpContext http, AppDbContext db, CancellationToken ct)
@@ -123,5 +128,55 @@ public static class AthleteEndpoints
         if (log.WeightKg is { } kg && !await db.DailyLogs.AnyAsync(d => d.UserId == userId && d.Day > date && d.WeightKg != null, ct))
             await db.AthleteProfiles.Where(p => p.UserId == userId).ExecuteUpdateAsync(s => s.SetProperty(p => p.WeightKg, (double?)kg), ct);
         return Results.Ok(DailyLogResponse.From(log));
+    }
+
+    /// <summary>Eiweiß-Einträge der letzten Tage (die App zeigt 14 Tage; ältere bleiben gespeichert).</summary>
+    private static async Task<IResult> GetProtein(HttpContext http, AppDbContext db, TimeProvider time, CancellationToken ct, int days = 90)
+    {
+        var userId = http.User.GetUserId();
+        if (userId is null) return Results.Unauthorized();
+        var from = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime).AddDays(-Math.Clamp(days, 1, MaxDailyDays));
+        var list = await db.ProteinEntries.AsNoTracking().Where(p => p.UserId == userId && p.Day >= from).OrderBy(p => p.Day).ThenBy(p => p.Id).ToListAsync(ct);
+        return Results.Ok(list.Select(ProteinEntryResponse.From));
+    }
+
+    private static async Task<IResult> PutProtein(string clientId, ProteinEntryInput input, HttpContext http, AppDbContext db, TimeProvider time, CancellationToken ct)
+    {
+        var userId = http.User.GetUserId();
+        if (userId is null) return Results.Unauthorized();
+        if (!AiRequests.IsValidId(clientId)) return new ValidationErrors().Add("clientId", "Invalid id.").ToResult();
+        var now = time.GetUtcNow().UtcDateTime;
+        var errors = input.Validate(DateOnly.FromDateTime(now));
+        if (errors.HasErrors) return errors.ToResult();
+
+        var entry = await db.ProteinEntries.FirstOrDefaultAsync(p => p.UserId == userId && p.ClientId == clientId, ct);
+        var created = entry is null;
+        if (created && await db.ProteinEntries.CountAsync(p => p.UserId == userId && p.Day == input.Day, ct) >= ProteinEntry.MaxPerDay)
+            return new ValidationErrors().Add("day", $"At most {ProteinEntry.MaxPerDay} entries per day are allowed.").ToResult();
+        entry ??= db.ProteinEntries.Add(new ProteinEntry { UserId = userId.Value, ClientId = clientId }).Entity;
+        entry.Day = input.Day;
+        entry.Grams = input.Grams;
+        entry.Food = input.Food;
+        entry.Time = input.Time;
+        entry.UpdatedAt = now;
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException) when (created)
+        {
+            // Dieselbe Anfrage kam doppelt (Antwort ging verloren): als Änderung wiederholen
+            db.ChangeTracker.Clear();
+            return await PutProtein(clientId, input, http, db, time, ct);
+        }
+        return Results.Ok(ProteinEntryResponse.From(entry));
+    }
+
+    private static async Task<IResult> DeleteProtein(string clientId, HttpContext http, AppDbContext db, CancellationToken ct)
+    {
+        var userId = http.User.GetUserId();
+        if (userId is null) return Results.Unauthorized();
+        await db.ProteinEntries.Where(p => p.UserId == userId && p.ClientId == clientId).ExecuteDeleteAsync(ct);
+        return Results.NoContent();
     }
 }

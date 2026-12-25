@@ -28,6 +28,7 @@ public class AppDbContext : DbContext
     public DbSet<Routine> Routines => Set<Routine>();
     public DbSet<FitnessTest> FitnessTests => Set<FitnessTest>();
     public DbSet<DailyLog> DailyLogs => Set<DailyLog>();
+    public DbSet<ProteinEntry> ProteinEntries => Set<ProteinEntry>();
     public DbSet<PlannedWorkout> PlannedWorkouts => Set<PlannedWorkout>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -195,6 +196,17 @@ public class AppDbContext : DbContext
             e.ToTable("DailyLogs");
             e.HasIndex(d => new { d.UserId, d.Day }).IsUnique();
             e.HasOne<User>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProteinEntry>(e =>
+        {
+            e.ToTable("ProteinEntries");
+            e.HasIndex(p => new { p.UserId, p.ClientId }).IsUnique();
+            e.HasIndex(p => new { p.UserId, p.Day });
+            e.Property(p => p.ClientId).HasMaxLength(64);
+            e.Property(p => p.Food).HasMaxLength(16);
+            e.Property(p => p.Time).HasMaxLength(5);
+            e.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Routine>(e =>

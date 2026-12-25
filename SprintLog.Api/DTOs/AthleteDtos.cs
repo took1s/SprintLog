@@ -32,3 +32,17 @@ public record DailyLogResponse(DateOnly Day, double? WeightKg, int? ProteinG, in
 {
     public static DailyLogResponse From(DailyLog d) => new(d.Day, d.WeightKg, d.ProteinG, d.SleepMinutes, d.RestingHr, d.Hrv, d.Steps, d.UpdatedAt);
 }
+
+public record ProteinEntryInput(DateOnly Day, int Grams, string? Food = null, string? Time = null)
+{
+    public ValidationErrors Validate(DateOnly today) => new ValidationErrors()
+        .AddIf(Day > today.AddDays(1) || Day < today.AddYears(-5), "day", "Day is out of range.")
+        .AddIf(Grams is < 1 or > 600, "grams", "Protein must be between 1 and 600 g.")
+        .AddIf(Food is not null && (Food.Length is 0 or > 16 || !Food.All(char.IsAsciiLetterOrDigit)), "food", "Unknown food.")
+        .AddIf(Time is not null && !TimeOnly.TryParseExact(Time, "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _), "time", "Time must be HH:mm.");
+}
+
+public record ProteinEntryResponse(string ClientId, DateOnly Day, int Grams, string? Food, string? Time, DateTime UpdatedAt)
+{
+    public static ProteinEntryResponse From(ProteinEntry p) => new(p.ClientId, p.Day, p.Grams, p.Food, p.Time, p.UpdatedAt);
+}

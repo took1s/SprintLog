@@ -3467,6 +3467,49 @@ namespace SprintLog.Api.Migrations
                     b.ToTable("ProgramExercises");
                 });
 
+            modelBuilder.Entity("SprintLog.Api.Models.ProteinEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Food")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Grams")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Time")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ClientId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "Day");
+
+                    b.ToTable("ProteinEntries", (string)null);
+                });
+
             modelBuilder.Entity("SprintLog.Api.Models.RecoveryCode", b =>
                 {
                     b.Property<long>("Id")
@@ -4232,6 +4275,15 @@ namespace SprintLog.Api.Migrations
                     b.Navigation("Exercise");
 
                     b.Navigation("WeekSteps");
+                });
+
+            modelBuilder.Entity("SprintLog.Api.Models.ProteinEntry", b =>
+                {
+                    b.HasOne("SprintLog.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SprintLog.Api.Models.RecoveryCode", b =>
