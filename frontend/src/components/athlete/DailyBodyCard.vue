@@ -123,14 +123,8 @@ function removeRow(r: Row) {
 
 <template>
   <section class="glass-panel rounded-3xl p-5" data-test="body-card">
-      <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-              <h2 class="display text-2xl text-white">{{ t('body.title') }}</h2>
-          </div>
-      </div>
-
       <!-- Tag: heute oder nachtragen -->
-      <div class="no-scrollbar -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1" role="radiogroup" :aria-label="t('wellness.day')" data-test="body-days">
+      <div class="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="radiogroup" :aria-label="t('wellness.day')" data-test="body-days">
           <button v-for="d in days" :key="d.day" type="button" role="radio" :aria-checked="day === d.day" :data-day="d.day"
                   class="relative flex-shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors"
                   :class="day === d.day ? 'border-accent/70 bg-accent/15 text-white' : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'" @click="day = d.day">

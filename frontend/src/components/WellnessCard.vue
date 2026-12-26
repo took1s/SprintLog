@@ -39,8 +39,7 @@ const bar = (value: number | null) => ({ good: 'bg-emerald-400', ok: 'bg-white/3
   <div class="glass-panel rounded-3xl p-5" data-test="wellness-card">
       <div class="mb-3 flex items-start justify-between gap-3">
           <div>
-              <h3 class="display text-white">{{ t('wellness.title') }}</h3>
-              <p class="font-mono text-tiny text-slate-500">{{ t('wellness.subtitle') }}</p>
+              <p class="text-sm text-slate-400">{{ t('wellness.subtitle') }}</p>
           </div>
           <div v-if="readinessToday != null" class="text-right">
               <div class="font-mono text-2xl font-black" :class="tone" data-test="readiness">{{ readinessToday }}%</div>

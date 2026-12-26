@@ -98,15 +98,15 @@ async function saveEdit(m: CoachMemory) {
       <div v-if="memoryOpen" class="fixed inset-0 z-[80] flex items-end justify-center bg-ink/80 sm:items-center" @click.self="close" @keydown.esc.stop="close">
           <div v-sheet-drag="close" ref="panel" tabindex="-1" class="glass-panel modal-panel flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl outline-none sm:rounded-3xl"
                role="dialog" aria-modal="true" aria-labelledby="memory-title" data-test="coach-memory">
-              <header class="flex items-start justify-between gap-3 px-6 pb-3 pt-6">
+              <header class="flex items-start justify-between gap-3 px-4 pb-3 pt-6">
                   <div class="min-w-0">
                       <h2 id="memory-title" class="display mt-1 break-words text-2xl text-white">{{ t('ai.memory.title') }}</h2>
                       <p class="mt-1 text-xs leading-relaxed text-slate-400">{{ t('ai.memory.intro') }}</p>
                   </div>
-                  <button type="button" @click="close" class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                  <button type="button" @click="close" class="sheet-close" :aria-label="t('common.close')">✕</button>
               </header>
 
-              <div class="flex-1 overflow-y-auto px-6 pb-4">
+              <div class="flex-1 overflow-y-auto px-4 pb-4">
                   <!-- Selbst eintragen -->
                   <form class="rounded-2xl border border-white/10 bg-white/[0.03] p-3" @submit.prevent="add" data-test="memory-add">
                       <label class="sr-only" for="memory-new">{{ t('ai.memory.placeholder') }}</label>
@@ -171,7 +171,7 @@ async function saveEdit(m: CoachMemory) {
                   </section>
               </div>
 
-              <footer class="border-t border-white/5 px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+              <footer class="border-t border-white/5 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
                   <p class="mb-2 text-[11px] leading-snug text-slate-400">{{ t('ai.memory.privacy') }}</p>
                   <HoldButton v-if="memory.length" :label="t('ai.memory.clear')" @confirm="ai.clearMemory({ confirmed: true })" @fallback="ai.clearMemory()"
                               class="min-h-[2.75rem] w-full rounded-xl border border-white/10 px-4 text-[11px] font-bold caps text-slate-400 tracking-label hover:text-red-300" data-test="memory-clear" />

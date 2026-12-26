@@ -27,14 +27,14 @@ const close = () => (teamModal.value.open = false);
 <template>
   <transition name="sheet">
       <div v-if="teamModal.open" class="fixed inset-0 z-50 flex items-end justify-center bg-ink/85 sm:items-center" @click.self="close">
-          <form v-sheet-drag:handle="close" @submit.prevent="saveTeam" class="glass-panel modal-panel max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl p-6 sm:rounded-3xl sm:p-8"
+          <form v-sheet-drag:handle="close" @submit.prevent="saveTeam" class="glass-panel modal-panel max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl p-4 pt-6 sm:rounded-3xl sm:p-8"
                 role="dialog" aria-modal="true" :aria-label="`${teamModal.editing ? t('match.editTitle') : t('team.title')} ${t('team.titleAccent')}`" data-test="team-modal">
               <div class="mb-5 flex items-start justify-between gap-3">
                   <div>
                       <h3 class="text-2xl display text-white">{{ teamModal.editing ? t('match.editTitle') : t('team.title') }} <span class="text-accent">{{ t('team.titleAccent') }}</span></h3>
                       <p class="mt-1 font-mono text-tiny text-slate-400">{{ t('team.info') }}</p>
                   </div>
-                  <button type="button" @click="close" class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                  <button type="button" @click="close" class="sheet-close" :aria-label="t('common.close')">✕</button>
               </div>
 
               <div class="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">

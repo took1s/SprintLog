@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // «Данные»: Kacheln mit echten Werten, ehrliche Leere, Seiten dahinter, Sprünge von anderen Bereichen.
-import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import DataView from '../src/components/data/DataView.vue';
@@ -33,6 +33,10 @@ function setup({ history = [] as Workout[], known = true } = {}) {
   const w = mount(DataView, { attachTo: document.body, global: { stubs: { OverviewPanel: true, ProgressPanel: true } } });
   return { app, w, tile: (s: string) => w.get(`[data-section=${s}]`), page: () => { const p = w.find('[data-test=data-page]'); return p.exists() ? p.attributes('data-page') : null; } };
 }
+
+// Seiten laden nach (chart.js): erst fertig werden lassen, sonst endet der Lauf mitten im Import
+enableAutoUnmount(afterEach);
+afterEach(() => vi.dynamicImportSettled());
 
 beforeEach(() => {
   setActivePinia(createPinia());

@@ -2819,7 +2819,7 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   // Der frühere Abschnitt «Athlet» liegt jetzt auf vier Seiten
   for (const [section, cards] of [['sleep', ['sleep-card']], ['tests', ['tests-card']], ['watch', ['health']], ['body', ['body-card', 'body-trends']]]) {
     await openData(page, section);
-    for (const card of cards) await page.waitForSelector(`[data-test=data-page] > [data-test=${card}]`);
+    for (const card of cards) await page.waitForSelector(`[data-test=data-page] > .frame-sheet > [data-test=${card}]`);
   }
   // Heute wiegen, gestern nachtragen (±0,1 vom letzten Wert)
   await page.fill('[data-test=weight-input]', '76.4');
@@ -3242,6 +3242,65 @@ test('update: an unchanged picture comes from the old version\'s cache, a broken
     if (name.endsWith('night')) assert.deepEqual([type, size], ['image/webp', 4], `${name}: kept, not downloaded again`);
     else assert.ok(type === 'image/webp' && size > 10000, `${name}: the broken entry was replaced`);
   }
+  await context.close();
+});
+
+test('inner pages: name with the way back on top, one sheet below, nothing sticks out (de, ru)', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `inner_${Date.now()}`);
+  const bad = [];
+  const check = async (where) => {
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      bad.push(...await page.evaluate(([at, w]) => {
+        const out = [];
+        const back = document.querySelector('.sub-page h1 [data-back]').getBoundingClientRect();
+        const sheet = document.querySelector('.sub-page > .frame-sheet').getBoundingClientRect();
+        if (back.height < 44) out.push(`${at} ${w}: back ${back.height}px`);
+        if (document.querySelectorAll('.sub-page h1').length !== 1) out.push(`${at} ${w}: not one h1`);
+        if (sheet.bottom < innerHeight - 1) out.push(`${at} ${w}: sheet ends at ${sheet.bottom}`);
+        if (document.documentElement.scrollWidth > innerWidth) out.push(`${at} ${w}: scrolls sideways`);
+        for (const el of document.querySelectorAll('.sub-page h1 span:not(.sr-only), .sub-page .btn-secondary, .sub-page .btn-ghost, .sub-page .cyber-btn, .sub-page .cyber-outline-btn')) {
+          const r = el.getBoundingClientRect();
+          if (r.right > innerWidth || el.scrollWidth > el.clientWidth + 1 && el.clientWidth) out.push(`${at} ${w}: ${el.textContent.trim()}`);
+        }
+        return out;
+      }, [where, width]));
+    }
+  };
+  for (const lang of ['de', 'ru']) {
+    await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
+    await page.reload();
+    await page.waitForSelector('[data-test=start-panel]');
+    const tab = (i) => page.click(`[data-test=main-tabs] [role=tab] >> nth=${i}`);
+    await tab(1);
+    await page.click('[data-test=open-catalog]');
+    await check(`${lang} catalog`);
+    await page.click('[data-test=catalog-back]');
+    await tab(2);
+    for (const row of ['routines', 'planned', 'goals', 'wellness', 'load', 'library']) {
+      await page.click(`[data-plan-row=${row}]`);
+      await check(`${lang} ${row}`);
+      if (row !== 'library') await page.click('[data-test=plan-back]');
+    }
+    // Plan-Editor: «Tag entfernen» ragte auf Deutsch aus der Karte
+    await page.click('[data-test=plan-library] .cyber-outline-btn >> nth=0');
+    const days = page.locator('form[role=dialog] .danger-btn.flex-shrink-0');
+    if (!await days.count()) await page.click('[data-test=editor-add-day]');
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      const gap = await days.first().evaluate((b) => b.parentElement.getBoundingClientRect().right - b.getBoundingClientRect().right);
+      if (gap < -0.5) bad.push(`${lang} editor ${width}: remove button ${-gap}px outside`);
+    }
+    await page.keyboard.press('Escape');
+    await tab(3);
+    for (const section of ['records', 'history', 'progress', 'body', 'sleep', 'calendar', 'tests', 'overview', 'watch']) {
+      await openData(page, section);
+      await check(`${lang} ${section}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+  assert.deepEqual(errors, []);
   await context.close();
 });
 

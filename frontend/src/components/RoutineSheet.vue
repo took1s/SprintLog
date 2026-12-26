@@ -118,15 +118,15 @@ function save() {
       <div v-if="editor.open" class="fixed inset-0 z-[70] flex items-end justify-center bg-ink/80 sm:items-center" @click.self="routines.close()" @keydown.esc.stop="routines.close()">
           <form v-sheet-drag:handle="() => routines.close()" class="glass-panel modal-panel flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl"
                 role="dialog" aria-modal="true" aria-labelledby="routine-sheet-title" data-test="routine-sheet" @submit.prevent="save">
-              <div class="flex items-start justify-between gap-3 px-6 pb-3 pt-6">
+              <div class="flex items-start justify-between gap-3 px-4 pb-3 pt-6">
                   <div class="min-w-0">
                       <p class="text-tiny font-bold caps text-accent tracking-label">{{ t('routines.title') }}</p>
                       <h2 id="routine-sheet-title" class="display mt-1 truncate text-2xl text-white">{{ editor.clientId ? t('routines.sheet.editTitle') : t('routines.sheet.newTitle') }}</h2>
                   </div>
-                  <button type="button" @click="routines.close()" class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                  <button type="button" @click="routines.close()" class="sheet-close" :aria-label="t('common.close')">✕</button>
               </div>
 
-              <div class="flex-1 overflow-y-auto px-6 pb-4">
+              <div class="flex-1 overflow-y-auto px-4 pb-4">
                   <label class="label-xs mb-2" for="routine-title">{{ t('routines.sheet.name') }}</label>
                   <input id="routine-title" ref="titleInput" v-model="d.title" type="text" maxlength="60" class="field h-12 w-full rounded-xl px-4" :placeholder="t('routines.sheet.namePlaceholder')" data-test="routine-title">
 

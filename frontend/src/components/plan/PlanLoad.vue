@@ -13,14 +13,14 @@ const acwrPos = computed(() => Math.min(100, Math.max(0, (((loadInfo.value.ratio
 
 <template>
   <div data-test="plan-load" class="glass-panel rounded-3xl p-5">
-      <div class="mb-3 flex items-center justify-between">
-          <h3 class="display text-white">{{ t('plan.trainingLoad') }}</h3>
+      <div class="mb-4 flex">
           <span class="rounded-full border px-3 py-1 text-micro font-black caps tracking-widest" :class="zoneClass(loadZone.tone)">{{ loadZone.label }}</span>
       </div>
-      <div class="mb-3 grid grid-cols-3 gap-3 text-center">
-          <div class="rounded-xl border border-white/5 bg-black/20 p-3"><div class="stat-label">{{ t('plan.acute') }}</div><div class="mt-1 font-mono text-lg font-black text-white">{{ loadInfo.acute }}</div></div>
-          <div class="rounded-xl border border-white/5 bg-black/20 p-3"><div class="stat-label">{{ t('plan.chronic') }}</div><div class="mt-1 font-mono text-lg font-black text-white">{{ loadInfo.chronic }}</div></div>
-          <div class="rounded-xl border border-white/5 bg-black/20 p-3"><div class="stat-label">{{ t('plan.acwr') }}</div><div class="mt-1 font-mono text-lg font-black" :class="zoneClass(loadZone.tone).split(' ')[0]">{{ loadInfo.ratio ?? '--' }}</div></div>
+      <!-- Spaltenbreite nach Inhalt: «Соотношение» passt bei 320 px in kein Drittel -->
+      <div class="mb-3 grid grid-cols-[repeat(3,auto)] gap-2 text-center">
+          <div class="rounded-xl border border-white/5 bg-black/20 px-2 py-3"><div class="stat-label">{{ t('plan.acute') }}</div><div class="mt-1 font-mono text-lg font-black text-white">{{ loadInfo.acute }}</div></div>
+          <div class="rounded-xl border border-white/5 bg-black/20 px-2 py-3"><div class="stat-label">{{ t('plan.chronic') }}</div><div class="mt-1 font-mono text-lg font-black text-white">{{ loadInfo.chronic }}</div></div>
+          <div class="rounded-xl border border-white/5 bg-black/20 px-2 py-3"><div class="stat-label">{{ t('plan.acwr') }}</div><div class="mt-1 font-mono text-lg font-black" :class="zoneClass(loadZone.tone).split(' ')[0]">{{ loadInfo.ratio ?? '--' }}</div></div>
       </div>
       <!-- Verhältnis akut/chronisch auf einer Skala mit Zonen: wo stehe ich, wo beginnt das Risiko -->
       <div v-if="loadInfo.ratio !== null" class="mb-4 mt-1" data-test="acwr-scale">

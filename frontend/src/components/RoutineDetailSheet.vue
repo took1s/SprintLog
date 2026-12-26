@@ -86,16 +86,16 @@ function edit() {
       <div v-if="r && p" class="fixed inset-0 z-[70] flex items-end justify-center bg-ink/80 sm:items-center" @click.self="routines.closeDetail()" @keydown.esc.stop="routines.closeDetail()">
           <section v-sheet-drag:handle="() => routines.closeDetail()" class="glass-panel modal-panel flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl"
                    role="dialog" aria-modal="true" aria-labelledby="routine-detail-title" data-test="routine-detail">
-              <div class="flex items-start justify-between gap-3 px-6 pb-3 pt-6">
+              <div class="flex items-start justify-between gap-3 px-4 pb-3 pt-6">
                   <div class="min-w-0">
                       <p class="text-tiny font-bold caps text-accent tracking-label">{{ t('routines.title') }}<template v-if="r.source === 'coach'"> · {{ t('routines.byCoach') }}</template></p>
                       <h2 id="routine-detail-title" class="display mt-1 break-words text-2xl leading-tight text-white">{{ r.title }}</h2>
                       <RoutineMeta :routine="r" class="mt-1" />
                   </div>
-                  <button type="button" @click="routines.closeDetail()" class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                  <button type="button" @click="routines.closeDetail()" class="sheet-close" :aria-label="t('common.close')">✕</button>
               </div>
 
-              <div class="flex-1 overflow-y-auto px-6 pb-4">
+              <div class="flex-1 overflow-y-auto px-4 pb-4">
                   <!-- Kennzahlen -->
                   <dl class="grid grid-cols-3 gap-2">
                       <div class="routine-stat">

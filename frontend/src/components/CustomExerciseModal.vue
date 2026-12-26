@@ -12,13 +12,13 @@ const { saveCustomExercise } = app;
 <template>
   <transition name="sheet">
       <div v-if="customModal.open" class="fixed inset-0 z-40 flex items-end justify-center bg-ink/80 sm:items-center" @click.self="customModal.open = false">
-          <form v-sheet-drag:handle="() => (customModal.open = false)" @submit.prevent="saveCustomExercise" class="glass-panel modal-panel w-full max-w-md rounded-t-3xl p-6 sm:rounded-3xl sm:p-8" role="dialog" aria-modal="true" :aria-label="t('catalog.customExercise')">
+          <form v-sheet-drag:handle="() => (customModal.open = false)" @submit.prevent="saveCustomExercise" class="glass-panel modal-panel w-full max-w-md rounded-t-3xl p-4 pt-6 sm:rounded-3xl sm:p-8" role="dialog" aria-modal="true" :aria-label="t('catalog.customExercise')">
               <div class="mb-6 flex items-start justify-between">
                   <div>
                       <h3 class="text-2xl display text-white">{{ t('custom.title') }} <span class="text-accent">{{ t('custom.titleAccent') }}</span></h3>
                       <p class="mt-1 font-mono text-tiny caps tracking-widest text-slate-400">{{ t('custom.onlyYou') }}</p>
                   </div>
-                  <button type="button" @click="customModal.open = false" class="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                  <button type="button" @click="customModal.open = false" class="sheet-close" :aria-label="t('common.close')">✕</button>
               </div>
 
               <label class="label-xs mb-2" for="cx-name">{{ t('custom.name') }}</label>

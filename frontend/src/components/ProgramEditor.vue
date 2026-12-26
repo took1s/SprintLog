@@ -35,10 +35,10 @@ const DELOADS = [null, 3, 4, 5, 6, 8] as const;
 <template>
   <transition name="sheet">
       <div v-if="programEditor.open" class="fixed inset-0 z-50 flex items-end justify-center bg-ink/85 sm:items-center" @click.self="programEditor.open = false">
-          <form v-sheet-drag:handle="() => (programEditor.open = false)" @submit.prevent="saveProgram" class="glass-panel modal-panel max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl p-5 sm:rounded-3xl sm:p-7" role="dialog" aria-modal="true" :aria-label="programEditor.draft.id ? `${t('editor.titleEdit')} ${t('editor.titleEditAccent')}` : `${t('editor.titleNew')} ${t('editor.titleAccent')}`">
+          <form v-sheet-drag:handle="() => (programEditor.open = false)" @submit.prevent="saveProgram" class="glass-panel modal-panel max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl p-4 pt-6 sm:rounded-3xl sm:p-7" role="dialog" aria-modal="true" :aria-label="programEditor.draft.id ? `${t('editor.titleEdit')} ${t('editor.titleEditAccent')}` : `${t('editor.titleNew')} ${t('editor.titleAccent')}`">
               <div class="mb-5 flex items-start justify-between">
                   <h3 class="text-2xl display text-white">{{ programEditor.draft.id ? t('editor.titleEdit') : t('editor.titleNew') }} <span class="text-accent">{{ programEditor.draft.id ? t('editor.titleEditAccent') : t('editor.titleAccent') }}</span></h3>
-                  <button type="button" @click="programEditor.open = false" class="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                  <button type="button" @click="programEditor.open = false" class="sheet-close" :aria-label="t('common.close')">✕</button>
               </div>
 
               <div class="mb-5 grid grid-cols-6 gap-3">
@@ -62,8 +62,8 @@ const DELOADS = [null, 3, 4, 5, 6, 8] as const;
 
               <div v-for="(day, d) in programEditor.draft.days" :key="d" class="mb-4 rounded-2xl border border-white/10 bg-black/20 p-4">
                   <div class="mb-3 flex items-center gap-2">
-                      <input v-model="day.name" maxlength="40" class="cyber-input flex-1 rounded-lg p-2 text-sm font-bold" :aria-label="t('editor.dayName', { n: d + 1 })">
-                      <button type="button" v-if="programEditor.draft.days.length > 1" @click="removeDay(d)" class="danger-btn rounded-lg px-3 py-2 text-micro font-bold caps tracking-widest">{{ t('editor.removeDay') }}</button>
+                      <input v-model="day.name" maxlength="40" class="cyber-input min-w-0 flex-1 rounded-lg p-2 text-sm font-bold" :aria-label="t('editor.dayName', { n: d + 1 })">
+                      <button type="button" v-if="programEditor.draft.days.length > 1" @click="removeDay(d)" class="danger-btn flex-shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-micro font-bold caps tracking-widest">{{ t('editor.removeDay') }}</button>
                   </div>
                   <div v-for="(row, i) in day.exercises" :key="i" class="mb-2 rounded-xl border border-white/5 bg-black/30 p-3">
                       <div class="mb-2 flex items-center gap-2">
@@ -120,7 +120,7 @@ const DELOADS = [null, 3, 4, 5, 6, 8] as const;
                   </div>
                   <button type="button" @click="addExerciseRow(day)" class="mt-1 w-full rounded-lg border border-dashed border-white/15 py-2 text-tiny font-bold caps tracking-widest text-slate-500 hover:border-accent/50 hover:text-accent">{{ t('editor.addExercise') }}</button>
               </div>
-              <button type="button" v-if="programEditor.draft.days.length < 7" @click="addDay" class="mb-5 w-full rounded-xl border border-dashed border-white/15 py-3 text-tiny font-bold caps tracking-widest text-slate-400 hover:border-accent/50 hover:text-accent">{{ t('editor.addDay') }}</button>
+              <button type="button" data-test="editor-add-day" v-if="programEditor.draft.days.length < 7" @click="addDay" class="mb-5 w-full rounded-xl border border-dashed border-white/15 py-3 text-tiny font-bold caps tracking-widest text-slate-400 hover:border-accent/50 hover:text-accent">{{ t('editor.addDay') }}</button>
 
               <p v-if="programEditor.error" class="mb-3 font-mono text-xs text-red-400" role="alert">{{ programEditor.error }}</p>
               <div class="flex gap-3">
