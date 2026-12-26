@@ -98,6 +98,18 @@ describe('sections', () => {
   });
 });
 
+test('report a problem: a ready e-mail with the version, but nothing about the person', () => {
+  const { w } = setup();
+  const href = w.get('[data-test=settings-report]').attributes('href')!;
+  expect(href).toMatch(/^mailto:sprintlog\.client@gmail\.com\?subject=/);
+  const text = decodeURIComponent(href);
+  expect(text).toContain('What happened?\r\n');
+  expect(text).toContain('SprintLog v4');
+  expect(text).toContain(navigator.userAgent);
+  expect(text, 'no user name').not.toContain('tester');
+  expect(href, 'mail programs show a plus sign as it is').not.toContain('+');
+});
+
 describe('way back', () => {
   test('Escape and Android back: first the overview, then out, focus returns to the row', async () => {
     const { app, w } = setup();

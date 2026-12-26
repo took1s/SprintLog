@@ -1462,7 +1462,7 @@ label.set-row { cursor: pointer; }
 .set-warn.set-group { padding: 0; }
 .set-label.is-danger { color: rgb(var(--c-danger-text)); }
 .set-chevron { width: 1.125rem; height: 1.125rem; flex-shrink: 0; color: rgb(var(--c-muted)); }
-.set-link { min-height: 2.75rem; font-size: 15px; font-weight: 600; color: rgb(var(--c-accent-text)); }
+.set-link { display: inline-flex; min-height: 2.75rem; align-items: center; font-size: 15px; font-weight: 600; color: rgb(var(--c-accent-text)); }
 .set-form { padding: 0.75rem 0 1rem; border-bottom: 1px solid rgb(var(--c-fg) / 0.14); }
 
 /* Übersicht: Symbol, Name, darunter was gerade gilt */

@@ -1559,6 +1559,7 @@ export const ru: Messages = {
     deleteInfo: 'Аккаунт, все тренировки и свои упражнения будут удалены навсегда. Если хочешь сохранить данные, сначала сделай экспорт.',
     confirmPassword: 'Подтверди паролем',
     deleteForever: 'Удалить навсегда',
+    report: { button: 'Сообщить о проблеме', subject: 'Проблема в SprintLog', questions: 'Что случилось?\n\n\nЧто было перед этим?\n\n', fallback: 'Если почта не открылась, напиши на {email}' },
     version: 'SprintLog v4',
     nothingToExport: 'Пока нечего экспортировать.',
     errors: { password: 'Введи пароль для подтверждения.' },
