@@ -1,6 +1,6 @@
-// Woche im Bereich «План»: Inhalt der Tage und ehrliche Balkenhöhe.
+// Woche im Bereich «План»: Inhalt der Tage und ehrlicher Umfang.
 import { describe, expect, test } from 'vitest';
-import { MIN_HEIGHT, PLAIN_HEIGHT, REST_HEIGHT, planWeek, type PlanWeekInput } from '../src/lib/planWeek';
+import { planWeek, weekProgress, type PlanWeekInput } from '../src/lib/planWeek';
 import { programStatus } from '../src/lib/program';
 import type { PlannedWorkout } from '../src/lib/planned';
 import type { TrainingProgram, Workout } from '../src/types';
@@ -24,25 +24,25 @@ function week(p: TrainingProgram | null, workouts: Workout[] = [], planned: Plan
 }
 const kinds = (d: { events: { kind: string }[] }) => d.events.map((e) => e.kind);
 
-describe('Balkenhöhe', () => {
+describe('Umfang', () => {
   test('gleiches Maß für Geplantes und Eingetragenes: Arbeitssätze ohne Aufwärmen', () => {
     const w = workout(21, 6, { programDayId: 11, sets: [set({ isWarmup: true }), ...Array.from({ length: 6 }, () => set())] });
     const [mo, tu, we, , fr] = week(program(), [w]);
     expect([mo!.sets, we!.sets, fr!.sets]).toEqual([6, 4, 6]);
-    expect([mo!.height, fr!.height]).toEqual([1, 1]);
-    expect(we!.height).toBeCloseTo(4 / 6);
-    expect(tu).toMatchObject({ tone: 'rest', height: REST_HEIGHT, sets: null });
+    expect(tu).toMatchObject({ tone: 'rest', sets: null });
   });
 
-  test('ohne vergleichbare Zahl immer dieselbe Höhe: Spiel, Mannschaft, langer Lauf', () => {
+  test('nichts schätzen, wo Sätze nichts sagen: Spiel, Mannschaft, langer Lauf', () => {
     const run = [{ id: 11, name: 'Run', position: 0, exercises: [ex(1, { trackingType: 'Duration', time: 2400, repsMin: null })] }];
     const d = week(program({ trainingDays: 0b0010000, matchDays: 0b1000000, teamDays: 0b0100000, days: run }));
-    expect([d[4]!.height, d[5]!.height, d[6]!.height]).toEqual([PLAIN_HEIGHT, PLAIN_HEIGHT, PLAIN_HEIGHT]);
-    expect(d[4]!.sets).toBeNull();
+    expect([d[4]!.sets, d[5]!.sets, d[6]!.sets]).toEqual([null, null, null]);
   });
 
-  test('kurze Einheit bleibt über dem Ruhetag', () => {
-    expect(week(null, [workout(21, 30), workout(22, 1)])[1]!.height).toBe(MIN_HEIGHT);
+  test('erledigt von geplant: Trainings und Zusatz-Einheiten, ohne Spiel und Mannschaft', () => {
+    const p = program({ matchDays: 0b1000000, teamDays: 0b0000010 });
+    expect(weekProgress(week(p))).toEqual({ done: 0, total: 3 });
+    expect(weekProgress(week(p, [workout(21, 6, { programDayId: 11 }), workout(22, 0, { workoutType: 'Team' })], [extra(24)]))).toEqual({ done: 1, total: 4 });
+    expect(weekProgress(week(null))).toEqual({ done: 0, total: 0 });
   });
 });
 

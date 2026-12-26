@@ -31,7 +31,7 @@ export const en: LegalTexts = {
         { title: 'AI coach (Anthropic)', text: [
           'When you ask the coach, have a plan or an analysis created, or have a plan translated, our server sends to Anthropic (Claude): your question, the latest chat messages, a summary of your training, your athlete profile, the coach memory and the training and health values needed for the answer. We do not send your username, e-mail or password. Do not write anything into the chat that does not belong there.',
           'According to Anthropic, this data is usually deleted within 30 days and is not used to train its models. Anthropic may process it in the USA, based on the EU standard contractual clauses.',
-          'Without your consent everything else in the app works as usual. You can withdraw it in the settings under "Privacy".',
+          'Without your consent everything else in the app works as usual. You can withdraw it in the settings under "Account", section "Privacy".',
         ] },
         { title: 'Who processes data for us', list: [
           'Render (app server), region: {region}.',
@@ -39,6 +39,7 @@ export const en: LegalTexts = {
           'GitHub (encrypted backup of the database).',
           'Sentry (error reports, stored in the EU): technical error, app version and user number, no training data.',
           'Brevo (sending e-mails): only if you add an e-mail address.',
+          'Google (Gmail, our mailbox): only if you write to us, for example with "Report a problem". The mail contains app version, language, look, screen size and browser; you see all of it before sending and can delete it.',
           'Anthropic (AI coach): only with your consent.',
         ], text: ['Some of these providers are based in the USA or have parent companies there. Transfers rely on standard contractual clauses or the EU-US Data Privacy Framework.'] },
         { title: 'How long', list: [
@@ -70,7 +71,7 @@ export const en: LegalTexts = {
     delete: {
       title: 'Delete your account',
       sections: [
-        { title: 'In the app', list: ['Open the settings.', 'Tap "Delete account & all data" at the very bottom.', 'Confirm with your password.'] },
+        { title: 'In the app', list: ['Open the settings.', 'Tap "Account".', 'Tap "Delete account & all data" at the very bottom.', 'Confirm with your password.'] },
         { title: 'Without the app', text: ['Log in on this website in your browser and do the same. If you can no longer get into your account, write to {email} and give your username.'] },
         { title: 'What is deleted', text: ['Account, workouts, health data, plans, profile, coach memory and consents: immediately and permanently. They disappear from encrypted backups after 30 days at the latest.'] },
       ],

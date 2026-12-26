@@ -10,10 +10,12 @@ import { useGoalsStore } from '@/stores/goals';
 import { usePlannedStore } from '@/stores/planned';
 import { useRoutinesStore } from '@/stores/routines';
 import { parseDay } from '@/lib/routines';
+import { useSwipeNav } from '@/lib/scrub';
 import CoachHint from '@/components/CoachHint.vue';
 import GoalsPanel from '@/components/GoalsPanel.vue';
 import PlannedPanel from '@/components/PlannedPanel.vue';
 import RoutinesPanel from '@/components/RoutinesPanel.vue';
+import SubPage from '@/components/SubPage.vue';
 import WellnessCard from '@/components/WellnessCard.vue';
 import PlanLibrary from '@/components/plan/PlanLibrary.vue';
 import PlanLoad from '@/components/plan/PlanLoad.vue';
@@ -22,7 +24,7 @@ import PlanProgram from '@/components/plan/PlanProgram.vue';
 import PlanWeek from '@/components/plan/PlanWeek.vue';
 
 const app = useAppStore();
-const { activeProgram, checkIn, loadZone, loadingPrograms, otherPrograms, readinessToday } = storeToRefs(app);
+const { activeProgram, checkIn, loadZone, loadingPrograms, otherPrograms, readinessToday, sessionActive } = storeToRefs(app);
 const { views: goals } = storeToRefs(useGoalsStore());
 const { next: extras } = storeToRefs(usePlannedStore());
 const routines = useRoutinesStore();
@@ -47,14 +49,15 @@ const rows = computed(() => {
 });
 
 const page = ref<Page | null>(null);
-const back = useTemplateRef<HTMLButtonElement>('back');
+const back = useTemplateRef<InstanceType<typeof SubPage>>('back');
+const title = computed(() => rows.value.find((r) => r.id === page.value)?.label ?? '');
 let scrollBefore = 0;
 async function open(id: Page) {
   if (!page.value) scrollBefore = window.scrollY;
   page.value = id;
   await nextTick();
   window.scrollTo(0, 0);
-  back.value?.focus({ preventScroll: true });
+  back.value?.focus();
 }
 async function close() {
   const from = page.value;
@@ -63,6 +66,9 @@ async function close() {
   window.scrollTo(0, scrollBefore);
   document.querySelector<HTMLElement>(`[data-plan-row="${from}"]`)?.focus({ preventScroll: true });
 }
+// Nach rechts wischen = zurück
+const root = useTemplateRef<HTMLElement>('root');
+useSwipeNav(root, (dir) => { if (dir < 0) void close(); }, () => !!page.value);
 
 // Check-in von «Главная» oder aus einer Erinnerung: direkt die Eingabe zeigen (auch wenn der Bereich gerade erst öffnet)
 watch(() => checkIn.value.open, (isOpen) => { if (isOpen && page.value !== 'wellness') void open('wellness'); }, { immediate: true });
@@ -72,22 +78,17 @@ watch(() => otherPrograms.value.length, (n) => { if (!n && page.value === 'own')
 </script>
 
 <template>
-  <section>
+  <section ref="root">
       <div v-if="loadingPrograms" class="flex justify-center py-20">
           <div class="h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent"></div>
       </div>
 
-      <div v-else-if="page" class="plan-page" :data-page="page" data-test="plan-page">
-          <button ref="back" type="button" class="plan-back" data-back data-test="plan-back" @click="close">
-              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 6l-6 6 6 6"/></svg>
-              {{ t('plan.week.back') }}
-          </button>
+      <SubPage v-else-if="page" ref="back" :key="page" :title="title" test="plan-back" :session="sessionActive" :data-page="page" data-test="plan-page" @back="close">
           <component :is="PAGES[page]" />
-      </div>
+      </SubPage>
 
-      <template v-else>
-          <CoachHint id="plan" />
-          <PlanWeek @library="open('library')" />
+      <PlanWeek v-else @library="open('library')">
+          <template #hint><CoachHint id="plan" /></template>
           <ul class="plan-rows" data-test="plan-rows">
               <li v-for="r in rows" :key="r.id">
                   <button type="button" class="plan-row" :data-plan-row="r.id" @click="open(r.id)">
@@ -97,17 +98,14 @@ watch(() => otherPrograms.value.length, (n) => { if (!n && page.value === 'own')
                   </button>
               </li>
           </ul>
-      </template>
+      </PlanWeek>
   </section>
 </template>
 
 <style scoped>
 .plan-rows { margin-top: 2rem; border-top: 1px solid rgb(var(--c-fg) / 0.14); }
 .plan-row { display: flex; min-height: 3.25rem; width: 100%; align-items: center; gap: 0.75rem; padding: 0.625rem 0; border-bottom: 1px solid rgb(var(--c-fg) / 0.14); text-align: left; color: rgb(var(--c-muted)); }
-.plan-row:focus-visible, .plan-back:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
+.plan-row:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
 .plan-row-label { max-width: 60%; flex-shrink: 0; font-size: 16px; font-weight: 600; line-height: 1.3; color: rgb(var(--c-fg)); }
 .plan-row-value { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 1.35; text-align: right; color: rgb(var(--c-fg-2)); }
-.plan-back { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.25rem; margin: -0.5rem 0 0.75rem -0.375rem; padding-right: 0.75rem; font-size: 16px; font-weight: 600; color: rgb(var(--c-fg-2)); }
-/* Die Seite ist schon der Rahmen: keine Karte um den ganzen Inhalt */
-.plan-page > .glass-panel { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 </style>

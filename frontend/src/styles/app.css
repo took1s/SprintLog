@@ -12,11 +12,24 @@
 @tailwind utilities;
 
 @layer base {
-  /* Platz der Tab-Leiste unten: über dem Home-Indikator, auf dem Desktop mit etwas Luft */
-  :root { --tabbar-bottom: max(10px, calc(env(safe-area-inset-bottom) - 8px)); --tabbar-space: calc(var(--tabbar-bottom) + 4.25rem); }
+  /* Rahmen: Kopf 52px und Tab-Leiste 56px stehen fest, der Inhalt läuft darunter durch. Über dem Home-Indikator reicht etwas weniger als die volle Sicherheitszone. */
+  :root {
+    --header-h: 3.25rem; --tabbar-h: 3.5rem; --tabbar-bottom: max(0px, calc(env(safe-area-inset-bottom) - 12px)); --tabbar-space: calc(var(--tabbar-bottom) + var(--tabbar-h) + 0.5rem);
+    scroll-padding: calc(env(safe-area-inset-top) + var(--header-h) + 0.75rem) 0 var(--tabbar-space);
+  }
 
   /* Auch der Wurzel-Hintergrund in Themenfarbe: Lücken beim Ein-/Ausblenden der Tastatur oder beim Zurückscrollen bleiben dunkel statt weiß */
   html { -webkit-text-size-adjust: 100%; background-color: rgb(var(--c-bg)); }
+
+  /* iPhone, vom Home-Bildschirm gestartet: WebKit gibt der App nur dann die volle Bildschirmhöhe, wenn die Seite mindestens so hoch ist
+     (WebKit 301108). Ein offenes Fenster hält den Body fest (lib/scrollLock), die Seite wird kurz - und unter jedem Fenster blieb ein leerer
+     Streifen in Höhe der Statusleiste. min(): ohne Statusleiste im Bild (Android) kommt nichts dazu. */
+  @media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); } }
+
+  /* Datum und Uhrzeit: iOS zeichnet sie als eigene Taste, rechnet den Innenabstand auf die volle Breite drauf und zentriert den Wert.
+     Das Feld ragte rechts hinaus und das ganze Fenster ließ sich seitlich schieben. Die Auswahl von iOS öffnet sich weiterhin. */
+  input:is([type='date'], [type='time'], [type='datetime-local']) { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
+  input::-webkit-date-and-time-value { margin: 0; min-height: 1lh; text-align: inherit; }
 
   /*
    * Kein Doppeltipp-Zoom (iOS Safari zoomt sonst, wenn man im Gym schnell mehrmals tippt, z. B. auf ✓ oder Stepper).
@@ -50,6 +63,9 @@
      Verlauf über den oberen Bildschirmrand hinaus ("Coach öffnet sich, aber man sieht nichts") */
   .fixed.inset-0.items-end > .h-\[92dvh\] { height: min(92dvh, 100%); }
   .fixed.inset-0.items-end > * { max-height: 100%; }
+  /* Fenster scrollen nur senkrecht; der letzte Knopf bleibt über dem Home-Indikator */
+  [aria-modal='true'].overflow-y-auto, [aria-modal='true'] .overflow-y-auto { overflow-x: hidden; }
+  @media (max-width: 639px) { .fixed.inset-0.items-end > .modal-panel.overflow-y-auto { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); } }
   /* Offene Tastatur (iPhone): das Sheet rückt in den sichtbaren Bereich über der Tastatur (Werte aus lib/scrollLock); der Hintergrund bleibt ganz abgedunkelt.
      So muss iOS beim Tippen nichts verschieben - das Eingabefeld steht direkt über der Tastatur, der Kopf bleibt sichtbar. */
   html[data-keyboard] .fixed.inset-0.items-end { padding-top: calc(var(--vv-top, 0px) + env(safe-area-inset-top) + 12px); padding-bottom: var(--kb, 0px); }
@@ -110,6 +126,10 @@
 
   /* Dialoge: deckend, damit nichts durchscheint */
   .modal-panel { background: var(--modal-bg); backdrop-filter: none; -webkit-backdrop-filter: none; } /* deckend: Blur dahinter wäre unsichtbare Arbeit */
+  /* Fenster gehören zum selben Rahmen: Rundung und Ränder wie das Blatt der Seiten */
+  @media (max-width: 639px) { .modal-panel.rounded-t-3xl { border-radius: 28px 28px 0 0; } }
+  .sheet-close { display: flex; height: 2.75rem; width: 2.75rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; background: rgb(var(--c-fg) / 0.08); color: rgb(var(--c-fg-2)); }
+  .sheet-close:hover { color: rgb(var(--c-fg)); }
   .backdrop { background: var(--backdrop); }
 
   /* Primärbutton */
@@ -182,14 +202,27 @@
   .chip-active { background: rgb(var(--c-sel)); border-color: rgb(var(--sel-ring)); color: rgb(var(--c-on-sel)); }
   .chip-idle { @apply glass-panel text-slate-400 hover:text-white; }
 
-  /* Kopf: großer Titel des Bereichs (wie iOS) */
-  .app-header { position: relative; display: flex; min-height: 3rem; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 1rem; }
-  .app-title { min-width: 0; overflow: hidden; padding: 0.1em 0; /* Unterlängen ("Training") nicht abschneiden */ text-overflow: ellipsis; white-space: nowrap; font-size: clamp(1.4rem, 8vw, 2rem); color: rgb(var(--c-fg)); }
-  /* Lange Bereichsnamen ("Тренировка") neben Coach und Einstellungen: kleiner statt abgeschnitten */
-  .app-title.is-long { font-size: clamp(1.1rem, 6.2vw, 2rem); }
+  /* Glas der beiden festen Leisten. Nur hier: viele verschwommene Flächen lassen Safari auf dem iPhone abstürzen */
+  .bar-glass { background: rgb(var(--c-glass)); }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .bar-glass { background: rgb(var(--c-glass) / 0.87); -webkit-backdrop-filter: blur(22px) saturate(1.7); backdrop-filter: blur(22px) saturate(1.7); }
+    @media (prefers-reduced-transparency: reduce) { .bar-glass { background: rgb(var(--c-glass)); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+  }
+
+  /* Kopf: fest, Name des Bereichs links, Coach und Einstellungen rechts */
+  .app-header { position: fixed; left: 0; right: 0; top: 0; z-index: 30; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); box-shadow: inset 0 -1px rgb(var(--c-fg) / 0.12); }
+  /* Vom Home-Bildschirm geöffnet schreibt iOS Uhrzeit und Akku immer weiß: im Hellen liegt dahinter ein dunkler Verlauf (Kontrast: tests/frame.test.ts) */
+  .app-header { transition: background-color 0.2s ease; }
+  .app-header.is-over { background: rgb(var(--c-bg) / 0.5); }
+  [data-scheme='light'] .app-header.is-over { background: rgb(var(--c-glass) / 0.6); }
+  .app-header::before { content: ''; position: absolute; inset: 0 0 auto; height: calc(env(safe-area-inset-top) * 1.3); pointer-events: none; opacity: 0; background: linear-gradient(rgb(var(--c-status)) 48%, transparent); }
+  @media (display-mode: standalone) { [data-scheme='light'] .app-header::before { opacity: 1; } }
+  .app-header-row { @apply relative mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 sm:px-8; height: var(--header-h); }
+  .app-title { min-width: 0; overflow: hidden; padding: 0.1em 0; /* Unterlängen ("Training") nicht abschneiden */ text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 700; line-height: 1.2; color: rgb(var(--c-fg)); transition: transform 0.2s var(--ease-out); }
+  .app-title::first-letter { text-transform: uppercase; }
   .header-btn {
     display: flex; height: 2.75rem; width: 2.75rem; align-items: center; justify-content: center; border-radius: 9999px;
-    color: rgb(var(--c-fg-2)); background: rgb(var(--c-fg) / 0.06); transition: color 0.15s ease, transform 0.12s ease;
+    color: rgb(var(--c-fg-2)); transition: color 0.15s ease, transform 0.12s ease;
   }
   .header-btn:hover { color: rgb(var(--c-fg)); }
   .header-btn:active { transform: scale(0.94); }
@@ -198,44 +231,53 @@
     display: flex; min-height: 2.75rem; min-width: 1.5rem; align-items: center; justify-content: center; gap: 6px; border-radius: 9999px; padding: 0 6px;
     font-size: 11px; font-weight: 700; text-transform: var(--label-case); letter-spacing: var(--label-tracking);
   }
-  /* Liegt im Abstand unter dem Kopf: der Inhalt springt nicht, wenn der Status wechselt */
-  .sync-text { position: absolute; left: 0; top: calc(100% - 4px); line-height: 1rem; white-space: nowrap; }
+  /* Zweite Zeile im Kopf unter dem Namen: der Inhalt springt nicht, wenn der Status wechselt */
+  .sync-text { @apply absolute left-4 sm:left-8; bottom: 5px; line-height: 14px; white-space: nowrap; letter-spacing: 0; }
+  .app-header.has-status .app-title { transform: translateY(-8px); }
   .sync-pill.is-green { color: rgb(var(--c-success-text)); }
   .sync-pill.is-blue { color: rgb(var(--c-accent-text)); }
   .sync-pill.is-orange { color: rgb(var(--c-warn-text)); }
   .sync-pill.is-red { color: rgb(var(--c-danger-text)); }
 
-  /* Haupt-Tabs: schwebende Leiste unten (Daumenbereich), Marker gleitet mit */
+  /* Haupt-Tabs: feste Glasleiste über die ganze Breite (Daumenbereich) */
   .tabbar-wrap {
-    position: fixed; left: 0; right: 0; z-index: 40; display: flex; justify-content: center; pointer-events: none;
-    bottom: var(--tabbar-bottom); padding: 0 16px;
-    transition: transform 0.25s var(--ease-out), opacity 0.2s ease;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 0 env(safe-area-inset-right) var(--tabbar-bottom) env(safe-area-inset-left);
+    box-shadow: inset 0 1px rgb(var(--c-fg) / 0.12); transition: transform 0.25s var(--ease-out), opacity 0.2s ease;
   }
-  .tabbar-wrap.is-hidden { transform: translateY(140%); opacity: 0; }
-  .tabbar {
-    position: relative; display: flex; width: 100%; max-width: 26rem; padding: 5px; pointer-events: auto;
-    border-radius: 9999px; background: rgb(var(--c-surface-2)); /* deckend: sonst scheint Text durch die Beschriftung */
-    border: var(--border-w) solid rgb(var(--c-fg) / 0.08);
-    box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.45), 0 1px 0 rgb(var(--c-fg) / 0.04) inset;
-  }
+  .tabbar-wrap.is-hidden { transform: translateY(100%); opacity: 0; }
+  .tabbar { @apply relative mx-auto flex max-w-3xl; height: var(--tabbar-h); padding: 0 4px; }
   .tab-btn {
-    position: relative; display: flex; flex: 1; min-height: 3.25rem; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    border-radius: 9999px; color: rgb(var(--c-subtle)); transition: color 0.2s ease;
+    position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: rgb(var(--c-fg-2)); transition: color 0.2s ease;
   }
   .tab-btn:hover { color: rgb(var(--c-fg)); }
-  .tab-icon { height: 22px; width: 22px; transition: transform 0.24s var(--ease-out); }
+  .tab-icon { height: 24px; width: 24px; transition: transform 0.24s var(--ease-out); }
   .tab-label { font-size: 11px; font-weight: 600; line-height: 1.1; letter-spacing: var(--label-tracking); text-transform: var(--btn-case); }
   /* Schmale iPhones: "Тренировка" ohne Sperrung, sonst ragt das Wort in den Nachbarn */
   @media (max-width: 400px) { .tab-label { letter-spacing: 0; font-size: clamp(9.5px, 2.8vw, 11px); } }
+  /* Marker nur beim Halten und Ziehen: zeigt, welcher Bereich beim Loslassen gewählt wird */
   .tab-indicator {
-    position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 4); border-radius: 9999px;
-    background: rgb(var(--c-fg) / 0.08);
-    transition: transform 0.22s var(--ease-out);
+    position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: var(--r-lg); opacity: 0;
+    background: rgb(var(--c-fg) / 0.1); transition: transform 0.22s var(--ease-out), opacity 0.15s ease;
   }
+  .is-scrubbing .tab-indicator { opacity: 1; }
   .tab-active, .tab-active:hover { color: rgb(var(--c-accent-text)); }
   /* Laufende Einheit: Punkt am Bereich Training */
   .tab-live { position: absolute; top: 5px; left: calc(50% + 11px); height: 7px; width: 7px; border-radius: 9999px; background: rgb(var(--c-accent-text)); }
   .tab-active .tab-icon { transform: translateY(-1px); }
+
+  /* Rahmen: farbiger Kopfbereich mit dem Wichtigsten, darunter ein gemeinsames Blatt bis zum Seitenende. Abstände nur 8/16/24/32.
+     Die Flächen gehen über die ganze Breite und unter dem Glas weiter; das eigene isolate hält sie hinter dem Text. */
+  .page { padding-top: calc(var(--header-h) + 1.5rem); }
+  .frame { display: flex; min-height: calc(100vh - env(safe-area-inset-top) - var(--header-h) - 1.5rem); margin-bottom: -10rem; flex-direction: column; }
+  @supports (height: 1svh) { .frame { min-height: calc(100svh - env(safe-area-inset-top) - var(--header-h) - 1.5rem); } }
+  .frame-top, .frame-sheet { position: relative; isolation: isolate; }
+  .frame-top { padding-bottom: 1.5rem; }
+  .frame-sheet { flex: 1; padding: 1.5rem 0 calc(var(--tabbar-space) + 1.5rem); }
+  .frame-sheet.has-session { padding-bottom: calc(var(--tabbar-space) + 7rem); }
+  .frame-top::before, .frame-sheet::before { content: ''; position: absolute; left: 50%; z-index: -1; width: 100vw; margin-left: -50vw; pointer-events: none; }
+  .frame-top::before { top: calc(-1 * (env(safe-area-inset-top) + var(--header-h) + 1.5rem)); bottom: -2rem; background: linear-gradient(rgb(var(--c-top)), rgb(var(--c-bg))); }
+  .frame-sheet::before { top: 0; bottom: 0; border-radius: 28px 28px 0 0; background: rgb(var(--c-sheet)); box-shadow: 0 -1px rgb(var(--c-fg) / 0.1), 0 -16px 40px rgb(0 0 0 / 0.12); }
 
   .subtab { @apply whitespace-nowrap px-2 py-2 text-xs font-bold caps text-slate-500 transition-all hover:text-slate-300; letter-spacing: var(--label-tracking); }
   .subtab-active { @apply border-b-2 text-accent; border-color: rgb(var(--c-accent-text)); }
@@ -519,23 +561,13 @@
 .routine-legend.is-missed { background: rgb(var(--c-danger-text) / 0.2); border-color: rgb(var(--c-danger-text) / 0.5); }
 .routine-legend.is-off { opacity: 0.5; }
 
-/* ---------- «Главная»: Überschrift auf dem Himmel, darunter der Boden mit Hauptaktion, Ringen und Woche ----------
-   Keine Karten. Mit Himmel (sky/redmoon) reicht der Hintergrund über die ganze Breite und unter die Statusleiste;
-   die übrigen Themes zeigen denselben Aufbau auf ihrem schlichten Hintergrund. */
-.app-header.is-home { z-index: 1; margin-bottom: 0.5rem; }
-.app-header.is-home:has(.sync-text) { margin-bottom: 1rem; } /* "Offline" / "nicht gesendet" steht unter dem Datum - Abstand zur Überschrift */
-.today-date { min-width: 0; font-size: 15px; line-height: 1.25; color: rgb(var(--c-fg-2)); }
-.today-date > span { display: block; }
-.today-date > span::first-letter { text-transform: uppercase; }
-.today-hero { position: relative; }
-.home-sky { position: relative; }
-.home-sky-text { position: relative; }
-.today-title { font-size: 2.125rem; line-height: 1.06; color: rgb(var(--c-fg)); overflow-wrap: break-word; text-wrap: balance; }
+/* ---------- «Главная» als Plakat: Bild, darauf Überschrift und Hauptaktion, Woche und Zahlen, darunter das Blatt ----------
+   Das Bild gibt es nur mit sky/redmoon; die übrigen Themes zeigen denselben Aufbau auf ihrem schlichten Kopfbereich. */
+.today-title { font-size: 2rem; line-height: 1.1; color: rgb(var(--c-fg)); overflow-wrap: break-word; text-wrap: balance; }
 .today-title.is-long { font-size: clamp(1.5rem, 7.4vw, 1.875rem); }
 .today-title.is-giant { hyphens: auto; } /* nur Wörter, die sonst nicht in die Zeile passen */
 .today-text { margin-top: 0.5rem; max-width: 34rem; font-size: 16px; line-height: 1.35; color: rgb(var(--c-fg-2)); }
 .today-md { margin-top: 0.25rem; font-size: 14px; font-weight: 600; line-height: 1.35; color: rgb(var(--c-fg-2)); }
-.home-ground { position: relative; padding-top: 1rem; color: rgb(var(--c-fg-2)); }
 /* Hauptaktion: hier wie im Bereich Training (Grundform), auf «Главная» als ruhige Pille mit nur einem Wort */
 .today-cta-kicker { display: block; font-size: var(--fs-tiny); font-weight: 700; text-transform: var(--label-case); letter-spacing: var(--label-tracking); opacity: 0.8; }
 .today-cta-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.125rem; font-weight: 800; line-height: 1.2; }
@@ -548,7 +580,7 @@
 }
 .today-cta:hover { filter: brightness(1.05); }
 .today-cta:active { transform: scale(0.985); }
-.home-ground > .today-cta { min-height: 3.375rem; justify-content: center; border-radius: var(--r-pill); padding: 0.5rem 1.25rem; font-size: 17px; font-weight: 700; line-height: 1.2; }
+.pic-top > .today-cta { margin-top: 1.25rem; min-height: 3.5rem; justify-content: center; border-radius: var(--r-pill); padding: 0.5rem 1.25rem; font-size: 17px; font-weight: 700; line-height: 1.2; }
 /* Plan-Tag, der (noch) nicht dran ist: ruhige Zeile statt Haupt-Knopf */
 .today-next {
   display: flex; width: 100%; min-height: 4rem; align-items: center; gap: 12px; border-radius: 1.1rem; padding: 0.75rem 1rem;
@@ -557,125 +589,118 @@
 }
 .today-next .today-cta-kicker, .today-next .today-cta-meta { color: rgb(var(--c-muted)); opacity: 1; }
 .today-next:active { transform: scale(0.985); }
-.home-ground > .today-next { min-height: 3.5rem; padding: 0.5rem 0; border: 0; border-bottom: 1px solid rgb(var(--c-fg) / 0.16); border-radius: 0; background: none; }
+.pic-top > .today-next { margin-top: 1rem; min-height: 3.5rem; padding: 0.5rem 0; border: 0; border-bottom: 1px solid rgb(var(--c-fg) / 0.16); border-radius: 0; background: none; }
 .today-next-kicker { display: block; font-size: 14px; line-height: 1.35; color: rgb(var(--c-muted)); }
 .today-next-title { display: block; overflow-wrap: break-word; font-size: 18px; font-weight: 700; line-height: 1.25; }
 .home-link { display: flex; min-height: 2.75rem; width: 100%; align-items: center; padding: 0.25rem 0; text-align: left; font-size: 14px; line-height: 1.35; color: rgb(var(--c-fg-2)); }
 .home-link.is-center { justify-content: center; font-weight: 600; }
 
-.home-rings { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 1rem; }
-.home-ring { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 4px; border-radius: var(--r-md); }
-.home-ring:active .home-ring-dial { transform: scale(0.95); }
-.home-ring-dial { position: relative; height: 70px; width: 70px; transition: transform 0.12s ease; }
-.home-ring-dial svg { height: 100%; width: 100%; transform: rotate(-90deg); fill: none; stroke-width: 5; stroke-linecap: round; }
-.home-ring-track { stroke: rgb(var(--c-fg) / 0.15); }
-.home-ring-fill { stroke: rgb(var(--c-ring, var(--accent-ring))); transition: stroke-dashoffset 0.6s var(--ease-out); }
-.home-ring-value { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-num); font-size: 21px; font-weight: 700; line-height: 1; color: rgb(var(--c-fg)); }
-.home-ring-value small { align-self: center; margin-left: 2px; font-size: 0.72em; font-weight: 600; }
-.home-ring-value.is-long { font-size: 18px; }
-.home-ring-label { max-width: 100%; font-size: 14px; line-height: 1.25; text-align: center; color: rgb(var(--c-fg-2)); }
-.coach-note { margin-top: 1rem; font-size: 15px; line-height: 1.4; color: rgb(var(--c-fg-2)); }
+.home-numbers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 1rem; }
+.home-number { min-width: 0; min-height: 2.75rem; padding-left: 1rem; text-align: left; border-left: 1px solid rgb(var(--c-fg) / 0.16); transition: opacity 0.15s ease; }
+.home-number:first-child { padding-left: 0; border-left: 0; }
+.home-number:active { opacity: 0.6; }
+.home-number-value { display: block; white-space: nowrap; font-family: var(--font-num); font-variant-numeric: tabular-nums; line-height: 1.2; color: rgb(var(--c-fg)); }
+.home-number-value b { font-size: 22px; font-weight: 700; }
+.home-number-value small { margin-left: 3px; font-size: 13px; font-weight: 600; color: rgb(var(--c-fg-2)); }
+.home-number-label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 1.3; color: rgb(var(--c-fg-2)); }
+.coach-note { font-size: 15px; line-height: 1.4; color: rgb(var(--c-fg-2)); }
+/* Nur "Warum" ohne Text: die Tippfläche bringt ihren eigenen Rand mit */
+.coach-note > button:first-child { margin-top: -0.75rem; margin-bottom: -0.75rem; }
 .coach-note-title { font-weight: 700; color: rgb(var(--c-fg)); }
 
+/* Bild im Kopfbereich: --pic-text = Abstand vom oberen Rand bis zur Überschrift. So viel Bild, dass alles Wichtige noch über der
+   Leiste steht; --pic-need = Höhe von der Überschrift bis zur Leiste. */
 :is([data-theme='sky'], [data-theme='redmoon']) { --c-ring: var(--c-fg); }
-/* Höhe der offenen Szene: so viel, dass Knopf, Ringe und Woche ohne Scrollen über die Tab-Leiste passen */
-:is([data-theme='sky'], [data-theme='redmoon']) .home-sky {
-  --sky-over: 14rem; --sky-low: 46px; --sky-top-gap: 66px;
-  --sky-band: 190px;
-  padding-bottom: var(--sky-band);
+:is([data-theme='sky'], [data-theme='redmoon']) .pic-top {
+  --pic-need: 21.5rem; --pic-min: 10rem; --pic-max: max(26rem, min(104vw, 34rem)); --pic-text: calc(env(safe-area-inset-top) + 15rem);
+  padding-top: calc(var(--pic-text) - env(safe-area-inset-top) - var(--header-h) - 1.5rem);
 }
 @supports (height: 1svh) {
-  :is([data-theme='sky'], [data-theme='redmoon']) .home-sky { --sky-band: clamp(140px, calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 512px), 236px); }
+  :is([data-theme='sky'], [data-theme='redmoon']) .pic-top { --pic-text: clamp(env(safe-area-inset-top) + var(--pic-min), 100svh - var(--tabbar-space) - var(--pic-need), var(--pic-max)); }
 }
-:is([data-theme='sky'], [data-theme='redmoon']) .home-ground { padding-top: 0.5rem; }
-/* Ohne Szene (noch nicht geladen, Fehler): schlichter Verlauf, auf dem der Text genauso lesbar ist */
-:is([data-theme='sky'], [data-theme='redmoon']) .home-sky::before, .sky-scene, .home-ground[data-theme]::before {
-  content: ''; position: absolute; left: 50%; width: 100vw; margin-left: -50vw; pointer-events: none;
+:is([data-theme='sky'], [data-theme='redmoon']) .data-top { --pic-need: 26rem; --pic-min: 9rem; --pic-max: calc(env(safe-area-inset-top) + 14.25rem); }
+:is([data-theme='sky'], [data-theme='redmoon']) .plan-top { --pic-need: 25.75rem; --pic-min: 9rem; --pic-max: calc(env(safe-area-inset-top) + 14.75rem); }
+:is([data-theme='sky'], [data-theme='redmoon']) .training-top { --pic-need: 29.25rem; --pic-min: 9rem; --pic-max: max(22rem, min(86vw, 28rem)); }
+:is([data-theme='sky'], [data-theme='redmoon']) .pic-top::before { background: rgb(var(--c-bg)); }
+.page-pic {
+  --pic-at: center bottom; --pic-size: cover; --pic-from: 56%; --pic-to: 92%; --pic-light: 1.08; --pic-height: 1.3;
+  position: absolute; top: calc(-1 * (env(safe-area-inset-top) + var(--header-h) + 1.5rem)); left: 50%; z-index: -1; width: 100vw; margin-left: -50vw;
+  height: calc(var(--pic-text) * var(--pic-height)); isolation: isolate; pointer-events: none; background: rgb(var(--c-bg));
+  -webkit-mask-image: linear-gradient(black var(--pic-from), transparent var(--pic-to)); mask-image: linear-gradient(black var(--pic-from), transparent var(--pic-to));
 }
-:is([data-theme='sky'], [data-theme='redmoon']) .home-sky::before { top: calc(-1 * var(--sky-over)); bottom: 0; background: rgb(var(--c-bg)); }
-.home-ground[data-theme]::before { top: 0; bottom: -10rem; min-height: 24rem; background: linear-gradient(rgb(var(--c-ground)), rgb(var(--c-ground-2)) 20rem); }
-.home-ground[data-theme] > * { position: relative; }
-:is([data-theme='sky'], [data-theme='redmoon']).is-home, :is([data-theme='sky'], [data-theme='redmoon']).is-home body { background-color: rgb(var(--c-ground-2)); }
-:is([data-theme='sky'], [data-theme='redmoon']) :is(.today-date, .today-text, .today-md, .app-header.is-home .sync-pill, .app-header.is-home .header-btn) { color: rgb(var(--c-fg)); } /* auf dem Himmel nur die stärkste Farbe: Kontrast geprüft in tests/sky.test.ts */
+.page-pic::before { content: ''; position: absolute; inset: 0; background: var(--pic) var(--pic-at) / var(--pic-size) no-repeat; }
+/* Dunkle Modi: das Bild wird grau und bekommt den einen Ton des Modus */
+[data-scheme='dark'] .page-pic::before { filter: grayscale(1) contrast(1.08) brightness(var(--pic-light)); }
+[data-scheme='dark'] .page-pic::after { content: ''; position: absolute; inset: 0; background: rgb(var(--c-pic-tint)); mix-blend-mode: multiply; }
+/* «Главная»: das Motiv (Hantel und Ball) endet bei 72 % der Bildhöhe, darum unten angelegt */
+.page-pic[data-picture='home'] { --pic: url('../assets/pictures/home-night.webp'); }
+[data-scheme='light'] .page-pic[data-picture='home'] { --pic: url('../assets/pictures/home-day.webp'); }
+/* «План»: Kabine mit Taktiktafel */
+.page-pic[data-picture='plan'] { --pic: url('../assets/pictures/plan-night.webp'); --pic-at: center 17%; --pic-from: 72%; --pic-to: 90%; --pic-light: 1.6; --pic-height: 1.22; }
+[data-scheme='light'] .page-pic[data-picture='plan'] { --pic: url('../assets/pictures/plan-day.webp'); }
+/* «Данные»: Stoppuhr auf der Laufbahn */
+.page-pic[data-picture='data'] { --pic: url('../assets/pictures/data-night.webp'); --pic-at: center 30%; --pic-light: 1.7; --pic-height: 1.22; }
+[data-scheme='light'] .page-pic[data-picture='data'] { --pic: url('../assets/pictures/data-day.webp'); }
+/* Erste Fragen und leerer Chat: der Trainer steht im freien Platz darüber. Unter 9rem Höhe kein Bild */
+.coach-space { position: relative; min-height: 0; flex: 1 1 0; container-type: size; }
+.page-pic.is-coach { top: calc(-1 * var(--coach-top, 0rem)); left: calc(-1 * var(--coach-side, 1rem)); z-index: 0; width: auto; right: calc(-1 * var(--coach-side, 1rem)); bottom: -1.5rem; height: auto; margin: 0; background: none; -webkit-mask-image: linear-gradient(transparent, black 12%, black 62%, transparent 96%); mask-image: linear-gradient(transparent, black 12%, black 62%, transparent 96%); }
+.page-pic[data-picture='coach'] { --pic: url('../assets/pictures/coach-night.webp'); --pic-at: center 56%; --pic-light: 1.75; }
+[data-scheme='light'] .page-pic[data-picture='coach'] { --pic: url('../assets/pictures/coach-day.webp'); }
+@container (max-height: 9rem) { .page-pic.is-coach { display: none; } }
+/* Fragen im leeren Chat: eine Reihe zum Wischen, damit darüber Platz bleibt */
+.ai-asks { display: flex; gap: 8px; margin: 0 -1rem; overflow-x: auto; padding: 2px 1rem; }
+.ai-ask { width: 12.5rem; min-height: 3.75rem; flex-shrink: 0; border-radius: var(--r-md); padding: 0.5rem 0.875rem; text-align: left; font-size: 15px; font-weight: 600; line-height: 1.3; color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.07); }
+.ai-ask:disabled { opacity: 0.5; }
+.ai-ask:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
+html[data-keyboard] .coach-space { display: none; }
+/* «Тренировка»: Bild nach dem Schwerpunkt der Einheit (lib/picture.ts) */
+.page-pic:not([data-picture='home'], [data-picture='plan'], [data-picture='data'], [data-picture='coach']) { --pic-at: center 72%; --pic-light: 2.3; --pic-height: 1.2; }
+.page-pic[data-picture='press'] { --pic: url('../assets/pictures/press-night.webp'); }
+.page-pic[data-picture='pull'] { --pic: url('../assets/pictures/pull-night.webp'); }
+.page-pic[data-picture='legs'] { --pic: url('../assets/pictures/legs-night.webp'); }
+.page-pic[data-picture='core'] { --pic: url('../assets/pictures/core-night.webp'); --pic-at: center 80%; --pic-size: 130%; --pic-light: 2.5; }
+.page-pic[data-picture='field'] { --pic: url('../assets/pictures/field-night.webp'); --pic-at: center 44%; --pic-size: 135%; --pic-light: 1.5; }
+.page-pic[data-picture='general'] { --pic: url('../assets/pictures/general-night.webp'); }
+.page-pic:is([data-picture='press'], [data-picture='legs']) { --pic-at: center 62%; }
+/* Niedriger Bildschirm: nur ein Streifen Bild, darum genau auf das Gerät gerichtet */
+@media (max-height: 740px) {
+  .page-pic:is([data-picture='press'], [data-picture='legs']) { --pic-at: center 52%; }
+  .page-pic[data-picture='general'] { --pic-at: center 62%; }
+  .page-pic[data-picture='field'] { --pic-at: center 54%; --pic-size: 105%; }
+  .page-pic[data-picture='plan'] { --pic-at: center 28%; --pic-from: 60%; }
+  .page-pic[data-picture='data'] { --pic-at: center 52%; }
+}
+/* Am Tag die eigenen Tagbilder; die Halle ist auch dann recht dunkel und wird etwas aufgehellt */
+[data-scheme='light'] .page-pic[data-picture='press'] { --pic: url('../assets/pictures/press-day.webp'); }
+[data-scheme='light'] .page-pic[data-picture='pull'] { --pic: url('../assets/pictures/pull-day.webp'); }
+[data-scheme='light'] .page-pic[data-picture='legs'] { --pic: url('../assets/pictures/legs-day.webp'); }
+[data-scheme='light'] .page-pic[data-picture='core'] { --pic: url('../assets/pictures/core-day.webp'); }
+[data-scheme='light'] .page-pic[data-picture='field'] { --pic: url('../assets/pictures/field-day.webp'); }
+[data-scheme='light'] .page-pic[data-picture='general'] { --pic: url('../assets/pictures/general-day.webp'); }
+[data-scheme='light'] .page-pic:not([data-picture='home'], [data-picture='plan'], [data-picture='data'], [data-picture='coach'])::before { filter: brightness(1.3); }
+[data-scheme='light'] .page-pic[data-picture='field']::before { filter: brightness(1.1); }
 
-/* Szene (SkyScene.vue). Bewegt wird nur der Nebel: zwei Flächen per transform, also ohne Neuzeichnen */
-.sky-scene { top: calc(-1 * var(--sky-over)); bottom: 0; overflow: hidden; background: linear-gradient(var(--sky-1) var(--sky-over), var(--sky-2) calc(100% - var(--sky-band)), var(--sky-3) calc(100% - 40px)); }
-/* Vom Home-Bildschirm geöffnet schreibt iOS die Uhrzeit immer weiß: am Tag ist der Himmel unter der Statusleiste tiefer blau */
-.sky-scene[data-light='true']::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--sky-over) - 4.5rem + 12px); opacity: 0;
-  background: linear-gradient(rgb(var(--c-sky-top)) calc(100% - 28px), transparent);
-}
-@media (display-mode: standalone) { .sky-scene[data-light='true']::before { opacity: 1; } }
-.sky-band { position: absolute; left: 0; right: 0; bottom: 0; height: var(--sky-band); }
-.sky-fill { position: absolute; inset: 0; height: 100%; width: 100%; }
-.sky-land { position: absolute; left: 0; right: 0; bottom: 0; height: 90px; width: 100%; overflow: visible; }
-.sky-orb { position: absolute; height: 60px; width: 60px; margin: 0 0 -30px -30px; border-radius: 9999px; }
-.sky-orb.is-sun { background: color-mix(in srgb, rgb(var(--c-sun)), rgb(var(--c-sun-low)) calc(var(--warm, 0) * 100%)); box-shadow: 0 0 34px 12px rgb(var(--c-sky-white) / 0.55); }
-.sky-orb.is-moon { background: radial-gradient(circle at 40% 35%, rgb(var(--c-sky-white)), rgb(var(--c-moon-shade))); box-shadow: 0 0 36px 8px rgb(var(--c-sky-white) / 0.3); }
-.sky-orb.is-red { height: 76px; width: 76px; margin: 0 0 -38px -38px; background: radial-gradient(circle at 42% 38%, rgb(var(--c-red-1)), rgb(var(--c-red-2)) 55%, rgb(var(--c-red-3))); box-shadow: 0 0 40px 12px rgb(var(--c-red-2) / 0.42); }
-.sky-crater { fill: rgb(var(--c-crater)); filter: blur(1.6px); }
-.sky-white { fill: rgb(var(--c-sky-white)); }
-.sky-stop { stop-color: rgb(var(--c-sky-white)); }
-.sky-hill-far { fill: var(--hill-far); }
-.sky-hill-near { fill: var(--hill-near); }
-.sky-steel { fill: rgb(var(--c-ground-2)); }
-.sky-mast, .sky-goal { overflow: visible; }
-.sky-goal { fill: none; stroke: rgb(var(--c-sky-white) / 0.75); stroke-width: 1.5; }
-.sky-goal .is-net { stroke-width: 0.7; opacity: 0.6; }
-.sky-pitch { fill: rgb(var(--c-ground)); stroke: rgb(var(--c-line)); stroke-width: 1.6; }
-.sky-fog { position: absolute; left: 0; right: 0; bottom: 14px; height: 110px; }
-.sky-fog i { position: absolute; inset: 0 -90px; will-change: transform; background-repeat: no-repeat; }
-.sky-fog-a {
-  background-image: radial-gradient(closest-side, rgb(var(--fog) / 0.5), rgb(var(--fog) / 0.22) 55%, transparent), radial-gradient(closest-side, rgb(var(--fog) / 0.42), rgb(var(--fog) / 0.18) 55%, transparent), radial-gradient(closest-side, rgb(var(--fog) / 0.45), transparent);
-  background-size: 52% 34px, 46% 26px, 56% 40px; background-position: 0 58%, 62% 22%, 100% 84%; animation: sky-drift 38s ease-in-out infinite alternate;
-}
-.sky-fog-b {
-  background-image: radial-gradient(closest-side, rgb(var(--fog) / 0.42), rgb(var(--fog) / 0.2) 55%, transparent), radial-gradient(closest-side, rgb(var(--fog) / 0.4), transparent);
-  background-size: 60% 38px, 44% 24px; background-position: 26% 92%, 88% 48%; animation: sky-drift 26s ease-in-out infinite alternate-reverse;
-}
-.sky-scene.is-paused i { animation-play-state: paused; }
-@keyframes sky-drift { from { transform: translate3d(-70px, 0, 0); } to { transform: translate3d(70px, 0, 0); } }
-@media (prefers-reduced-motion: reduce) { .sky-fog i { animation: none; } .home-ring-fill { transition: none; } }
-
-/* ---------- «Тренировка» vor dem Start: Hantelscheibe = Startknopf (TrainingStart.vue) ---------- */
-/* Füllt die Höhe bis zur Tab-Leiste: der freie Platz liegt um die Scheibe, Symbole und Suche rücken zum Daumen */
-@supports (height: 1svh) { .training-start { display: flex; min-height: calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 196px); margin-bottom: -3.5rem; flex-direction: column; } }
-.plate {
-  --plate: 240px; flex-shrink: 0;
-  position: relative; display: block; height: var(--plate); width: var(--plate); margin: auto; border-radius: 9999px; color: rgb(var(--c-plate-text));
-  background:
-    radial-gradient(circle, transparent 60%, rgb(0 0 0 / 0.4) 61% 64%, transparent 65%),
-    repeating-radial-gradient(circle, rgb(255 255 255 / 0.03) 0 1px, transparent 1px 4px),
-    conic-gradient(from 205deg, rgb(var(--c-plate)), rgb(var(--c-plate-2)) 40deg, rgb(var(--c-plate-shine)) 78deg, rgb(var(--c-plate-2)) 112deg, rgb(var(--c-plate)) 170deg, rgb(var(--c-plate-2)) 230deg, rgb(var(--c-plate-shine)) 262deg, rgb(var(--c-plate-2)) 300deg, rgb(var(--c-plate)));
-  box-shadow: inset 0 0 0 5px rgb(var(--c-plate)), inset 0 0 0 7px rgb(var(--c-plate-shine)), 0 22px 36px -14px rgb(0 0 0 / 0.55);
-  transition: transform 0.15s ease;
-}
-/* So groß, dass Symbole und Suche ohne Scrollen über die Tab-Leiste passen */
-@supports (height: 1svh) { .plate { --plate: clamp(176px, calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 456px), 286px); } }
-.plate:active { transform: scale(0.97); }
-.plate-hub {
-  position: absolute; inset: 30%; display: flex; align-items: center; justify-content: center; border-radius: 9999px;
-  font-size: clamp(15px, calc(var(--plate) * 0.07), 20px); font-weight: 700; color: rgb(var(--c-plate-on-hub)); background: rgb(var(--c-plate-hub));
-  box-shadow: 0 0 0 6px rgb(var(--c-plate)), 0 0 0 8px rgb(var(--c-plate-shine));
-}
-/* Heute nicht dran: startbar, aber ohne Signalfläche */
-.plate.is-quiet .plate-hub { color: rgb(var(--c-plate-text)); background: rgb(var(--c-plate)); }
-.plate-text { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--font-num); font-size: calc(var(--plate) * 0.08); font-weight: 700; line-height: 1.2; }
-.plate-text.is-top { top: 11%; }
-.plate-text.is-bottom { bottom: 11%; }
-.quick-row { flex-shrink: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0 -0.5rem; }
-.quick { display: flex; min-height: 4.75rem; min-width: 0; flex-direction: column; align-items: center; padding: 0.25rem 0; border-radius: var(--r-md); font-size: clamp(13px, 3.7vw, 15px); line-height: 1.3; color: rgb(var(--c-fg)); }
-.quick:active { background: rgb(var(--c-fg) / 0.06); }
-.quick-icon { margin-bottom: 6px; height: 28px; width: 28px; stroke-width: 1.6; }
-.quick small { font-size: 12px; line-height: 1.3; text-align: center; color: rgb(var(--c-muted)); }
+/* ---------- «Тренировка» vor dem Start: TrainingStart.vue ---------- */
+.today-cta.is-quiet { color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.12); box-shadow: none; } /* heute nicht dran: startbar, aber ohne Signalfarbe */
+.last-result { display: flex; width: 100%; min-height: 3.5rem; align-items: center; gap: 1rem; margin-top: 0.75rem; text-align: left; font-size: 15px; line-height: 1.35; color: rgb(var(--c-fg-2)); }
+.last-result b { display: block; font-size: 18px; font-weight: 700; color: rgb(var(--c-fg)); }
+.last-result svg { height: 32px; width: 96px; flex-shrink: 0; fill: none; stroke: rgb(var(--c-fg)); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.quick-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.5rem; margin-top: -0.75rem; }
+.quick { display: flex; min-height: 3.75rem; min-width: 0; align-items: center; gap: 12px; text-align: left; font-size: 16px; line-height: 1.3; color: rgb(var(--c-fg)); border-bottom: 1px solid rgb(var(--c-fg) / 0.12); transition: opacity 0.15s ease; }
+.quick:active { opacity: 0.6; }
+.quick > span { min-width: 0; }
+.quick b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.quick-icon { height: 24px; width: 24px; flex-shrink: 0; stroke-width: 1.8; }
+.quick small { display: block; font-size: 14px; line-height: 1.2; color: rgb(var(--c-muted)); }
 .quick.is-due small { font-weight: 700; color: rgb(var(--c-accent-text)); }
-.find-row { display: flex; min-height: 3rem; width: 100%; align-items: center; gap: 12px; margin-top: 0.5rem; border-bottom: 1px solid rgb(var(--c-fg) / 0.25); font-size: 16px; text-align: left; color: rgb(var(--c-muted)); }
+.find-row { display: flex; min-height: 3rem; width: 100%; align-items: center; gap: 12px; margin-top: 1rem; border-radius: var(--r-pill); padding: 0 1rem; background: rgb(var(--c-fg) / 0.07); font-size: 16px; text-align: left; color: rgb(var(--c-muted)); }
 
 /* Vorschau der vier Modi in den Einstellungen */
-.sky-swatch { position: relative; display: block; height: 3.5rem; overflow: hidden; border-radius: 0.75rem; background: linear-gradient(rgb(var(--sw-1)), rgb(var(--sw-2)) 72%, rgb(var(--sw-3)) 72%); }
-.sky-swatch::after { content: ''; position: absolute; left: 50%; top: 20%; height: 1.25rem; width: 1.25rem; margin-left: -0.625rem; border-radius: 9999px; background: rgb(var(--sw-orb)); }
-.sky-swatch[data-mode='auto'] { background: linear-gradient(90deg, rgb(var(--sw-1)) 50%, rgb(var(--sw-2)) 50%); }
-.sky-swatch[data-mode='auto']::after { background: linear-gradient(90deg, rgb(var(--sw-orb)) 50%, rgb(var(--c-sky-white)) 50%); }
+.sky-swatch { position: relative; display: block; height: 3.5rem; overflow: hidden; border-radius: 0.75rem; isolation: isolate; background: url('../assets/pictures/home-day.webp') 60% 64% / 130%; }
+.sky-swatch::before, .sky-swatch::after { content: ''; position: absolute; inset: 0; }
+.sky-swatch[data-mode='night']::before, .sky-swatch[data-mode='red']::before, .sky-swatch[data-mode='auto']::before { background: url('../assets/pictures/home-night.webp') 60% 64% / 130%; filter: grayscale(1) brightness(1.2); }
+.sky-swatch[data-mode='night']::after, .sky-swatch[data-mode='red']::after, .sky-swatch[data-mode='auto']::after { background: rgb(var(--sw-tint)); mix-blend-mode: multiply; }
+.sky-swatch[data-mode='auto']::before, .sky-swatch[data-mode='auto']::after { clip-path: inset(0 0 0 50%); }
 
 .section-label { margin-bottom: 0.25rem; font-size: var(--fs-tiny); font-weight: 800; text-transform: var(--label-case); letter-spacing: var(--label-tracking); color: rgb(var(--c-subtle)); }
 /* Rundgang: der Schatten dunkelt alles außer der Taste ab */
@@ -691,6 +716,15 @@
   display: flex; width: 100%; min-height: 3.75rem; align-items: center; gap: 14px; border-radius: 1.1rem; padding: 0.75rem 1rem; text-align: left;
   background: rgb(var(--c-fg) / 0.05); border: var(--border-w) solid rgb(var(--c-fg) / 0.1); transition: transform 0.12s ease;
 }
+/* Mit Bild: Zeilen statt Karten, Wochentage als Tasten */
+.onboarding.has-pic .onboarding-option:not(.is-day) { min-height: 3.5rem; border-width: 0 0 1px; border-radius: 0; background: none; padding: 0.625rem 0; }
+.onboarding.has-pic .onboarding-option.is-on:not(.is-day)::after { content: ''; width: 0.5rem; height: 0.875rem; flex-shrink: 0; margin: 0 0.375rem 0.25rem auto; border: solid rgb(var(--c-accent-text)); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+/* Der Himmel reicht bis zum oberen Rand, unter «Überspringen» und den Fortschritt */
+.onboarding { --coach-top: calc(max(1rem, env(safe-area-inset-top)) + 3.5rem); }
+.onboarding .page-pic.is-coach { -webkit-mask-image: linear-gradient(black 66%, transparent 96%); mask-image: linear-gradient(black 66%, transparent 96%); }
+/* Schleier in der Grundfarbe: «Zurück», «Überspringen» und Fortschritt bleiben auch vor der Tribüne lesbar */
+.onboarding .coach-space::before { content: ''; position: absolute; z-index: 1; top: calc(-1 * var(--coach-top)); left: -1rem; right: -1rem; height: calc(var(--coach-top) + 2rem); background: linear-gradient(rgb(var(--c-bg) / 0.82) 55%, transparent); }
+.onboarding-option.is-day { min-height: 2.75rem; justify-content: center; border-radius: var(--r-pill); padding: 0 0.5rem; text-align: center; }
 .onboarding-option.is-on { border-color: rgb(var(--c-accent-text)); background: rgb(var(--c-accent) / 0.1); }
 .onboarding-option:active { transform: scale(0.985); }
 
@@ -735,8 +769,6 @@
 .md-chip.is-low { color: rgb(var(--c-fg-2)); background: rgb(var(--c-fg) / 0.08); }
 .md-chip.is-moderate { color: rgb(var(--c-accent-text)); background: rgb(var(--c-accent) / 0.12); }
 .md-chip.is-high, .md-chip.is-peak { color: rgb(var(--c-warn-text)); background: rgb(var(--c-warn) / 0.14); }
-.week-md { min-height: 10px; white-space: nowrap; font-family: var(--font-num, ui-monospace, monospace); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: rgb(var(--c-gold-text)); }
-.week-day.is-today .week-md { color: rgb(var(--c-fg)); }
 
 /* Routine-Player: Vollbild, großer Ring mit Restzeit */
 .routine-player { background: radial-gradient(120% 70% at 50% 0%, rgb(var(--c-accent) / 0.12), transparent 60%), rgb(var(--c-bg)); }
@@ -838,15 +870,14 @@
 .lib-chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 9999px; padding: 2px 8px; font-size: var(--fs-tiny); font-weight: 700; color: rgb(var(--c-subtle)); background: rgb(var(--c-fg) / 0.05); }
 .lib-chip.is-evidence { color: rgb(var(--c-success-text)); background: rgb(var(--c-success) / 0.1); }
 
-/* Woche auf dem Startbildschirm: ein Balken je Tag mit Beschriftung */
-.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.week-day { display: flex; min-height: 2.75rem; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; padding-top: 6px; border-radius: 6px; color: rgb(var(--c-muted)); -webkit-tap-highlight-color: transparent; }
+/* Woche auf dem Startbildschirm: Wochentag und Datum, der Kreis sagt, was war oder kommt */
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.week-day { display: flex; min-height: 2.75rem; flex-direction: column; align-items: center; gap: 4px; border-radius: 12px; color: rgb(var(--c-fg-2)); -webkit-tap-highlight-color: transparent; }
 .week-day:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
-.week-bar { height: 5px; width: 100%; border-radius: 3px; background: rgb(var(--c-fg) / 0.13); }
-.week-bar.is-training { background: rgb(var(--c-fg) / 0.42); }
-.week-bar.is-done { background: rgb(var(--c-ring, var(--accent-ring))); }
-.week-bar.is-match { background: rgb(var(--c-gold)); }
-.week-bar.is-now { background: rgb(var(--c-today)); }
+.week-date { display: flex; height: 2.5rem; width: 2.5rem; align-items: center; justify-content: center; border-radius: 9999px; font-family: var(--font-num); font-size: 16px; font-weight: 600; color: rgb(var(--c-fg)); }
+.week-date.is-done { background: rgb(var(--c-fg) / 0.14); }
+.week-date.is-training { box-shadow: inset 0 0 0 1.5px rgb(var(--c-fg) / 0.24); }
+.week-date.is-now { font-weight: 700; color: rgb(var(--c-on-accent)); background: rgb(var(--c-accent)); }
 .week-day-name { display: block; font-size: 13px; line-height: 1.2; }
 .week-day-name::first-letter { text-transform: uppercase; }
 .week-day.is-today .week-day-name { font-weight: 700; color: rgb(var(--c-fg)); }
@@ -946,13 +977,19 @@
 
 /* Inhalt: seitlich wischen wechselt den Abschnitt (waagrechte Scroller behalten ihre Geste) */
 .swipe-nav, .swipe-nav * { touch-action: pan-y pinch-zoom; }
-.swipe-nav .overflow-x-auto, .swipe-nav .overflow-x-auto * { touch-action: manipulation; }
+.swipe-nav :is(.overflow-x-auto, .dt-chips), .swipe-nav :is(.overflow-x-auto, .dt-chips) * { touch-action: manipulation; }
+
+/* Wischen zwischen den Hauptseiten (lib/tabSwipe.ts): der Nachbar steht daneben, Kopf und Leiste bleiben stehen */
+.pane-next { position: absolute; left: 0; top: 0; width: 100%; }
+html[data-dragging] { user-select: none; -webkit-user-select: none; }
+html[data-dragging] [data-pane] { will-change: transform; }
+@media (max-width: 768px) { html[data-dragging] .page { overflow-x: clip; } }
 
 /* ---------- Theme "Neon Striker" (eigene Gestaltung): Speedlines, Mittelkreis, ein Schuss pro Sitzung ---------- */
 /* Überschriften leicht schräg = Tempo (Oswald hat keinen Kursivschnitt; Skew statt synthetischer Kursive) */
 [data-theme='striker'] .display { transform: skewX(-6deg); transform-origin: left bottom; }
-/* Tab-Leiste deckender, damit die Speedlines nicht durch die Beschriftungen laufen */
-[data-theme='striker'] .tabbar { background: rgb(var(--c-surface)); }
+/* Saison- und Striker-Deko liegt fest hinter der Seite: der Kopfbereich lässt sie durch, das Blatt nicht */
+:is([data-theme='striker'], [data-theme='halloween']) .frame-top::before { background: none; }
 .st-decor { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .st-speed {
   position: absolute; top: 0; right: 0; width: min(100vw, 520px); aspect-ratio: 1 / 1; background-color: rgb(var(--c-accent) / 0.13);
@@ -1041,7 +1078,9 @@
 [data-theme='halloween'] [data-sheet]::after { width: 96px; height: 96px; background-color: rgb(var(--c-fg) / 0.07); }
 
 /* Utilities & Animationen */
-::-webkit-scrollbar { width: 0; height: 0; background: transparent; }
+/* Kein Balken am Rand beim Scrollen. iOS beachtet dabei nur display und (ab 18.2) scrollbar-width, nicht die Breite 0 */
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
 /* Natives (blaues) Löschen-X der Suchfelder ausblenden - eigene Löschen-Buttons im Theme */
 input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 input[type="number"]::-webkit-inner-spin-button,
@@ -1391,3 +1430,66 @@ input[type="number"] { -moz-appearance: textfield; }
 :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .display.text-xl { font-size: 1.1875rem; }
 :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .workout-chip-ai, :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .workout-chip-ai:hover { color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.06); border-color: transparent; }
 :is([data-theme='matchday'], [data-theme='sky'], [data-theme='redmoon']) .workout-chip-ai svg { color: rgb(var(--c-accent-text)); }
+
+/* ---------- Einstellungen ----------
+   Ganze Seite im selben Rahmen wie die Bereiche (Glasleiste, farbiger Kopf, Blatt), am Rechner ein Fenster. */
+.settings-overlay { position: fixed; inset: 0; z-index: 40; display: flex; justify-content: center; background: rgb(var(--c-bg) / 0.8); }
+.settings-panel { position: relative; display: flex; width: 100%; height: 100%; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; background: rgb(var(--c-bg)); }
+.settings-panel > .app-header { position: sticky; z-index: 10; flex-shrink: 0; }
+.settings-panel .app-header-row { padding: 0 1rem; }
+.settings-body { --side: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right)); display: flex; min-height: 0; flex: 1 0 auto; margin: 0; flex-direction: column; padding: 1.5rem var(--side) 0; }
+.settings-body > :is(.frame-top, .frame-sheet)::before { left: calc(-1 * var(--side)); right: calc(-1 * var(--side)); width: auto; margin-left: 0; }
+.settings-body > .frame-sheet { display: flex; flex-direction: column; padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem); }
+html[data-keyboard] .settings-overlay { padding-top: var(--vv-top, 0px); padding-bottom: var(--kb, 0px); }
+@media (min-width: 640px) {
+  .settings-overlay { align-items: center; }
+  .settings-panel { width: 28rem; height: min(92vh, 48rem); border-radius: 28px; }
+}
+
+.set-group + .set-group { margin-top: 2rem; }
+.set-title { margin-bottom: 0.75rem; font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; color: rgb(var(--c-fg)); }
+.set-rows { border-top: 1px solid rgb(var(--c-fg) / 0.14); }
+.set-title + .set-rows { border-top: 0; margin-top: -0.25rem; }
+.set-group:first-child > .set-rows:first-child { border-top: 0; margin-top: -0.75rem; }
+.set-row { display: flex; width: 100%; min-height: 3.25rem; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid rgb(var(--c-fg) / 0.14); text-align: left; -webkit-tap-highlight-color: transparent; }
+label.set-row { cursor: pointer; }
+.set-row.is-sub { padding-left: 1.5rem; }
+.set-row.is-double { flex-direction: column; align-items: stretch; gap: 0; }
+.set-label { display: block; min-width: 0; font-size: 16px; font-weight: 500; line-height: 1.3; color: rgb(var(--c-fg)); overflow-wrap: break-word; }
+.set-hint { display: block; margin-top: 1px; font-size: 14px; line-height: 1.35; color: rgb(var(--c-fg-2)); }
+.set-note { margin-top: 0.75rem; font-size: 14px; line-height: 1.4; color: rgb(var(--c-fg-2)); }
+.set-warn { padding: 0.75rem 0; font-size: 15px; font-weight: 600; line-height: 1.4; color: rgb(var(--c-warn-text)); }
+.set-warn.set-group { padding: 0; }
+.set-label.is-danger { color: rgb(var(--c-danger-text)); }
+.set-chevron { width: 1.125rem; height: 1.125rem; flex-shrink: 0; color: rgb(var(--c-muted)); }
+.set-link { display: inline-flex; min-height: 2.75rem; align-items: center; font-size: 15px; font-weight: 600; color: rgb(var(--c-accent-text)); }
+.set-form { padding: 0.75rem 0 1rem; border-bottom: 1px solid rgb(var(--c-fg) / 0.14); }
+
+/* Übersicht: Symbol, Name, darunter was gerade gilt */
+.set-nav .set-row { min-height: 4rem; gap: 1rem; }
+.set-nav .set-label { font-size: 17px; font-weight: 600; }
+.set-nav .set-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-nav .set-hint.is-warn { color: rgb(var(--c-warn-text)); white-space: normal; }
+.set-nav-icon { width: 1.5rem; height: 1.5rem; flex-shrink: 0; color: rgb(var(--c-fg-2)); }
+
+.set-seg { display: flex; gap: 4px; border-radius: var(--r-md); padding: 4px; background: rgb(var(--c-fg) / 0.07); }
+.set-seg button { min-width: 0; min-height: 2.75rem; flex: 1; border-radius: calc(var(--r-md) - 4px); padding: 0 0.25rem; font-size: 15px; font-weight: 600; color: rgb(var(--c-fg-2)); }
+.set-seg button[aria-checked='true'] { color: rgb(var(--c-bg)); background: rgb(var(--c-fg)); }
+
+.set-card { min-width: 0; border-radius: var(--r-md); padding: 0.5rem; text-align: left; box-shadow: inset 0 0 0 1px rgb(var(--c-fg) / 0.14); }
+.set-card[aria-checked='true'] { box-shadow: inset 0 0 0 2px rgb(var(--c-fg)); }
+.set-card-name { display: flex; align-items: center; gap: 0.375rem; padding: 0.5rem 0.25rem 0; font-size: 15px; font-weight: 700; line-height: 1.25; color: rgb(var(--c-fg)); }
+.set-card-hint { display: block; padding: 0 0.25rem 0.25rem; font-size: 13px; line-height: 1.3; color: rgb(var(--c-fg-2)); }
+.set-card.is-icon { display: flex; flex-direction: column; align-items: center; padding: 0.75rem 0.25rem; }
+.set-card.is-icon .set-card-name { padding: 0.5rem 0 0; font-size: 13px; text-align: center; }
+
+.set-switch { position: relative; width: 3.125rem; height: 1.875rem; flex-shrink: 0; appearance: none; -webkit-appearance: none; border-radius: var(--r-pill); background: rgb(var(--c-fg) / 0.28); cursor: pointer; transition: background-color 0.18s ease; }
+.set-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: rgb(var(--c-bg)); transition: transform 0.18s var(--ease-out), background-color 0.18s ease; }
+.set-switch:checked { background: rgb(var(--c-accent)); }
+.set-switch:checked::after { transform: translateX(1.25rem); background: rgb(var(--c-on-accent)); }
+.set-switch:disabled { cursor: not-allowed; opacity: 0.45; }
+.set-step { min-width: 3rem; min-height: 2.75rem; border-radius: var(--r-md); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.09); }
+.set-step:disabled { opacity: 0.4; }
+.set-rest { display: flex; min-height: 2.75rem; align-items: center; gap: 0.25rem; font-size: 15px; color: rgb(var(--c-fg-2)); }
+.set-rest input { width: 2.75rem; height: 2.75rem; background: none; text-align: right; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: rgb(var(--c-fg)); }
+:is(.set-row, .set-seg button, .set-card, .set-switch, .set-step, .set-link, .set-rest input):focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }

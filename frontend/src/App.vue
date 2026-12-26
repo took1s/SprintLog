@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted, reactive, watch, watchEffect } from 'vue';
+import { computed, defineAsyncComponent, onMounted, reactive, useTemplateRef, watch, watchEffect } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useAppStore } from '@/stores/app';
 import ToastStack from '@/components/ToastStack.vue';
@@ -15,6 +15,8 @@ import SessionBar from '@/components/SessionBar.vue';
 import FinishModal from '@/components/FinishModal.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { t } from '@/i18n';
+import { tap } from '@/lib/native';
+import { useTabSwipe } from '@/lib/tabSwipe';
 import { useGoalsStore } from '@/stores/goals';
 import { useRoutinesStore } from '@/stores/routines';
 import { usePlannedStore } from '@/stores/planned';
@@ -32,10 +34,12 @@ import { useConsentStore } from '@/stores/consent';
 
 // Seltener gebrauchte Teile als eigene Chunks (kleineres Start-Bundle; offline per Service-Worker-Cache verfügbar):
 // Auswertungen inkl. Chart.js, Plan, Satz-Dialog mit Animationen, Einstellungen, Editoren.
-const DataView = defineAsyncComponent(() => import('@/components/data/DataView.vue'));
+const loadData = () => import('@/components/data/DataView.vue');
+const DataView = defineAsyncComponent(loadData);
 // Anmeldung: braucht nur, wer abgemeldet ist - angemeldete Nutzer laden den Code nie
 const AuthView = defineAsyncComponent({ loader: () => import('@/components/AuthView.vue'), loadingComponent: Spinner, delay: 150 });
-const PlanView = defineAsyncComponent(() => import('@/components/PlanView.vue'));
+const loadPlan = () => import('@/components/PlanView.vue');
+const PlanView = defineAsyncComponent(loadPlan);
 const SetModal = defineAsyncComponent(() => import('@/components/SetModal.vue'));
 const CustomExerciseModal = defineAsyncComponent(() => import('@/components/CustomExerciseModal.vue'));
 const SettingsModal = defineAsyncComponent(() => import('@/components/SettingsModal.vue'));
@@ -109,6 +113,20 @@ watchEffect(() => {
 
 onMounted(() => { void app.init(); });
 
+// Seitlich wischen wechselt die Hauptseite. Nicht während einer Einheit (dort löscht der Wisch einen Satz) und nicht auf inneren
+// Seiten (dort heißt er «Zurück», PlanView, TrainingStart, DataView)
+const pages = useTemplateRef<HTMLElement>('pages');
+const { next: nextTab } = useTabSwipe(pages, tab, () => !sessionActive.value && !pages.value?.querySelector('[data-back]'), () => tap());
+/** Beim Wischen stehen kurz zwei Seiten nebeneinander, sonst nur die gewählte. */
+const panes = computed(() => (nextTab.value ? [tab.value, nextTab.value] : [tab.value]));
+
+/** Angemeldet und geladen: feste Leisten und der gemeinsame Rahmen (sonst Anmeldung oder Ladeanzeige). */
+const framed = computed(() => !booting.value && isAuthenticated.value && authMode.value !== 'reset');
+// Die Anmeldung ist länger als der Bildschirm: danach nicht auf halber Höhe unter der festen Leiste ankommen
+watch(framed, (on) => { if (on) window.scrollTo(0, 0); }, { flush: 'post' });
+// Seiten der Nachbarn vorab laden, damit beim ersten Wischen keine leere Fläche hereinfährt
+watch(framed, (on) => { if (on) window.setTimeout(() => { void loadPlan().catch(() => undefined); void loadData().catch(() => undefined); }, 1200); }, { immediate: true });
+
 // Erinnerungen: nach der Anmeldung planen, beim Abmelden löschen (enthalten Namen der Routinen)
 const reminders = useRemindersStore();
 // iPhone-Widget: Schnappschuss der nächsten Tage aktuell halten bzw. leeren
@@ -135,7 +153,7 @@ watch(() => reminders.focus, (f) => {
 </script>
 
 <template>
-  <div class="relative mx-auto w-full px-4 pt-4 sm:px-8 sm:pt-8" :class="isAuthenticated ? 'max-w-3xl pb-40' : 'max-w-5xl pb-8'">
+  <div class="relative mx-auto w-full px-4 sm:px-8" :class="framed ? 'page max-w-3xl pb-40' : 'max-w-5xl pb-8 pt-4 sm:pt-8'">
     <div class="bg-orb-1"></div>
     <div class="bg-orb-2"></div>
     <HalloweenDecor v-if="appearance.theme === 'halloween'" />
@@ -151,15 +169,19 @@ watch(() => reminders.focus, (f) => {
     <template v-else>
       <AppHeader />
 
-      <!-- Kein animierter Tabwechsel: Transform/Opacity über den ganzen Katalog brachte Safari auf dem iPhone zum Absturz. -->
-      <StartPanel v-if="tab === 'Home'" />
-      <section v-else-if="tab === 'Training'">
-        <!-- Läuft eine Einheit: Blöcke mit Sätzen. Sonst: Einstieg, der Katalog öffnet sich von dort. -->
-        <WorkoutView v-if="sessionActive" />
-        <TrainingStart v-else />
-      </section>
-      <PlanView v-else-if="tab === 'Plan'" :class="{ 'pb-28': app.sessionActive }" />
-      <DataView v-else-if="tab === 'Data'" />
+      <!-- Verschoben wird nur, solange der Finger liegt (lib/tabSwipe.ts): dauerhaftes Transform/Opacity über lange Seiten brachte Safari auf dem iPhone zum Absturz -->
+      <main ref="pages" class="relative" :class="{ 'swipe-nav': !sessionActive }">
+        <div v-for="key in panes" :key="key" :data-pane="key" :class="{ 'pane-next': key !== tab }" :inert="key !== tab">
+          <StartPanel v-if="key === 'Home'" />
+          <section v-else-if="key === 'Training'">
+            <!-- Läuft eine Einheit: Blöcke mit Sätzen. Sonst: Einstieg, der Katalog öffnet sich von dort. -->
+            <WorkoutView v-if="sessionActive" />
+            <TrainingStart v-else />
+          </section>
+          <PlanView v-else-if="key === 'Plan'" />
+          <DataView v-else-if="key === 'Data'" />
+        </div>
+      </main>
 
       <SessionBar />
       <ExercisePicker />

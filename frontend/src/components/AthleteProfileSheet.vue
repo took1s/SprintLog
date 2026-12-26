@@ -59,15 +59,15 @@ function save() {
       <!-- .stop: der globale Escape-Handler würde sonst auch die Einstellungen darunter schließen -->
       <div v-if="profileOpen" class="fixed inset-0 z-[75] flex items-end justify-center bg-ink/80 sm:items-center" @click.self="close" @keydown.esc.stop="close">
           <form v-sheet-drag:handle="close" ref="panel" tabindex="-1" class="glass-panel modal-panel flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl outline-none sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="profile-title" data-test="athlete-profile" @submit.prevent="save">
-              <div class="flex items-start justify-between gap-3 px-6 pb-3 pt-6">
+              <div class="flex items-start justify-between gap-3 px-4 pb-3 pt-6">
                   <div class="min-w-0">
                       <h2 id="profile-title" class="display mt-1 break-words text-2xl text-white">{{ t('ai.profile.title') }}</h2>
                       <p class="mt-1 text-xs leading-relaxed text-slate-400">{{ t('ai.profile.intro') }}</p>
                   </div>
-                  <button type="button" @click="close" class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                  <button type="button" @click="close" class="sheet-close" :aria-label="t('common.close')">✕</button>
               </div>
 
-              <div class="flex-1 space-y-5 overflow-y-auto px-6 pb-4">
+              <div class="flex-1 space-y-5 overflow-y-auto px-4 pb-4">
                   <fieldset v-if="football">
                       <legend class="label-xs mb-2">{{ t('ai.profile.fields.position') }}</legend>
                       <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="t('ai.profile.fields.position')">
@@ -117,7 +117,7 @@ function save() {
                   </button>
               </div>
 
-              <div class="border-t border-white/5 px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+              <div class="border-t border-white/5 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
                   <button type="submit" :disabled="profileBusy" class="btn-primary flex min-h-[2.75rem] w-full items-center justify-center gap-2 rounded-xl py-3 font-bold" data-test="profile-save">
                       <span v-if="profileBusy" class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" aria-hidden="true"></span>
                       {{ t('ai.profile.save') }}

@@ -35,12 +35,7 @@ const status = computed(() => (!health.available ? 'web' : health.connected ? 'o
 
 <template>
   <section class="glass-panel rounded-3xl p-5" data-test="health">
-      <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-              <h2 class="display text-2xl text-white">{{ t('watch.title') }}</h2>
-          </div>
-          <span class="watch-status mt-1" :class="`is-${status}`" data-test="watch-status">{{ t(`watch.status.${status}`) }}</span>
-      </div>
+      <span class="watch-status" :class="`is-${status}`" data-test="watch-status">{{ t(`watch.status.${status}`) }}</span>
 
       <!-- Verbunden: Werte der Woche -->
       <template v-if="status === 'on'">

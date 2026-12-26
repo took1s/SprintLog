@@ -17,8 +17,20 @@ declare const __BUILD_VERSION__: string;
 const CACHE = `sprintlog-${__BUILD_VERSION__}`;
 const APP_SHELL: string[] = __PRECACHE_MANIFEST__;
 
+/** Bilder tragen ihren Content-Hash im Namen: unveränderte kommen aus dem Vorrat der alten Version statt noch einmal aus dem Netz. */
+async function precache(): Promise<void> {
+  const cache = await caches.open(CACHE);
+  const missing: string[] = [];
+  for (const url of APP_SHELL) {
+    const known = /^\/assets\/.+\.webp$/.test(url) ? await caches.match(url) : undefined;
+    if (known?.headers.get('content-type')?.startsWith('image/')) await cache.put(url, known);
+    else missing.push(url);
+  }
+  await cache.addAll(missing);
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_SHELL)));
+  event.waitUntil(precache());
   // Kein skipWaiting() hier: die App fragt den Nutzer, bevor die neue Version übernommen wird.
 });
 

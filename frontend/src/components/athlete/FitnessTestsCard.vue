@@ -37,10 +37,9 @@ function spark(id: TestId) {
 
 <template>
   <section class="glass-panel rounded-3xl p-5" data-test="tests-card">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="min-w-[12rem] flex-1">
-              <h2 class="display text-2xl text-white">{{ t('tests.title') }}</h2>
-              <p class="mt-1 text-xs leading-snug" :class="due.state === 'overdue' || due.state === 'due' ? 'text-amber-300' : 'text-slate-400'" data-test="tests-due">
+      <div>
+          <div>
+              <p class="text-xs leading-snug" :class="due.state === 'overdue' || due.state === 'due' ? 'text-amber-300' : 'text-slate-400'" data-test="tests-due">
                   <template v-if="due.state === 'none'">{{ t('tests.none') }}</template>
                   <template v-else-if="due.state === 'ok'">{{ t('tests.lastOk', { date: date(due.lastDay!), next: date(due.nextDay!) }) }}</template>
                   <template v-else>{{ t('tests.retest', { n: due.days! }) }}</template>

@@ -92,17 +92,23 @@ async function register(page, username) {
   return (await registerWithCodes(page, username)).token;
 }
 
+/** Einstellungen öffnen und gleich in einen der sechs Abschnitte gehen. */
+async function openSettings(page, section) {
+  await page.click('button[aria-label=Settings]');
+  await page.click(`[data-settings-page=${section}]`);
+}
+
 /** Fachbegriffe RPE/RIR statt "wie viele Wdh. wären noch gegangen?" */
 async function enableTerms(page, { rir = false } = {}) {
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'training');
   await page.click('text=Terms RPE and RIR instead of plain words');
   if (rir) await page.click('text=Effort as RIR (reps in reserve) instead of RPE');
   await page.click('button[aria-label="Close"]');
 }
 
 async function logoutViaSettings(page) {
-  await page.click('button[aria-label=Settings]');
-  await page.click('button:text-is("Log out")');
+  await openSettings(page, 'account');
+  await page.click('[data-test=logout]');
   await page.waitForSelector('#auth-user');
 }
 
@@ -133,6 +139,21 @@ async function openPlan(page, section) {
   await page.click('nav >> text=PLAN');
   if (section) await page.click(`[data-plan-row=${section}]`);
 }
+
+/** Im Browser: schlechtester Kontrast eines Bildes (PNG, base64) zu einer Schriftfarbe. */
+const minContrast = async ([data, css]) => {
+  const img = new Image();
+  img.src = `data:image/png;base64,${data}`;
+  await img.decode();
+  const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+  c.drawImage(img, 0, 0);
+  const px = c.getImageData(0, 0, img.width, img.height).data;
+  const lum = (r, g, b) => { const [x, y, z] = [r, g, b].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
+  const t = lum(...css.match(/[\d.]+/g).slice(0, 3).map(Number));
+  let min = 21;
+  for (let i = 0; i < px.length; i += 4) { const l = lum(px[i], px[i + 1], px[i + 2]); min = Math.min(min, (Math.max(l, t) + 0.05) / (Math.min(l, t) + 0.05)); }
+  return min;
+};
 
 /** Seite im Datenbereich öffnen, egal ob gerade die Kacheln oder eine andere Seite offen ist. */
 async function openData(page, section) {
@@ -343,7 +364,7 @@ test('training program: start template, follow the plan day, next day rotates', 
 
   await openPlan(page, 'library');
   await page.click('div.glass-panel:has(h4:text-is("Full Body Beginner")) >> button:text-is("Start")');
-  await page.waitForSelector('[data-test=plan-week-line] >> text=Week 1 of');
+  await page.waitForSelector('[data-test=plan-week-title] >> text=Week 1 of');
   const [program] = await api('GET', '/api/programs', token);
   assert.equal(program.isActive, true);
 
@@ -383,7 +404,7 @@ test('periodized template: week-1 prescription and notes, set note and RIR are s
   await page.waitForSelector('[data-template=fifa-11-plus]');
   assert.equal(await page.locator('[data-template=gzclp]').count(), 0, 'gym templates are filtered out');
   await page.click('[data-template=hamstring-groin-shield] >> button:text-is("Start")');
-  await page.waitForSelector('[data-test=plan-week-line] >> text=Week 1 of');
+  await page.waitForSelector('[data-test=plan-week-title] >> text=Week 1 of');
   await page.click('[data-test=plan-start]');
 
   // Woche 1 des Nordic-Protokolls: 2 × 5, mit Hinweis
@@ -464,7 +485,7 @@ test('newcomer: questions after registration, a fitting plan, the first set, oth
   await context.close();
 });
 
-test('Training: plate, shortcuts and search fit on one screen, the catalog opens on tap and leads back', async () => {
+test('Training: start button, shortcuts and search fit on one screen, the catalog opens on tap and leads back', async () => {
   const { page, errors, context } = await newPage();
   await page.setViewportSize({ width: 390, height: 664 }); // iPhone 14 in Safari mit Leisten
   await register(page, `plate_${Date.now()}`);
@@ -477,7 +498,7 @@ test('Training: plate, shortcuts and search fit on one screen, the catalog opens
   await page.waitForSelector('[data-ex="1"]');
   await page.click('[data-test=catalog-back]');
   assert.equal(await page.locator('[data-ex]').count(), 0);
-  await page.click('[data-test=plate]');
+  await page.click('[data-test=start-session]');
   await page.waitForSelector('[data-test=picker-search]');
   assert.deepEqual(errors, []);
   await context.close();
@@ -502,21 +523,21 @@ test('football can be switched off and on in the settings: pitch and matches dis
   const token = await register(page, username);
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
   await page.waitForSelector('[data-test=log-match]');
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'profile');
   await page.click('[data-sport-option=gym]');
-  await page.keyboard.press('Escape');
+  await page.click('[data-test=settings] button[aria-label="Close"]');
   await page.waitForSelector('[data-test=log-match]', { state: 'detached' });
   assert.equal((await waitFor(async () => { const p = await api('GET', '/api/profile/athlete', token); return p.sport ? p : null; })).sport, 'gym');
   await page.reload();
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
-  await page.waitForSelector('[data-test=plate]');
+  await page.waitForSelector('[data-test=start-session]');
   assert.equal(await page.locator('[data-test=log-match], [data-test=log-team]').count(), 0);
   await page.click('[data-test=open-catalog]');
   assert.equal(await page.locator('[data-test=area-switch]').count(), 0);
   await page.click('[data-test=catalog-back]');
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'profile');
   await page.click('[data-sport-option=football]');
-  await page.keyboard.press('Escape');
+  await page.click('[data-test=settings] button[aria-label="Close"]');
   await page.waitForSelector('[data-test=log-match]');
   assert.deepEqual(errors, []);
   await context.close();
@@ -565,6 +586,34 @@ test('match without sets is saved, edited and counted; daily check-in is stored'
   await context.close();
 });
 
+test('settings: six sections without scrolling, back to the overview, rest seconds survive an emptied field and a reload', async () => {
+  const { page, errors, context } = await newPage({ viewport: { width: 390, height: 664 } });
+  await register(page, `set_${Date.now()}`);
+  await page.click('button[aria-label=Settings]');
+  await page.waitForSelector('[data-settings-page]');
+  assert.equal(await page.locator('[data-settings-page]').count(), 6);
+  const fits = () => page.evaluate(() => { const p = document.querySelector('[data-test=settings]'); return p.scrollHeight <= p.clientHeight && p.scrollWidth <= p.clientWidth; });
+  assert.ok(await fits(), 'the overview needs no scrolling');
+  // «Problem melden»: die Seite bleibt stehen, die Adresse steht auch ohne Mail-Programm da
+  await page.click('[data-test=settings-report]');
+  await page.waitForSelector('text=write to sprintlog.client@gmail.com');
+  assert.equal(await page.locator('[data-settings-page]').count(), 6);
+  await page.click('[data-settings-page=training]');
+  await page.click('[data-test=rest-gym] button >> nth=1');
+  await page.fill('[data-test=rest-field] input', '');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-settings-page=training] >> text=Rest: gym 105 s, pitch 120 s');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-settings-page')), 'training');
+  await page.reload();
+  await openSettings(page, 'training');
+  assert.equal(await page.inputValue('[data-test=rest-gym] input'), '105');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-test=settings]', { state: 'detached' });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('language: browser language is detected, switching in settings translates the app and persists', async () => {
   // Deutscher Browser -> Anmeldemaske auf Deutsch, ohne etwas einzustellen.
   const german = await newPage({ locale: 'de-DE' });
@@ -576,7 +625,7 @@ test('language: browser language is detected, switching in settings translates t
 
   const { page, errors, context } = await newPage();
   await register(page, `lang_${Date.now()}`);
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'profile');
   await page.click('button[lang=ru]');
   await page.click('button[aria-label="Закрыть"]');
   await page.waitForSelector('nav >> text=ПЛАН');
@@ -619,7 +668,7 @@ test('forgot password: recovery code and e-mail reset link, sessions are httpOnl
   assert.equal((await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: PASSWORD }) })).status, 401);
 
   // 2. E-Mail hinterlegen und bestätigen
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'account');
   await page.click('text=E-mail for password reset');
   await page.fill('[data-test=security] input[type=email]', `${username}@example.com`);
   await page.fill('[data-test=security] input[placeholder="Confirm with password"]', 'recovered-password-1');
@@ -708,6 +757,7 @@ test('exercise filter at home: only exercises without equipment, also while sear
   // Info-Seite nennt Gerät und Muskeln
   await page.fill('[data-test=picker-search]', 'close-grip bench');
   await page.click('[data-info="78"]');
+  await page.click('[data-info-tab=muscles]');
   assert.match(await page.innerText('[data-meta=equipment]'), /Barbell/);
   assert.match(await page.innerText('[data-meta=primary]'), /Triceps/);
   assert.deepEqual(errors, []);
@@ -754,6 +804,7 @@ test('goes well with: reason, details and adding, from the picker and from the r
   await page.click('[data-test=start-empty]');
   await page.fill('[data-test=picker-search]', 'bench press');
   await page.click('[data-info="1"]');
+  await page.click('[data-info-tab=muscles]');
   const first = page.locator('[data-test=info-pairings] li').first();
   assert.match(await first.innerText(), /Row[\s\S]*Opposite muscles/);
   const id = await first.locator('[data-pair]').getAttribute('data-pair');
@@ -767,6 +818,7 @@ test('goes well with: reason, details and adding, from the picker and from the r
   await page.waitForSelector('[data-test=exercise-info]', { state: 'detached' });
   await page.click('[data-block="1"] button[aria-haspopup=dialog]');
   await page.click('[data-test=block-sheet] [role=menuitem] >> nth=0');
+  await page.click('[data-info-tab=muscles]');
   await page.waitForSelector('[data-test=info-pairings]');
   assert.equal(await page.locator(`[data-pair="${id}"]`).count(), 0);
   const next = await page.locator('[data-pair]').first().getAttribute('data-pair');
@@ -870,7 +922,7 @@ test('workout UX: exercise info in picker, RPE right after the set, swipe delete
   // Info-Seite aus dem Picker: Technik + "Auswählen"
   await page.fill('[data-test=picker-search]', 'bench press');
   await page.click('[data-info="1"]');
-  await page.waitForSelector('[data-test=exercise-info] >> text=Your numbers');
+  await page.waitForSelector('[data-test=exercise-info] >> text=My numbers');
   // Ausführliche Anleitung statt der drei kurzen Hinweise
   assert.deepEqual(await page.$$eval('[data-test=info-howto] [data-howto]', (els) => els.map((el) => el.dataset.howto)), ['setup', 'move', 'mistakes', 'feel', 'start']);
   assert.match(await page.getAttribute('[data-test=info-video]', 'href'), /^https:\/\/www\.youtube\.com\/results\?search_query=Bench%20Press/);
@@ -977,7 +1029,7 @@ test('hamstring rehab: phase 1 template starts with Askling Extender, bodyweight
   await page.waitForSelector('[data-template=hamstring-rehab-2]');
   await page.waitForSelector('[data-template=hamstring-rehab-3]');
   await page.click('[data-template=hamstring-rehab-1] >> button:text-is("Start")');
-  await page.waitForSelector('[data-test=plan-week-line] >> text=Week 1 of');
+  await page.waitForSelector('[data-test=plan-week-title] >> text=Week 1 of');
   const [program] = await api('GET', '/api/programs', token);
   assert.equal(program.goal, 'Rehab');
   assert.deepEqual(program.days.map((d) => d.name), ['Strength', 'Bike + Extender']);
@@ -1189,7 +1241,7 @@ test('app icon: Halloween icon for the home screen and tab, remembered per devic
   const { page, errors, context } = await newPage();
   await register(page, `icon_${Date.now()}`);
   const touch = () => page.getAttribute('link[rel="apple-touch-icon"]', 'href');
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'look');
   await page.click('[data-icon-option=halloween]');
   await page.waitForFunction(() => document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href')?.includes('halloween'));
   assert.equal(await page.getAttribute('link[rel="icon"][type="image/svg+xml"]', 'href'), '/brand/icon-halloween.svg');
@@ -1203,7 +1255,7 @@ test('app icon: Halloween icon for the home screen and tab, remembered per devic
   await page.reload();
   await page.waitForSelector('[data-test=start-panel]');
   assert.equal(await touch(), '/brand/apple-touch-icon-halloween.png');
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'look');
   await page.click('[data-icon-option=default]');
   await page.waitForFunction(() => document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') === '/apple-touch-icon.png');
   assert.deepEqual(errors, []);
@@ -1355,7 +1407,7 @@ test('AI coach pro: athlete profile, thorough mode with proposal cards, AI analy
   const token = await register(page, `aipro_${Date.now()}`);
 
   // Sportler-Profil über die Einstellungen
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'profile');
   await page.click('[data-test=settings-profile]');
   await page.waitForSelector('[data-test=athlete-profile]');
   await page.click('[data-position=winger]');
@@ -1790,11 +1842,11 @@ test('Calendar: month grid with load and kinds, browse months and years, open a 
 test('Neon Striker theme: selectable in settings, decor behind content, shot only once per session', async () => {
   const { page, errors, context } = await newPage();
   await register(page, `st_${Date.now()}`);
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'look');
   await page.click('[data-test=other-themes]');
   await page.click('[data-theme-option=striker]');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'striker');
-  await page.keyboard.press('Escape');
+  await page.click('[data-test=settings] button[aria-label="Close"]');
   await page.waitForSelector('[data-test=striker-decor]');
   await page.waitForSelector('[data-test=start-panel].st-card');
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.st-decor')).pointerEvents), 'none');
@@ -1866,7 +1918,7 @@ test('Tabs: hold and slide across the main bar; data pages: swipe right and back
   await touch.close();
 });
 
-test('Data on an iPhone with a notch: while scrolling, no content shows through the tab bar, on every page', async () => {
+test('frame on an iPhone with a notch: both bars stay put, their text stays readable over scrolled content, first text starts 24px below the header', async () => {
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, locale: 'en-US' });
   const page = await context.newPage();
   const errors = [];
@@ -1876,28 +1928,70 @@ test('Data on an iPhone with a notch: while scrolling, no content shows through 
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: NOTCH, bottom: 34 } });
   await register(page, `notch_${Date.now()}`);
   assert.equal(await page.evaluate(() => getComputedStyle(document.body).paddingTop), `${NOTCH}px`, 'the notch is simulated');
-  await page.click('[data-test=main-tabs] [role=tab] >> nth=3');
-  await page.waitForSelector('[data-test=data-tiles]');
-  const see = [];
-  for (const section of await page.$$eval('[data-section]', (all) => all.map((b) => b.dataset.section))) {
-    await openData(page, section);
-    // Auch kurze Seiten (neues Konto) sollen sich scrollen lassen
-    await page.evaluate(() => { document.querySelector('[data-test=data-page]').style.minHeight = '1600px'; });
-    await page.waitForTimeout(400); // Nachladen der Seite
-    for (let y = 10; y <= 130; y += 20) {
-      await page.evaluate((to) => window.scrollTo(0, to), y);
-      await page.waitForTimeout(60);
-      const nav = await page.locator('[data-test=main-tabs]').boundingBox();
-      const clip = { x: Math.ceil(nav.x + nav.height / 2), y: Math.ceil(nav.y) + 1, width: Math.floor(nav.width - nav.height), height: Math.floor(nav.height) - 3 }; // ohne die runden Enden
-      const withContent = await page.screenshot({ clip });
-      await page.evaluate(() => { document.querySelector('[data-test=data-page]').style.visibility = 'hidden'; });
-      const without = await page.screenshot({ clip });
-      await page.evaluate(() => { document.querySelector('[data-test=data-page]').style.visibility = ''; });
-      if (!withContent.equals(without)) see.push(`${section} +${y}px`);
+  const labContext = await browser.newContext();
+  const lab = await labContext.newPage(); // rechnet die Bildpunkte aus, ohne die CSP der App
+  const box = async (sel) => page.locator(sel).boundingBox();
+  const header = await box('.app-header');
+  const nav = await box('.tabbar-wrap');
+  assert.equal(header.y, 0, 'glass reaches the top edge');
+  assert.equal(Math.round(nav.y + nav.height), 852, 'glass reaches the bottom edge');
+  assert.equal(nav.width, 393, 'full width');
+
+  // Schlechtester Bildpunkt hinter den Beschriftungen gegen die Schriftfarbe (Leiste ohne ihren Inhalt fotografiert)
+  const worst = async (bar, text) => {
+    // Die Schrift blendet beim Tab-Wechsel 0,2 s um: erst danach messen
+    const color = await page.evaluate(async (sel) => {
+      const el = document.querySelector(sel);
+      await Promise.all([el, document.querySelector('.app-header')].flatMap((x) => x.getAnimations()).map((a) => a.finished.catch(() => {})));
+      return getComputedStyle(el).color;
+    }, text);
+    const row = await box(bar);
+    await page.evaluate((sel) => { document.querySelector(sel).style.visibility = 'hidden'; }, bar);
+    const png = (await page.screenshot({ clip: { x: row.x, y: row.y + 2, width: row.width, height: row.height - 4 } })).toString('base64');
+    await page.evaluate((sel) => { document.querySelector(sel).style.visibility = ''; }, bar);
+    return lab.evaluate(minContrast, [png, color]);
+  };
+  const bad = [];
+  for (const [theme, scheme] of [['sky', 'dark'], ['sky', 'light'], ['redmoon', 'dark'], ['matchday', 'light']]) {
+    await page.evaluate(([t, s]) => localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: t, scheme: s, v: 3 })), [theme, scheme]);
+    await page.reload();
+    await page.waitForSelector('[data-test=start-panel]');
+    for (const [i, first] of ['.start-panel .pic-text', '.training-top .pic-text', '.plan-top .pic-text', '.data-top .pic-text'].entries()) {
+      await page.locator('[data-test=main-tabs] [role=tab]').nth(i).tap();
+      await page.waitForSelector(first);
+      const at = await page.evaluate(() => window.scrollY);
+      if (at) bad.push(`${theme} ${scheme} tab ${i}: opens scrolled by ${at}px`);
+      const gap = (await page.locator(first).first().boundingBox()).y - (header.y + header.height);
+      // Mit Bild: die Überschrift steht unter dem Motiv
+      if (theme !== 'matchday' ? gap < 100 : Math.abs(gap - 24) > 1) bad.push(`${theme} ${scheme} tab ${i}: first text ${gap}px below the header`);
+      // Text auf dem auslaufenden Bild, bei «Тренировка» mit jedem der sechs Bilder
+      const names = i === 0 ? ['home'] : i === 1 && theme !== 'matchday' ? ['press', 'pull', 'legs', 'core', 'field', 'general'] : i === 2 ? ['plan'] : ['data'];
+      for (const name of names) {
+        await page.evaluate((n) => { const el = document.querySelector('.page-pic'); if (el) el.dataset.picture = n; }, name);
+        await page.waitForTimeout(100);
+        for (const text of [`${first} > .today-title`, `${first} > .today-text`, `${first} > .dt-label`, `${first} > .dt-note`]) {
+          if (!await page.locator(text).count()) continue; // «План» ohne Programm hat keine zweite Zeile
+          const c = await worst(text, text);
+          if (c < 4.5) bad.push(`${theme} ${scheme} ${name} ${text}: ${c.toFixed(2)}`);
+        }
+      }
+      // Auch kurze Seiten (neues Konto) sollen sich scrollen lassen
+      await page.evaluate(() => { document.querySelector('.page').style.minHeight = '1800px'; });
+      for (const y of [30, 90, 150, 210]) {
+        await page.evaluate((to) => window.scrollTo(0, to), y);
+        await page.waitForTimeout(60);
+        assert.deepEqual([await box('.app-header'), await box('.tabbar-wrap')], [header, nav], 'the bars do not scroll');
+        for (const [bar, text] of [['.tabbar', '.tab-btn:not(.tab-active)'], ['.tabbar', '.tab-active'], ['.app-header-row', '.app-title']]) {
+          const c = await worst(bar, text);
+          if (c < 4.5) bad.push(`${theme} ${scheme} tab ${i} +${y}px ${text}: ${c.toFixed(2)}`);
+        }
+      }
+      await page.evaluate(() => { document.querySelector('.page').style.minHeight = ''; window.scrollTo(0, 0); });
     }
   }
-  assert.deepEqual(see, [], 'cards show through');
+  assert.deepEqual(bad, []);
   assert.deepEqual(errors, []);
+  await labContext.close();
   await context.close();
 });
 
@@ -2268,8 +2362,8 @@ test('signing out offline keeps unsent changes for this account only and sends t
   await page.waitForSelector('[data-test=routines-today] >> text=All done for today');
 
   // Warnung nennt die offene Änderung, obwohl keine Einheit wartet
-  await page.click('button[aria-label=Settings]');
-  await page.click('button:text-is("Log out")');
+  await openSettings(page, 'account');
+  await page.click('[data-test=logout]');
   await page.waitForSelector('[role=alertdialog] >> text=1 change is not synced yet.');
   await page.click('[role=alertdialog] button:text-is("Log out")');
   await page.waitForSelector('#auth-user');
@@ -2476,7 +2570,7 @@ test('rehab pain, round times, routine library and reminders: logged, synced and
   assert.equal(nordic.endDate, day(69));
 
   // Erinnerungen einschalten -> für die nächsten 7 Tage geplant
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'reminders');
   await page.click('[data-test=reminders-enable]');
   await page.waitForFunction(() => /\b([1-9]\d*) reminders? planned/.test(document.querySelector('[data-test=reminders-count]')?.textContent ?? ''));
   // Täglicher Check-in mit eigener Uhrzeit
@@ -2770,7 +2864,7 @@ test('body, wellness and history: weigh-in with steps, catch up yesterday, undo 
   // Der frühere Abschnitt «Athlet» liegt jetzt auf vier Seiten
   for (const [section, cards] of [['sleep', ['sleep-card']], ['tests', ['tests-card']], ['watch', ['health']], ['body', ['body-card', 'body-trends']]]) {
     await openData(page, section);
-    for (const card of cards) await page.waitForSelector(`[data-test=data-page] > [data-test=${card}]`);
+    for (const card of cards) await page.waitForSelector(`[data-test=data-page] > .frame-sheet > [data-test=${card}]`);
   }
   // Heute wiegen, gestern nachtragen (±0,1 vom letzten Wert)
   await page.fill('[data-test=weight-input]', '76.4');
@@ -3011,9 +3105,9 @@ test('no cut-off words: section title, tab bars and chart labels fit on every ph
                 const label = b.querySelector('.tab-label') ?? b;
                 if (textWidth(label) > b.clientWidth || label.scrollWidth > label.clientWidth) out.push(`${theme}: ${label.textContent}`);
               }
-              for (const el of document.querySelectorAll('.quick > *, .plate-text, .plate-hub')) {
+              for (const el of document.querySelectorAll('.quick b, .quick small, .last-result')) {
                 const text = (range.selectNodeContents(el), range.getBoundingClientRect());
-                if (text.left < 0 || text.right > innerWidth || (el.matches('.plate-hub') && el.scrollWidth > el.clientWidth)) out.push(`${theme}: ${el.textContent}`);
+                if (text.left < 0 || text.right > innerWidth) out.push(`${theme}: ${el.textContent}`);
               }
               if (document.documentElement.scrollWidth > innerWidth) out.push(`${theme}: page scrolls sideways`);
             }
@@ -3044,6 +3138,12 @@ test('accessibility basics on the main screens (names, labels, unique ids, tap t
   await check('start');
   for (const label of ['TRAINING', 'PLAN', 'DATA']) { await page.click(`nav >> text=${label}`); await check(label); }
   for (const section of await page.$$eval('[data-section]', (all) => all.map((b) => b.dataset.section))) { await openData(page, section); await check(`data ${section}`); }
+  await page.click('button[aria-label=Settings]');
+  await page.waitForSelector('[data-settings-page]'); await check('settings');
+  for (const section of ['profile', 'training', 'look', 'reminders', 'data', 'account']) {
+    await page.click(`[data-settings-page=${section}]`); await check(`settings ${section}`); await page.click('[data-test=settings-back]');
+  }
+  await page.click('[data-test=settings] button[aria-label="Close"]');
   await openData(page, 'tests');
   await page.click('[data-test=tests-day]'); await check('test day setup');
   await page.click('[data-test=test-day-start]'); await check('warm-up');
@@ -3066,7 +3166,7 @@ async function homeWithPlan(page, token, name) {
   await api('PUT', '/api/protein/pe-e2ehome01', token, { day, grams: 45, food: 'Shake', time: '09:00' });
 }
 
-test('Home: heading, main button, rings and the labelled week fit on the first screen of an iPhone, in ru and de, with long names', async () => {
+test('Home: heading, main button, the week with dates and three numbers fit on the first screen of an iPhone, in ru and de, with long names', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US' });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -3082,105 +3182,406 @@ test('Home: heading, main button, rings and the labelled week fit on the first s
     for (const lang of ['ru', 'de']) {
       await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
       await page.reload();
-      await page.waitForSelector('[data-ring=protein]');
-      await page.waitForSelector('[data-test=sky-scene]', { state: 'attached' });
+      await page.waitForSelector('[data-number=protein]');
+      await page.waitForSelector('[data-test=page-picture]', { state: 'attached' });
       cut.push(...await page.evaluate((where) => {
         const out = [];
         const nav = document.querySelector('[data-test=main-tabs]').getBoundingClientRect().top;
-        for (const sel of ['[data-test=today-title]', '.today-cta', '[data-test=home-rings]', '[data-test=week-strip] .week-day-name']) {
+        for (const sel of ['[data-test=today-title]', '.today-cta', '[data-test=home-numbers]', '[data-test=week-strip] .week-date']) {
           const r = document.querySelector(sel).getBoundingClientRect();
           if (r.top < 0 || r.bottom > nav) out.push(`${where}: ${sel} ends at ${Math.round(r.bottom)}, tab bar starts at ${Math.round(nav)}`);
         }
         const title = document.querySelector('[data-test=today-title]');
         if (title.scrollWidth > title.clientWidth) out.push(`${where}: heading cut off`);
-        // Mond und Sonne stehen unter dem Text, nie dahinter
-        const text = document.querySelector('.home-sky-text').getBoundingClientRect().bottom;
-        for (const orb of document.querySelectorAll('.sky-orb')) if (orb.getBoundingClientRect().top < text) out.push(`${where}: sun or moon behind the text`);
+        // Das Motiv (endet bei 72 % der Bildhöhe) wird nicht vom Text verdeckt
+        const pic = document.querySelector('[data-test=page-picture]').getBoundingClientRect();
+        const shown = Math.max(pic.height, pic.width * 1.25);
+        const motif = pic.bottom - shown * 0.28;
+        const text = document.querySelector('.pic-text').getBoundingClientRect().top;
+        if (motif > text + 8) out.push(`${where}: picture ends at ${Math.round(motif)}, text starts at ${Math.round(text)}`);
         if (document.querySelectorAll('h1').length !== 1) out.push(`${where}: more than one main heading`);
         return out;
       }, `${device} ${lang}`));
     }
   }
   assert.deepEqual(cut, []);
-  // Ringe: Zahlen und derselbe Weg wie die bisherigen Zeilen
-  assert.equal(await page.textContent('[data-ring=routines] b'), '1/3');
-  await page.tap('[data-ring=routines]');
+  // Zahlen und derselbe Weg wie die bisherigen Zeilen
+  assert.equal(await page.textContent('[data-number=routines] b'), '1/3');
+  await page.tap('[data-number=routines]');
   await page.waitForSelector('[data-test=routine-today-steps]');
-  assert.equal((await api('GET', '/api/routines', token))[0].doneDates.length, 1, 'a tap on the ring changes no data');
-  await page.tap('[data-ring=protein]');
+  assert.equal((await api('GET', '/api/routines', token))[0].doneDates.length, 1, 'a tap on the number changes no data');
+  await page.tap('[data-number=protein]');
   await page.waitForSelector('[data-test=protein-today]');
   await page.locator('[data-test=main-tabs] [role=tab]').first().tap();
   await page.waitForTimeout(400);
   assert.equal(await page.evaluate(() => window.scrollY), 0, 'coming back does not jump to the routine again');
-  await page.tap('[data-ring=readiness]');
+  await page.tap('[data-number=readiness]');
   await page.waitForSelector('[data-wellness="sleep-4"]');
   assert.deepEqual(errors, []);
   await context.close();
 });
 
-test('look: four modes in the settings colour the whole app, the sky is only decoration', async () => {
+test('look: four modes in the settings colour the whole app, the picture is only decoration', async () => {
   const { page, errors, context } = await newPage();
   await page.clock.setFixedTime(new Date(2026, 11, 25, 12, 0));
   await register(page, `mode_${Date.now()}`);
   const root = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, scheme: document.documentElement.dataset.scheme }));
   assert.deepEqual(await root(), { theme: 'sky', scheme: 'light' }, 'auto at noon');
-  await page.waitForSelector('[data-test=sky-sun]', { state: 'attached' });
-  // Abends (zurück in der App): dunkel, Mond, Flutlicht
+  const picture = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-test=page-picture]'), '::before').backgroundImage.match(/(\w+-(?:day|night))/)?.[1]);
+  assert.equal(await picture(), 'home-day');
+  // Abends (zurück in der App): dunkel, Nachtbild
   await page.clock.setFixedTime(new Date(2026, 11, 25, 20, 0));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await page.waitForSelector('[data-test=sky-moon]', { state: 'attached' });
-  assert.deepEqual(await root(), { theme: 'sky', scheme: 'dark' });
-  assert.equal(await page.getAttribute('[data-test=sky-lamp]', 'opacity'), '1');
-  assert.equal(await page.evaluate(() => { const r = document.querySelector('.sky-band').getBoundingClientRect(); return !!document.elementFromPoint(r.x + 40, r.y + 40)?.closest('.sky-scene'); }), false, 'the sky takes no taps');
+  await page.waitForFunction(() => document.documentElement.dataset.scheme === 'dark');
+  assert.equal(await picture(), 'home-night');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('[data-test=page-picture]')).pointerEvents), 'none', 'the picture takes no taps');
 
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'look');
   for (const [mode, theme, scheme] of [['day', 'sky', 'light'], ['night', 'sky', 'dark'], ['red', 'redmoon', 'dark'], ['auto', 'sky', 'dark']]) {
     await page.click(`[data-sky-option=${mode}]`);
     assert.deepEqual(await root(), { theme, scheme }, mode);
     assert.equal(await page.getAttribute(`[data-sky-option=${mode}]`, 'aria-checked'), 'true');
   }
+  assert.match(await page.textContent('[data-test=picture-note]'), /made with AI/);
   await page.click('[data-sky-option=red]');
   await page.reload();
-  await page.waitForSelector('[data-test=sky-scene][data-mode=red]', { state: 'attached' });
-  // Nur auf «Главная», und mit den anderen Themes gar nicht
+  await page.waitForSelector('[data-test=page-picture]', { state: 'attached' });
+  assert.equal(await picture(), 'home-night', 'the red moon tints the night picture');
+  // Jede Seite hat ihr eigenes Bild
   await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
-  assert.equal(await page.locator('[data-test=sky-scene]').count(), 0);
+  await page.waitForSelector('[data-test=training-start]');
+  assert.equal(await picture(), 'general-night', 'no plan yet: the general picture');
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=2');
+  await page.waitForSelector('[data-test=plan-week]');
+  assert.equal(await picture(), 'plan-night');
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=3');
+  await page.waitForSelector('.data-top');
+  assert.equal(await picture(), 'data-night');
   await page.click('[data-test=main-tabs] [role=tab] >> nth=0');
-  // Bewegung reduzieren: Nebel steht
-  const fog = () => page.evaluate(() => document.querySelector('.sky-fog i').getAnimations().filter((a) => a.playState === 'running').length);
-  await page.waitForSelector('.sky-fog i', { state: 'attached' });
-  assert.equal(await fog(), 1);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  assert.equal(await fog(), 0);
+  // Ohne Netz: das Bild kommt aus dem Vorrat, auch das des anderen Modus
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const stored = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat().filter((u) => u.endsWith('.webp')));
+  assert.deepEqual(stored.map((u) => u.match(/\w+-(?:day|night)/)[0]).sort(), ['coach', 'core', 'data', 'field', 'general', 'home', 'legs', 'plan', 'press', 'pull'].flatMap((n) => [`${n}-day`, `${n}-night`]));
   assert.deepEqual(errors, []);
   assert.deepEqual(await page.evaluate(() => window.__cspViolations), []);
   await context.close();
 });
 
-test('look: people who already use the app keep their theme and are asked once; Home works without the sky', async () => {
+test('update: an unchanged picture comes from the old version\'s cache, a broken entry is fetched again', async () => {
+  const { page, context } = await newPage();
+  await register(page, `pic_${Date.now()}`);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  // Alte Version nachstellen: ihr Vorrat hat das Nachtbild (hier erkennbar markiert) und beim Tagbild versehentlich HTML
+  await page.evaluate(async () => {
+    const [name] = await caches.keys();
+    const urls = (await (await caches.open(name)).keys()).map((r) => r.url).filter((u) => u.endsWith('.webp'));
+    await (await navigator.serviceWorker.getRegistration()).unregister();
+    await caches.delete(name);
+    const old = await caches.open('sprintlog-old');
+    for (const u of urls) await old.put(u, u.includes('night') ? new Response('kept', { headers: { 'content-type': 'image/webp' } }) : new Response('<html>', { headers: { 'content-type': 'text/html' } }));
+  });
+  await page.reload();
+  await page.evaluate(() => navigator.serviceWorker.ready); // erst nach vollständigem Vorrat aktiv
+  const got = await page.evaluate(async () => {
+    const cache = await caches.open((await caches.keys()).find((k) => k !== 'sprintlog-old'));
+    const out = {};
+    for (const r of await cache.keys()) if (r.url.endsWith('.webp')) { const x = await cache.match(r); out[r.url.match(/\w+-(?:day|night)/)[0]] = [x.headers.get('content-type'), (await x.blob()).size]; }
+    return out;
+  });
+  assert.equal(Object.keys(got).length, 20);
+  for (const [name, [type, size]] of Object.entries(got)) {
+    if (name.endsWith('night')) assert.deepEqual([type, size], ['image/webp', 4], `${name}: kept, not downloaded again`);
+    else assert.ok(type === 'image/webp' && size > 10000, `${name}: the broken entry was replaced`);
+  }
+  await context.close();
+});
+
+test('coach picture: first questions and empty chat only, the chat says an AI answers, controls stay readable', async () => {
+  const { page, errors, context } = await newPage();
+  const lab = await (await browser.newContext()).newPage();
+  const picture = page.locator('[data-test=coach-picture]');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await registerWithCodes(page, `coachpic_${Date.now()}`, { onboarding: true });
+  await page.waitForSelector('[data-test=coach-picture]');
+  await page.click('[data-sport=football]');
+  // «Hauptziel» hat die meisten Antworten: dort steht die Tribüne hinter «Zurück» und «Überspringen»
+  const bad = [];
+  for (const [theme, scheme] of [['sky', 'light'], ['sky', 'dark'], ['redmoon', 'dark']]) {
+    await page.evaluate(([t, s]) => localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: t, scheme: s, v: 3 })), [theme, scheme]);
+    await page.reload();
+    await page.click('[data-sport=football]');
+    await page.waitForSelector('[data-focus]');
+    for (const height of [640, 844]) {
+      await page.setViewportSize({ width: height === 640 ? 360 : 390, height });
+      await page.waitForTimeout(400); // Fenster fertig eingeblendet
+      for (const sel of ['[data-test=onboarding-back]', '[data-test=onboarding-skip]', '#onboarding-title']) {
+        const el = page.locator(sel);
+        const clip = await el.boundingBox();
+        const color = await el.evaluate((e) => { const c = getComputedStyle(e).color; e.style.visibility = 'hidden'; return c; });
+        const png = (await page.screenshot({ clip })).toString('base64');
+        await el.evaluate((e) => { e.style.visibility = ''; });
+        const c = await lab.evaluate(minContrast, [png, color]);
+        if (c < 4.5) bad.push(`${theme} ${scheme} ${height} ${sel}: ${c.toFixed(2)}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+  await page.click('[data-test=onboarding-skip]');
+  await page.click('[data-test=tour-finish]');
+  await page.click('[data-test=coach-ask]');
+  await page.waitForSelector('[data-test=ai-chat]');
+  assert.match(await page.innerText('[data-test=ai-empty]'), /An AI answers here, not a person/);
+  await page.waitForFunction(() => document.querySelector('[data-test=coach-picture]')?.getBoundingClientRect().height > 150);
+  // Tastatur offen (lib/scrollLock setzt das Merkmal) oder kein Platz: kein Bild, alle Fragen bleiben erreichbar
+  await page.evaluate(() => { document.documentElement.dataset.keyboard = ''; });
+  assert.equal(await picture.isVisible(), false);
+  await page.evaluate(() => { delete document.documentElement.dataset.keyboard; });
+  await page.setViewportSize({ width: 360, height: 640 });
+  assert.equal(await picture.isVisible(), false);
+  assert.equal(await page.locator('[data-suggestion]').count(), 5);
+  // Letzter Vorschlag per Wischen, danach ein Gespräch: das Bild ist weg
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('[data-suggestion=plateau]');
+  await page.waitForSelector('[data-role=assistant]');
+  assert.equal(await picture.count(), 0);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(await page.evaluate(() => window.__cspViolations), []);
+  await context.close();
+  await lab.context().close();
+});
+
+test('swipe between the four tabs: neighbours only, not on inner pages, chips, the left edge or during a session', async () => {
+  const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US' });
+  const tp = await touch.newPage();
+  const errors = [];
+  tp.on('pageerror', (e) => errors.push(e.message));
+  await register(tp, `tabs_${Date.now()}`);
+  const cdp = await touch.newCDPSession(tp);
+  const swipe = async (x1, x2, y, y2 = y) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y }] });
+    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1 + ((x2 - x1) * i) / 8, y: y + ((y2 - y) * i) / 8 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await tp.waitForTimeout(1200); // Chromium verwirft Tipper kurz nach einem Wisch (auch auf einer leeren Seite)
+  };
+  const active = () => tp.$$eval('[data-test=main-tabs] [role=tab]', (x) => x.findIndex((e) => e.getAttribute('aria-selected') === 'true'));
+  const tab = (i) => tp.tap(`[data-test=main-tabs] [role=tab] >> nth=${i}`);
+  const at = async (expected, what) => assert.equal(await active(), expected, what);
+
+  await swipe(60, 330, 250);
+  await at(0, 'nothing before the first tab');
+  for (const n of [1, 2, 3, 3]) { await swipe(330, 60, 250); await at(n, 'next'); }
+  // Mitten im Ziehen: beide Seiten nebeneinander, der Finger liegt noch, danach zurückgelegt = bleiben
+  await tp.evaluate(() => window.scrollTo(0, 200));
+  const y0 = await tp.evaluate(() => scrollY);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 60, y: 250 }] });
+  for (const x of [80, 120, 160, 200, 208]) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 250 }] }); await tp.waitForTimeout(20); }
+  const mid = await tp.evaluate(() => [...document.querySelectorAll('[data-pane]')].map((e) => [e.dataset.pane, Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().top)]));
+  assert.deepEqual(mid.map((x) => x[0]), ['Data', 'Plan']);
+  assert.equal(mid[0][1] - mid[1][1], 390, 'side by side');
+  assert.equal(mid[1][2] - mid[0][2], y0, 'the neighbour starts at its top');
+  assert.equal(await tp.evaluate(() => document.documentElement.scrollWidth), 390, 'nothing sticks out');
+  for (const x of [160, 100, 80]) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 250 }] }); await tp.waitForTimeout(20); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await tp.waitForTimeout(1200);
+  await at(3, 'put back');
+  assert.deepEqual(await tp.evaluate(() => [scrollY, document.querySelectorAll('[data-pane]').length, 'dragging' in document.documentElement.dataset]), [y0, 1, false]);
+  await tp.waitForSelector('[data-test=data-tiles]');
+  for (const n of [2, 1, 0]) { await swipe(60, 330, 250); await at(n, 'back'); }
+  await swipe(300, 240, 300, 600);
+  await at(0, 'scrolling is no swipe');
+  await tab(2);
+  await swipe(20, 330, 250); // noch weiter außen blättert Chromium selbst zurück
+  await at(2, 'left edge belongs to the back gesture of the phone');
+
+  // Innere Seite: weiter tut nichts, zurück heißt «Zurück»; danach geht es zwischen den Hauptseiten weiter
+  await tp.tap('[data-plan-row=goals]');
+  await tp.waitForSelector('[data-page=goals]');
+  await swipe(330, 60, 500);
+  await at(2, 'inner page');
+  assert.ok(await tp.isVisible('[data-page=goals]'), 'the page stays open');
+  await swipe(60, 330, 500);
+  await tp.waitForSelector('[data-test=plan-week]');
+  await at(2, 'back to the week, not to the tab before');
+
+  await tab(1);
+  await tp.tap('[data-test=open-catalog]');
+  await tp.waitForSelector('[data-test=catalog-back]');
+  await swipe(60, 330, 170);
+  await tp.waitForSelector('[data-test=start-session]');
+  await at(1, 'back from the catalogue');
+
+  // Eine Reihe, die selbst seitlich läuft, wechselt nichts
+  await tab(0);
+  await tp.evaluate(() => { const row = document.createElement('div'); row.dataset.ownSwipe = ''; row.style.cssText = 'position:relative;z-index:9;height:300px'; document.querySelector('main').prepend(row); });
+  await swipe(330, 60, 200);
+  await at(0, 'a scrolling row keeps its swipe');
+
+  // Laufende Einheit: kein Wechsel, der Wisch gehört den Sätzen
+  await tab(1);
+  await tp.tap('[data-test=start-session]'); // ohne Plan: leere Einheit, die Auswahl geht gleich auf
+  await tp.fill('[data-test=picker-search]', 'bench');
+  await tp.click('[role=option]:has-text("Bench Press")');
+  await tp.click('[data-test=picker-add]');
+  await tp.waitForSelector('[data-block]');
+  await tp.waitForTimeout(400);
+  await swipe(330, 60, 200);
+  await at(1, 'not during a session');
+  assert.deepEqual(errors, []);
+  await touch.close();
+});
+
+test('iPhone: windows with a date only scroll up and down, no scroll bar, page keeps the full screen height below a window', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `iphone_${Date.now()}`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+  // Als App gestartet lässt sich im Test nicht nachstellen: wenigstens steht die Regel für die volle Höhe im fertigen CSS
+  const full = await page.evaluate(() => [...document.styleSheets].flatMap((x) => [...x.cssRules]).filter((r) => r instanceof CSSMediaRule && r.conditionText === '(display-mode: standalone)').map((r) => r.cssText).join());
+  assert.match(full, /html \{ min-height: min\(100lvh, .*safe-area-inset-top/);
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  for (const kind of ['match', 'team']) {
+    await page.click(`[data-test=log-${kind}]`);
+    await page.waitForSelector('[role=dialog][aria-modal=true]');
+    await page.waitForFunction(() => 'scrollLocked' in document.documentElement.dataset);
+    const got = await page.evaluate(() => {
+      const panel = document.querySelector('[role=dialog][aria-modal=true]');
+      const date = panel.querySelector('input[type=datetime-local]');
+      const [p, d] = [getComputedStyle(panel), getComputedStyle(date)];
+      return { x: p.overflowX, bar: p.scrollbarWidth, bottom: parseFloat(p.paddingBottom) >= 34, look: d.appearance, min: d.minWidth, box: d.boxSizing,
+        inside: date.getBoundingClientRect().right <= panel.getBoundingClientRect().right - 16, wide: panel.scrollWidth - panel.clientWidth };
+    });
+    assert.deepEqual(got, { x: 'hidden', bar: 'none', bottom: true, look: 'none', min: '0px', box: 'border-box', inside: true, wide: 0 }, kind);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[role=dialog][aria-modal=true]', { state: 'detached' });
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('exercise card: three tabs, everything reachable, the window keeps its height, nothing sticks out (de, ru)', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `card_${Date.now()}`);
+  const bad = [];
+  for (const lang of ['ru', 'de']) {
+    await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
+    await page.reload();
+    await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+    await page.click('[data-test=start-session]');
+    await page.fill('[data-test=picker-search]', 'bench press');
+    await page.click('[data-info="1"]');
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 760 });
+      const heights = [];
+      for (const key of ['how', 'muscles', 'numbers']) {
+        await page.click(`[data-info-tab=${key}]`);
+        heights.push((await page.locator('[data-test=exercise-info]').boundingBox()).height);
+        bad.push(...await page.evaluate((at) => [...document.querySelectorAll('[data-test=exercise-info] :is(button, dt, dd, h2, h3, li, p, a)')]
+          .filter((e) => e.getBoundingClientRect().right > innerWidth || e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline').map((e) => `${at}: ${e.textContent.trim().slice(0, 40)}`), `${lang} ${width} ${key}`));
+      }
+      assert.equal(new Set(heights.map(Math.round)).size, 1, `same height ${heights}`);
+    }
+    await page.waitForSelector('[data-test=info-set-goal]');
+    await page.waitForSelector('[data-number=tracked]');
+    // Pfeiltasten wie bei Reitern üblich, am Ende wieder von vorn
+    await page.focus('[data-info-tab=numbers]');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.infoTab), 'how');
+    // Lange Anleitung gescrollt, Reiter gewechselt: der Inhalt beginnt unter den Reitern
+    await page.locator('[data-howto=start]').scrollIntoViewIfNeeded();
+    await page.click('[data-info-tab=muscles]');
+    assert.ok(await page.isVisible('[data-meta=equipment]'));
+    // Passende Übung öffnen: wieder bei der Ausführung
+    await page.click('[data-pair] >> nth=0');
+    await page.waitForSelector('[data-info-tab=how][aria-selected=true]');
+  }
+  assert.deepEqual(bad, []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('inner pages: name with the way back on top, one sheet below, nothing sticks out (de, ru)', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `inner_${Date.now()}`);
+  const bad = [];
+  const check = async (where) => {
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      bad.push(...await page.evaluate(([at, w]) => {
+        const out = [];
+        const back = document.querySelector('.sub-page h1 [data-back]').getBoundingClientRect();
+        const sheet = document.querySelector('.sub-page > .frame-sheet').getBoundingClientRect();
+        if (back.height < 44) out.push(`${at} ${w}: back ${back.height}px`);
+        if (document.querySelectorAll('.sub-page h1').length !== 1) out.push(`${at} ${w}: not one h1`);
+        if (sheet.bottom < innerHeight - 1) out.push(`${at} ${w}: sheet ends at ${sheet.bottom}`);
+        if (document.documentElement.scrollWidth > innerWidth) out.push(`${at} ${w}: scrolls sideways`);
+        for (const el of document.querySelectorAll('.sub-page h1 span:not(.sr-only), .sub-page .btn-secondary, .sub-page .btn-ghost, .sub-page .cyber-btn, .sub-page .cyber-outline-btn')) {
+          const r = el.getBoundingClientRect();
+          if (r.right > innerWidth || el.scrollWidth > el.clientWidth + 1 && el.clientWidth) out.push(`${at} ${w}: ${el.textContent.trim()}`);
+        }
+        return out;
+      }, [where, width]));
+    }
+  };
+  for (const lang of ['de', 'ru']) {
+    await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
+    await page.reload();
+    await page.waitForSelector('[data-test=start-panel]');
+    const tab = (i) => page.click(`[data-test=main-tabs] [role=tab] >> nth=${i}`);
+    await tab(1);
+    await page.click('[data-test=open-catalog]');
+    await check(`${lang} catalog`);
+    await page.click('[data-test=catalog-back]');
+    await tab(2);
+    for (const row of ['routines', 'planned', 'goals', 'wellness', 'load', 'library']) {
+      await page.click(`[data-plan-row=${row}]`);
+      await check(`${lang} ${row}`);
+      if (row !== 'library') await page.click('[data-test=plan-back]');
+    }
+    // Plan-Editor: «Tag entfernen» ragte auf Deutsch aus der Karte
+    await page.click('[data-test=plan-library] .cyber-outline-btn >> nth=0');
+    const days = page.locator('form[role=dialog] .danger-btn.flex-shrink-0');
+    if (!await days.count()) await page.click('[data-test=editor-add-day]');
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      const gap = await days.first().evaluate((b) => b.parentElement.getBoundingClientRect().right - b.getBoundingClientRect().right);
+      if (gap < -0.5) bad.push(`${lang} editor ${width}: remove button ${-gap}px outside`);
+    }
+    await page.keyboard.press('Escape');
+    await tab(3);
+    for (const section of ['records', 'history', 'progress', 'body', 'sleep', 'calendar', 'tests', 'overview', 'watch']) {
+      await openData(page, section);
+      await check(`${lang} ${section}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('look: people who already use the app keep their theme and are asked once; Home works without the picture', async () => {
   const { page, context } = await newPage();
   await register(page, `keep_${Date.now()}`);
   await page.evaluate(() => localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: 'matchday', scheme: 'dark', v: 2 })));
   await page.reload();
-  await page.waitForSelector('text=New look: the sky changes');
+  await page.waitForSelector('text=New look: the gym picture');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'matchday');
-  assert.equal(await page.locator('[data-test=sky-scene]').count(), 0);
+  assert.equal(await page.locator('[data-test=page-picture]').count(), 0);
   await page.reload();
   await page.waitForSelector('[data-test=start-panel]');
   await page.waitForTimeout(500);
-  assert.equal(await page.locator('text=New look: the sky changes').count(), 0, 'asked only once');
-  // Szene lässt sich nicht laden: der Rest von «Главная» funktioniert
+  assert.equal(await page.locator('text=New look: the gym picture').count(), 0, 'asked only once');
+  // Bild lässt sich nicht laden: der Rest von «Главная» funktioniert
   await context.close();
   // (ohne Service Worker, sonst käme die Datei aus seinem Vorrat)
   const brokenContext = await browser.newContext({ viewport: { width: 420, height: 900 }, locale: 'en-US', serviceWorkers: 'block' });
   const broken = { context: brokenContext, page: await brokenContext.newPage() };
   broken.page.setDefaultTimeout(8000);
   let refused = 0;
-  await broken.context.route(/SkyScene.*\.js/, (r) => { refused++; return r.abort(); });
+  await broken.context.route(/home-\w+-.*\.webp/, (r) => { refused++; return r.abort(); });
   await register(broken.page, `nosky_${Date.now()}`);
   await broken.page.waitForSelector('[data-test=start-panel]');
-  assert.ok(refused > 0, 'the scene was requested and refused');
-  assert.equal(await broken.page.locator('[data-test=sky-scene]').count(), 0);
+  assert.ok(refused > 0, 'the picture was requested and refused');
   await broken.page.click('[data-test=start-empty]');
   await broken.page.waitForSelector('[data-test=picker-search]');
   await broken.context.close();
@@ -3251,7 +3652,7 @@ test('consent: sign-up needs the health tick, the AI coach asks before sending a
   await page.waitForSelector('[data-test=ai-chat]', { state: 'detached' });
 
   // Widerruf in den Einstellungen
-  await page.click('button[aria-label=Settings]');
+  await openSettings(page, 'account');
   assert.equal(await page.isChecked('[data-test=consent-ai-toggle]'), true);
   await page.uncheck('[data-test=consent-ai-toggle]');
   await page.waitForFunction(() => !document.querySelector('[data-test=consent-ai-toggle]').checked);
@@ -3273,7 +3674,10 @@ test('consent: existing accounts are asked once, legal pages open without login 
   await page.waitForSelector('[data-test=consent-health]');
   // Kein Zwang: Export und Löschen sind ohne Zustimmung erreichbar
   await page.click('[data-test=consent-health-other]');
+  await page.waitForSelector('[data-settings-page=data]');
+  await page.click('[data-settings-page=account]');
   await page.waitForSelector('[data-test=settings-privacy]');
+  await page.waitForSelector('[data-test=delete-account]');
   await page.click('button[aria-label="Close"]');
   await page.click('[data-test=consent-health-yes]');
   await page.waitForSelector('[data-test=consent-health]', { state: 'detached' });

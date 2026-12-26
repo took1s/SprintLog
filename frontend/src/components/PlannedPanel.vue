@@ -19,12 +19,7 @@ const names = (p: PlannedWorkout) => p.exercises.map((x) => exerciseName(app.exe
 
 <template>
   <section class="glass-panel rounded-3xl p-5" data-test="planned-panel">
-      <div class="mb-4 flex items-center justify-between gap-3">
-          <div>
-              <h2 class="display text-2xl text-white">{{ t('planned.title') }}</h2>
-          </div>
-          <button type="button" @click="planned.openNew()" class="btn-secondary flex-shrink-0 rounded-xl px-4 py-2.5 text-xs" data-test="planned-new">+ {{ t('planned.add') }}</button>
-      </div>
+      <button type="button" @click="planned.openNew()" class="btn-secondary mb-4 min-h-[3rem] w-full rounded-xl px-4 text-sm" data-test="planned-new">+ {{ t('planned.add') }}</button>
 
       <p v-if="!next.length && !recent.length" class="rounded-2xl border border-dashed border-white/10 px-4 py-6 text-center text-sm leading-relaxed text-slate-400">{{ t('planned.empty') }}</p>
 

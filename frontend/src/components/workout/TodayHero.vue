@@ -1,14 +1,13 @@
 <script setup lang="ts">
-// «Главная», oberer Teil: EINE Überschrift (Einheit des Tages, sonst das Urteil des Trainers) direkt auf dem Hintergrund,
-// darunter die eine Hauptaktion. Das Datum steht im Kopf (AppHeader), Gründe und Motivation in CoachNote.
-// Der Himmel ist eine austauschbare Schicht dahinter (slot "backdrop"), der Rest des Bildschirms kommt in den Standard-Slot.
+// «Главная», Aufbau wie ein Plakat: Bild (slot "backdrop"), darauf EINE Überschrift (Einheit des Tages, sonst das Urteil des
+// Trainers) und die eine Hauptaktion, dann Woche und Zahlen (Standard-Slot). Alles Weitere liegt auf dem Blatt (slot "sheet").
+// Gründe und Motivation stehen in CoachNote.
 import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { t, tn } from '@/i18n';
 import { dayName } from '@/i18n/content';
 import { useAppStore } from '@/stores/app';
 import { usePlannedStore } from '@/stores/planned';
-import { appearance, isSky } from '@/lib/theme';
 import { mdLighter, mdWhen } from '@/lib/matchDayText';
 import { headingSize, plainName, useTodaySession } from '@/lib/todaySession';
 
@@ -49,22 +48,18 @@ const details = computed(() => {
   }
   return first.value ? t('start.first.text') : coach.value.noPlan ? t('coach.noPlanToday') : t(`coach.kinds.${coach.value.kind}.text`);
 });
-/** Boden unter dem Himmel ist immer dunkel - auch wenn die App am Tag hell ist. */
-const ground = computed(() => (isSky(appearance.value.theme) ? { 'data-theme': appearance.value.theme, 'data-scheme': 'dark' } : {}));
 </script>
 
 <template>
-  <section class="today-hero" :data-coach="coach.kind" data-test="coach-card" aria-labelledby="today-title">
-      <div class="home-sky">
+  <section class="frame" :data-coach="coach.kind" data-test="coach-card" aria-labelledby="today-title">
+      <div class="frame-top pic-top">
           <slot name="backdrop" />
-          <div class="home-sky-text">
+          <div class="pic-text">
               <h1 id="today-title" class="today-title display" :class="headingSize(heading)" data-test="today-title">{{ heading }}</h1>
               <p v-if="details" class="today-text" :data-test="mode === 'verdict' ? 'coach-text' : 'today-details'">{{ details }}</p>
               <p v-if="md && matchLine" class="today-md" :title="t(`md.focus.${md.focus}`)" data-test="today-md">{{ matchLine }}</p>
           </div>
-      </div>
 
-      <div class="home-ground" v-bind="ground">
           <!-- Hauptaktion: laufende Einheit > Ersatz-Einheit > Plan-Tag (wenn heute dran) > leere Einheit -->
           <button v-if="mode === 'running'" type="button" class="today-cta" data-test="resume-workout" @click="openTraining()">{{ t('start.resume') }}</button>
           <template v-else-if="mode === 'replacement'">
@@ -87,7 +82,9 @@ const ground = computed(() => (isSky(appearance.value.theme) ? { 'data-theme': a
           <button v-else-if="!activeProgram && !sessionActive" type="button" class="home-link" data-test="coach-build" @click="openPlanBuilder()">
               <span><b class="text-white">{{ t('coach.buildPlan') }}</b>: {{ t('coach.noPlanShort') }}</span>
           </button>
-          <slot :verdict="mode !== 'verdict'" />
+          <slot />
       </div>
+
+      <div class="frame-sheet"><slot name="sheet" :verdict="mode !== 'verdict'" /></div>
   </section>
 </template>

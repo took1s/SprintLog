@@ -23,7 +23,7 @@ function open(e: MouseEvent) {
 
 <template>
   <a :href="url" target="_blank" rel="noopener noreferrer" @click="open" :aria-label="t('info.videoAria', { name: exerciseName(exercise) })" data-test="info-video"
-     class="inline-flex min-h-[2.75rem] items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 text-sm font-bold text-slate-200">
+     class="inline-flex min-h-[2.75rem] items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-semibold text-white">
       <svg class="h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
       {{ t('info.video') }}
   </a>

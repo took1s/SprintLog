@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// «Тренировка» ohne laufende Einheit: Name der Einheit, die Hantelscheibe als Startknopf, darunter die übrigen Wege hinein.
+// «Тренировка» ohne laufende Einheit: Bild nach dem Schwerpunkt, Name der Einheit, Startknopf, letztes Ergebnis der ersten Übung,
+// darunter die übrigen Wege hinein.
 // Der Übungskatalog (mit Umschalter Gym/Platz) ist eine Unterseite hinter der Suchzeile. Bewusst ohne Übergang und ohne
 // Fenster: Transform/Opacity über den ganzen Katalog brachte Safari auf dem iPhone zum Absturz.
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
@@ -9,18 +10,24 @@ import { dayName, exerciseName } from '@/i18n/content';
 import { useAppStore, MATCH, type TrainingArea } from '@/stores/app';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { usePlannedStore } from '@/stores/planned';
-import { formatRelative } from '@/lib/format';
+import { describeSet, formatRelative } from '@/lib/format';
 import { mdLighter } from '@/lib/matchDayText';
+import { pictureFor } from '@/lib/picture';
+import { exerciseTrends, sparkPoints } from '@/lib/progress';
+import { appearance, isSky } from '@/lib/theme';
+import { useSwipeNav } from '@/lib/scrub';
 import { headingSize, plainName, useTodaySession } from '@/lib/todaySession';
-import { usualMinutes } from '@/lib/workout';
+import { previousSets, usualMinutes } from '@/lib/workout';
 import AppIcon from '@/components/AppIcon.vue';
 import CoachHint from '@/components/CoachHint.vue';
+import SubPage from '@/components/SubPage.vue';
 import ExerciseCatalog from '@/components/ExerciseCatalog.vue';
+import PagePicture from '@/components/decor/PagePicture.vue';
 import TeamIcon from '@/components/TeamIcon.vue';
 
 const app = useAppStore();
-const { activeProgram, allWorkouts, area, clockDate, coach, nextPlanKicker, search, teamLoggedToday, todayPlan } = storeToRefs(app);
-const { openMatchModal, openTeamModal, repeatWorkout, startProgramDay, startWorkout } = app;
+const { activeProgram, allWorkouts, area, clockDate, coach, exercisesById, nextPlanKicker, records, search, teamLoggedToday, todayPlan } = storeToRefs(app);
+const { openMatchModal, openProgress, openTeamModal, repeatWorkout, startProgramDay, startWorkout } = app;
 const planned = usePlannedStore();
 const { football } = storeToRefs(useOnboardingStore());
 // Ohne Fußball gibt es keinen Umschalter - dann darf auch kein "Platz" hängen bleiben
@@ -30,7 +37,7 @@ const AREAS = [{ key: 'Gym', label: 'nav.gym', icon: 'gym' }, { key: 'Football',
 
 // ---------- Einheit des Tages ----------
 const { first, md, mdAdjust, mode, next, replacement, restInstead } = useTodaySession();
-/** Nichts Vorbereitetes: die Scheibe öffnet die Übungsauswahl (wie "Leer"). */
+/** Nichts Vorbereitetes: der Startknopf öffnet die Übungsauswahl (wie "Leer"). */
 const blank = computed(() => !replacement.value && !next.value);
 /** Plan-Tag ist heute nicht dran (Ruhetag, Spiel, Team): startbar, aber ohne Signalfarbe. */
 const quiet = computed(() => mode.value === 'verdict' && !blank.value);
@@ -49,7 +56,27 @@ const details = computed(() => {
 const count = computed(() => (replacement.value ?? next.value)?.exercises.length ?? 0);
 /** Nur, wenn dieser Plan-Tag schon trainiert wurde - sonst raten wir keine Zeit. */
 const minutes = computed(() => (next.value ? usualMinutes(allWorkouts.value, next.value.id) : null));
-const plateLabel = computed(() => [`${t('start.begin')}: ${blank.value ? t('start.quick.emptyFull') : heading.value}`, count.value ? tn('units.exercises', count.value) : '', minutes.value ? t('start.usually', { n: minutes.value }) : ''].filter(Boolean).join(', '));
+const facts = computed(() => [count.value ? tn('units.exercises', count.value) : '', minutes.value ? `~${minutes.value} ${t('units.min')}` : ''].filter(Boolean).join(' · '));
+const exercises = computed(() => (replacement.value ?? next.value)?.exercises ?? []);
+/** Ohne vorbereitete Einheit: am Spiel- und Mannschaftstag der Platz, sonst das allgemeine Bild. */
+const picture = computed(() => {
+  if (blank.value) return football.value && (md.value?.label === 'MD' || todayPlan.value?.team) ? 'field' : 'general';
+  return pictureFor(exercises.value.map((e) => ({ ...exercisesById.value.get(e.exerciseId), sets: e.sets })));
+});
+/** Erste Übung, die schon einmal gemacht wurde: letzter Arbeitssatz und Verlauf. */
+const last = computed(() => {
+  for (const { exerciseId } of exercises.value) {
+    const previous = previousSets(allWorkouts.value, exerciseId);
+    const set = previous.filter((s) => !s.isWarmup).at(-1);
+    if (!set) continue;
+    const exercise = exercisesById.value.get(exerciseId);
+    const record = records.value.get(`id:${exerciseId}`);
+    const recent = record ? exerciseTrends([record], allWorkouts.value, clockDate.value)[0]?.recent ?? [] : [];
+    return { key: `id:${exerciseId}`, name: exerciseName(exerciseId, exercise?.name ?? set.exerciseName), value: describeSet(set, exercise?.trackingType), line: recent.length > 1 ? sparkPoints(recent, 96, 32, 3) : '' };
+  }
+  return null;
+});
+const startLabel = computed(() => [`${t('start.begin')}: ${blank.value ? t('start.quick.emptyFull') : heading.value}`, count.value ? tn('units.exercises', count.value) : '', minutes.value ? t('start.usually', { n: minutes.value }) : ''].filter(Boolean).join(', '));
 function begin() {
   if (replacement.value) void planned.start(replacement.value.clientId);
   else if (next.value) void startProgramDay(next.value);
@@ -84,17 +111,13 @@ async function closeCatalog() {
   window.scrollTo(0, 0);
   root.value?.querySelector<HTMLElement>('[data-test=open-catalog]')?.focus({ preventScroll: true });
 }
+// Nach rechts wischen = zurück
+useSwipeNav(root, (dir) => { if (dir < 0) void closeCatalog(); }, () => catalogOpen.value);
 </script>
 
 <template>
-  <section ref="root" :class="catalogOpen ? 'mb-6' : 'training-start'" data-test="training-start">
-      <template v-if="catalogOpen">
-          <div class="mb-3 flex items-center gap-1">
-              <button type="button" class="-ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center text-white" :aria-label="t('onboarding.back')" data-back data-test="catalog-back" @click="closeCatalog">
-                  <AppIcon name="back" class="h-6 w-6" />
-              </button>
-              <h1 class="display min-w-0 text-2xl leading-tight text-white">{{ t('catalog.title') }}</h1>
-          </div>
+  <section ref="root" :class="{ frame: !catalogOpen }" data-test="training-start">
+      <SubPage v-if="catalogOpen" :title="t('catalog.title')" test="catalog-back" @back="closeCatalog">
           <div v-if="football" class="mb-3 flex gap-1 rounded-2xl bg-white/5 p-1" role="radiogroup" :aria-label="t('start.area')" data-test="area-switch">
               <button v-for="a in AREAS" :key="a.key" type="button" role="radio" :aria-checked="area === a.key" :data-area="a.key" @click="area = a.key"
                       class="flex min-h-[2.75rem] flex-1 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-colors" :class="area === a.key ? 'bg-surface text-white shadow-sm' : 'text-slate-400'">
@@ -102,35 +125,37 @@ async function closeCatalog() {
               </button>
           </div>
           <ExerciseCatalog />
-      </template>
+      </SubPage>
 
       <template v-else>
-          <h1 class="today-title display" :class="headingSize(heading)" data-test="training-title">{{ heading }}</h1>
-          <p v-if="details" class="today-text" data-test="training-details">{{ details }}</p>
-
-          <div class="flex flex-1 py-5">
-              <button type="button" class="plate" :class="{ 'is-quiet': quiet }" :aria-label="plateLabel" data-test="plate" @click="begin">
-                  <span v-if="count" class="plate-text is-top">{{ tn('units.exercises', count) }}</span>
-                  <span class="plate-hub">{{ t('start.begin') }}</span>
-                  <span v-if="minutes" class="plate-text is-bottom" data-test="plate-minutes">~{{ minutes }} {{ t('units.min') }}</span>
-              </button>
+        <div class="frame-top pic-top training-top">
+          <PagePicture v-if="isSky(appearance.theme)" :name="picture" />
+          <div class="pic-text">
+              <h1 class="today-title display" :class="headingSize(heading)" data-test="training-title">{{ heading }}</h1>
+              <p v-if="facts" class="today-text" data-test="training-facts">{{ facts }}</p>
+              <p v-if="details" :class="facts ? 'today-md' : 'today-text'" data-test="training-details">{{ details }}</p>
           </div>
-
-          <div class="quick-row">
+          <button type="button" class="today-cta" :class="{ 'is-quiet': quiet }" :aria-label="startLabel" data-test="start-session" @click="begin">{{ t('start.begin') }}</button>
+          <button v-if="last" type="button" class="last-result" data-test="last-result" @click="openProgress(last.key)">
+              <span class="min-w-0 flex-1"><span class="block truncate">{{ t('start.last') }} · {{ last.name }}</span><b>{{ last.value }}</b></span>
+              <svg v-if="last.line" viewBox="0 0 96 32" aria-hidden="true"><polyline :points="last.line" /></svg>
+          </button>
+        </div>
+        <div class="frame-sheet is-low">
+          <div class="quick-grid">
               <button v-if="lastWorkout" type="button" class="quick" :aria-label="`${t('start.repeat')}: ${lastWhen}, ${lastSummary}`" data-test="start-repeat" @click="repeatWorkout(lastWorkout)">
-                  <AppIcon name="repeat" class="quick-icon" /><span>{{ t('start.quick.repeat') }}</span><small>{{ lastWhen }}</small>
+                  <AppIcon name="repeat" class="quick-icon" /><span><b>{{ t('start.quick.repeat') }}</b><small>{{ lastWhen }}</small></span>
               </button>
               <button v-if="!blank" type="button" class="quick" :aria-label="t('start.quick.emptyFull')" data-test="start-empty" @click="startWorkout">
-                  <AppIcon name="plus" class="quick-icon" /><span>{{ t('start.quick.empty') }}</span>
+                  <AppIcon name="plus" class="quick-icon" /><span><b>{{ t('start.quick.empty') }}</b><small>{{ t('start.quick.noPlan') }}</small></span>
               </button>
               <!-- Spiel und Mannschaftstraining ohne Sätze erfassen (zählen über Minuten × sRPE in die Last) -->
               <template v-if="football">
                   <button type="button" class="quick" :aria-label="t('match.log')" data-test="log-match" @click="openMatchModal()">
-                      <AppIcon name="match" class="quick-icon" /><span>{{ t('start.quick.match') }}</span>
+                      <AppIcon name="match" class="quick-icon" /><span><b>{{ t('start.quick.match') }}</b><small>{{ t('start.quick.log') }}</small></span>
                   </button>
                   <button type="button" class="quick" :class="{ 'is-due': teamOpen }" :aria-label="`${t('team.log')}${teamOpen ? `: ${t('team.today')}` : teamLoggedToday ? `: ${t('team.loggedToday')}` : ''}`" data-test="log-team" @click="openTeamModal()">
-                      <TeamIcon class="quick-icon" /><span>{{ t('start.quick.team') }}</span>
-                      <small v-if="teamOpen || teamLoggedToday">{{ teamOpen ? t('start.quick.teamToday') : t('start.quick.teamLogged') }}</small>
+                      <TeamIcon class="quick-icon" /><span><b>{{ t('start.quick.team') }}</b><small>{{ teamOpen ? t('start.quick.teamToday') : teamLoggedToday ? t('start.quick.teamLogged') : t('start.quick.log') }}</small></span>
                   </button>
               </template>
           </div>
@@ -139,6 +164,7 @@ async function closeCatalog() {
               <AppIcon name="search" class="h-6 w-6 flex-shrink-0" />{{ t('start.find') }}
           </button>
           <CoachHint v-if="football" id="field" class="mt-4 !mb-0" />
+        </div>
       </template>
   </section>
 </template>

@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 // «Данные»: Kacheln mit echten Werten, ehrliche Leere, Seiten dahinter, Sprünge von anderen Bereichen.
-import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import DataView from '../src/components/data/DataView.vue';
-import HomeRings from '../src/components/workout/HomeRings.vue';
+import HomeNumbers from '../src/components/workout/HomeNumbers.vue';
 import { useAppStore } from '../src/stores/app';
 import { useAthleteStore } from '../src/stores/athlete';
 import { useAiStore } from '../src/stores/ai';
 import { handleBack } from '../src/lib/androidBack';
-import { latestRecord, latestTest, monthRunning, weekBars } from '../src/lib/dataTiles';
+import { latestRecord, latestTest, monthRunning, weekTotal } from '../src/lib/dataTiles';
 import { computeRecords, weeklyTotals } from '../src/lib/analytics';
 import { sparkPoints } from '../src/lib/progress';
 import type { TestResult } from '../src/lib/fitnessTests';
@@ -33,6 +33,10 @@ function setup({ history = [] as Workout[], known = true } = {}) {
   const w = mount(DataView, { attachTo: document.body, global: { stubs: { OverviewPanel: true, ProgressPanel: true } } });
   return { app, w, tile: (s: string) => w.get(`[data-section=${s}]`), page: () => { const p = w.find('[data-test=data-page]'); return p.exists() ? p.attributes('data-page') : null; } };
 }
+
+// Seiten laden nach (chart.js): erst fertig werden lassen, sonst endet der Lauf mitten im Import
+enableAutoUnmount(afterEach);
+afterEach(() => vi.dynamicImportSettled());
 
 beforeEach(() => {
   setActivePinia(createPinia());
@@ -59,7 +63,7 @@ describe('tiles', () => {
   });
 
   test('numbers come from the entries', async () => {
-    const { w, tile } = setup({ history: [
+    const { tile } = setup({ history: [
       workout(at(12, 23), [set(82.5), set(80)], { durationSeconds: 52 * 60 }), workout(at(12, 21), [set(100, 10)]), workout(at(12, 7), [set(70)]), workout(at(11, 20), [set(60)]),
     ] });
     const athlete = useAthleteStore();
@@ -67,14 +71,14 @@ describe('tiles', () => {
     athlete.addProtein(45, '2026-12-25');
     athlete.tests = [result('sprint30', '2026-10-01', 4.3), result('sprint30', '2026-12-01', 4.21), result('cmj', '2026-12-01', 40)];
     await nextTick();
-    expect(tile('progress').text()).toMatch(/1\.8\s*t\s*this week/); // 812,5 + 1000 kg
+    expect(tile('progress').text()).toMatch(/Bench Press\s*82\.5\s*kg.*\+38\s*% since the start/); // 60 -> 82,5 kg
+    expect(tile('overview').text()).toMatch(/1,813\s*kg this week/); // 812,5 + 1000 kg
     expect(tile('records').text()).toMatch(/100\s*kg.*Bench Press/);
     expect(tile('history').text()).toMatch(/52\s*min.*2 days ago/);
     expect(tile('body').text()).toMatch(/75\.5\s*kg.*yesterday · protein 45 g/);
     expect(tile('sleep').text()).toMatch(/7:20\s*h.*yesterday/);
     expect(tile('calendar').text()).toMatch(/3\s*workouts.*December/);
     expect(tile('tests').text()).toMatch(/4\.21\s*s.*30 m sprint/);
-    expect(w.findAll('.dt-bars > span')).toHaveLength(12);
     expect(tile('sleep').find('.dt-line').exists()).toBe(false); // eine Nacht ist kein Verlauf
   });
 
@@ -134,8 +138,8 @@ describe('pages', () => {
     await nextTick();
     expect(app.dataPage).toBeNull();
     useAthleteStore().addProtein(30, '2026-12-25');
-    const rings = mount(HomeRings);
-    await rings.get('[data-ring=protein]').trigger('click');
+    const rings = mount(HomeNumbers);
+    await rings.get('[data-number=protein]').trigger('click');
     expect([app.tab, app.dataPage]).toEqual(['Data', 'body']);
     app.tab = 'Home';
     await nextTick();
@@ -145,11 +149,49 @@ describe('pages', () => {
   });
 });
 
+describe('line of one exercise', () => {
+  const legs = (day: number, kg: number) => workout(at(12, day), [set(kg, 5, 2, 'Leg Extensions')]);
+
+  test('the most frequent exercise first, a chip changes it, a tap opens exactly that one', async () => {
+    const { app, w, tile, page } = setup({ history: [
+      workout(at(12, 20), [set(80)]), workout(at(12, 10), [set(90)]), workout(at(12, 1), [set(100)]), legs(24, 120), legs(12, 110), workout(at(12, 24), [set(20, 10, 3, 'Curl')]),
+    ] });
+    const lines = () => w.findAll('.pl-line');
+    expect(tile('progress').text()).toContain('Bench Press');
+    expect(w.findAll('[data-lift]').map((c) => c.text())).toEqual(['Bench Press', 'Leg Extensions']); // Curl: nur ein Wert, keine Linie
+    expect(w.get('[data-test=data-change]').text()).toMatch(/^−20/);
+    expect(w.get('[data-test=data-change]').classes()).not.toContain('is-up'); // Rückgang nie grün
+    expect(w.findAll('.pl-record')).toHaveLength(1);
+    await w.findAll('[data-lift]')[1]!.trigger('click');
+    expect(page()).toBeNull();
+    expect(tile('progress').text()).toMatch(/Leg Extensions\s*120\s*kg/);
+    expect(w.get('[data-test=data-change]').classes()).toContain('is-up');
+    expect(lines()).toHaveLength(1);
+    await w.get('[data-test=data-chart]').trigger('click');
+    expect(page()).toBe('progress');
+    expect(app.records.get(app.progress.key)?.name).toBe('Leg Extensions');
+  });
+
+  test('a single session: the value, but no line and no growth', () => {
+    const { w, tile } = setup({ history: [workout(at(12, 20))] });
+    expect(tile('progress').text()).toMatch(/Bench Press\s*60\s*kg/);
+    expect(w.find('[data-test=progress-line]').exists()).toBe(false);
+    expect(w.find('[data-test=data-change]').exists()).toBe(false);
+    expect(w.find('[data-test=data-chips]').exists()).toBe(false);
+  });
+
+  test('an old record outside the last 3 months is not drawn as one', () => {
+    const { w } = setup({ history: [workout(at(12, 20), [set(80)]), workout(at(12, 1), [set(75)]), workout(at(3, 1), [set(130)])] });
+    expect(w.find('.pl-record').exists()).toBe(false);
+    expect(w.get('[data-test=data-change]').text()).toMatch(/\+7.*in 3 months/);
+  });
+});
+
 describe('dataTiles', () => {
   test('weeks: volume, or sessions when nothing was lifted', () => {
-    expect(weekBars(weeklyTotals([workout(at(12, 22)), workout(at(12, 15), [set(120)])], 12, NOW))).toMatchObject({ metric: 'volume', current: 300 });
-    expect(weekBars(weeklyTotals([workout(at(12, 22), [], { workoutType: 'Match' })], 12, NOW))).toMatchObject({ metric: 'sessions', current: 1 });
-    expect(weekBars(weeklyTotals([], 12, NOW)).bars).toEqual(Array(12).fill(0));
+    expect(weekTotal(weeklyTotals([workout(at(12, 22)), workout(at(12, 15), [set(120)])], 12, NOW))).toMatchObject({ metric: 'volume', current: 300 });
+    expect(weekTotal(weeklyTotals([workout(at(12, 22), [], { workoutType: 'Match' })], 12, NOW))).toMatchObject({ metric: 'sessions', current: 1 });
+    expect(weekTotal(weeklyTotals([], 12, NOW))).toEqual({ metric: 'volume', current: 0 });
   });
 
   test('latest record: a first try does not beat a real improvement', () => {

@@ -15,11 +15,10 @@ const FILTERS = ['all', 'Football', 'Gym'] as const;
 
 <template>
   <div data-test="plan-library">
-      <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
-          <h3 class="display text-white">{{ activeProgram ? t('plan.otherPrograms') : t('plan.startProgram') }}</h3>
-          <div class="flex gap-2">
-              <button type="button" @click="openPlanBuilder()" class="cyber-btn flex min-h-[2.75rem] items-center rounded-lg px-3 text-tiny font-bold caps tracking-widest" data-test="open-builder">{{ t('coach.buildPlan') }}</button>
-              <button @click="openProgramEditor()" class="cyber-outline-btn flex min-h-[2.75rem] items-center rounded-lg px-3 text-tiny font-bold caps tracking-widest">{{ t('plan.newCustom') }}</button>
+      <div class="mb-4">
+          <div class="grid grid-cols-2 gap-2">
+              <button type="button" @click="openPlanBuilder()" class="cyber-btn flex min-h-[3rem] items-center justify-center rounded-xl px-3 text-sm font-bold" data-test="open-builder">{{ t('coach.buildPlan') }}</button>
+              <button @click="openProgramEditor()" class="cyber-outline-btn flex min-h-[3rem] items-center justify-center rounded-xl px-3 text-sm font-bold">{{ t('plan.newCustom') }}</button>
           </div>
       </div>
       <div v-if="football" class="mb-3 flex gap-2" role="radiogroup">

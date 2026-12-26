@@ -31,7 +31,7 @@ export const de: LegalTexts = {
         { title: 'KI-Coach (Anthropic)', text: [
           'Fragst du den Coach, lässt du einen Plan oder eine Analyse erstellen oder einen Plan übersetzen, schickt unser Server an Anthropic (Claude): deine Frage, die letzten Nachrichten im Chat, eine Zusammenfassung deines Trainings, dein Sportler-Profil, das Gedächtnis des Coachs und die Trainings- und Gesundheitswerte, die für die Antwort nötig sind. Benutzername, E-Mail und Passwort schicken wir nicht mit. Schreibe nichts in den Chat, was dort nicht hingehört.',
           'Laut Anthropic werden diese Daten in der Regel innerhalb von 30 Tagen gelöscht und nicht zum Training der Modelle benutzt. Anthropic kann sie in den USA verarbeiten; Grundlage sind Standardvertragsklauseln der EU.',
-          'Ohne Zustimmung funktioniert alles andere in der App ganz normal. Widerrufen kannst du in den Einstellungen unter „Datenschutz“.',
+          'Ohne Zustimmung funktioniert alles andere in der App ganz normal. Widerrufen kannst du in den Einstellungen unter „Konto“, Abschnitt „Datenschutz“.',
         ] },
         { title: 'Wer die Daten für uns verarbeitet', list: [
           'Render (Server der App), Region: {region}.',
@@ -39,6 +39,7 @@ export const de: LegalTexts = {
           'GitHub (verschlüsselte Sicherungskopie der Datenbank).',
           'Sentry (Fehlerberichte, Speicherort EU): technischer Fehler, App-Version und Nutzernummer, keine Trainingsdaten.',
           'Brevo (Versand von E-Mails): nur wenn du eine E-Mail-Adresse hinterlegst.',
+          'Google (Gmail, unser Postfach): nur wenn du uns schreibst, zum Beispiel über „Problem melden“. Die Mail enthält App-Version, Sprache, Aussehen, Bildschirmgröße und Browser; du siehst alles vor dem Senden und kannst es löschen.',
           'Anthropic (KI-Coach): nur mit deiner Einwilligung.',
         ], text: ['Einige dieser Anbieter sitzen in den USA oder haben dort Mutterfirmen. Die Übermittlung stützt sich auf Standardvertragsklauseln oder das EU-US Data Privacy Framework.'] },
         { title: 'Wie lange', list: [
@@ -70,7 +71,7 @@ export const de: LegalTexts = {
     delete: {
       title: 'Konto löschen',
       sections: [
-        { title: 'In der App', list: ['Einstellungen öffnen.', 'Ganz unten „Konto & alle Daten löschen“ antippen.', 'Mit dem Passwort bestätigen.'] },
+        { title: 'In der App', list: ['Einstellungen öffnen.', '„Konto“ antippen.', 'Ganz unten „Konto & alle Daten löschen“ antippen.', 'Mit dem Passwort bestätigen.'] },
         { title: 'Ohne App', text: ['Melde dich im Browser auf dieser Website an und gehe genauso vor. Kommst du nicht mehr ins Konto, schreibe an {email} und nenne deinen Benutzernamen.'] },
         { title: 'Was gelöscht wird', text: ['Konto, Trainings, Gesundheitsdaten, Pläne, Profil, Gedächtnis des Coachs und Einwilligungen: sofort und endgültig. In verschlüsselten Sicherungskopien verschwinden sie nach spätestens 30 Tagen.'] },
       ],

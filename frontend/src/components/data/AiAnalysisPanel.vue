@@ -50,12 +50,11 @@ async function run(period: 'full' | 'week') {
 
 <template>
   <section class="space-y-4" data-test="ai-analysis" :aria-busy="!!analysisBusy">
-      <div class="glass-panel rounded-2xl p-5">
+      <div>
           <div class="flex items-start gap-3">
               <AppIcon name="coach" class="mt-0.5 h-5 w-5 flex-shrink-0 text-accent" />
               <div class="min-w-0">
-                  <h2 class="display text-xl text-white">{{ t('ai.analysis.title') }}</h2>
-                  <p class="mt-1 text-sm leading-relaxed text-slate-300">{{ t('ai.analysis.intro') }}</p>
+                  <p class="text-sm leading-relaxed text-slate-300">{{ t('ai.analysis.intro') }}</p>
               </div>
           </div>
           <!-- Gleiche Optik wie der Profil-Hinweis im Chat -->

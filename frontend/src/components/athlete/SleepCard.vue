@@ -49,10 +49,9 @@ const summary = computed(() => `${t('sleep.chart')}: ${chart.value.bars.filter((
 
 <template>
   <section class="glass-panel rounded-3xl p-5" data-test="sleep-card">
-      <h2 class="display text-2xl text-white">{{ t('sleep.title') }}</h2>
-      <p v-if="!nights.length" class="mt-3 rounded-xl bg-white/[0.04] p-3 text-[11px] leading-snug text-slate-400" data-test="sleep-empty">{{ t('sleep.empty') }}</p>
+      <p v-if="!nights.length" class="rounded-xl bg-white/[0.04] p-3 text-[11px] leading-snug text-slate-400" data-test="sleep-empty">{{ t('sleep.empty') }}</p>
       <template v-else>
-          <div class="mt-3 grid grid-cols-3 gap-2" role="radiogroup" :aria-label="t('sleep.range')">
+          <div class="grid grid-cols-3 gap-2" role="radiogroup" :aria-label="t('sleep.range')">
               <button v-for="a in averages" :key="a.range" type="button" role="radio" :aria-checked="range === a.range" :data-sleep-range="a.range" @click="range = a.range"
                       class="min-h-[4.5rem] rounded-2xl border px-2 py-2 text-center transition-colors" :class="range === a.range ? 'border-accent/70 bg-accent/15' : 'border-white/10 bg-white/5'">
                   <span class="block text-tiny font-bold text-slate-400">{{ t(`sleep.ranges.${a.range}`) }}</span>

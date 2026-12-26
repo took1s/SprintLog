@@ -22,6 +22,7 @@ import { unlockAudio, playRestAlarm, createWakeLock } from '../lib/feedback';
 import { createSignalScheduler } from '../lib/signals';
 import { alarmHaptic, isNative, loadNativeSession, nativeSession, recordHaptic, scheduleRestNotification, setKeepAwake, tap } from '../lib/native';
 import { exportCsv, exportJson } from '../lib/export';
+import { restSeconds } from '../lib/restSeconds';
 import { BODYWEIGHT_EXERCISES } from '../lib/bodyweight';
 import { blockOrder, ghostFor, matchScore, normalize, previousSets, type GhostValues } from '../lib/workout';
 import { exerciseAliases } from '../i18n/aliases';
@@ -116,6 +117,7 @@ export const MATCH = 'Match';
 /** Mannschaftstraining im Verein: ohne Sätze, Minuten × sRPE zählen in die Last. */
 export const TEAM = 'Team';
 /** Seiten hinter den Kacheln und Zeilen von «Данные». */
+export type SettingsPage = 'profile' | 'training' | 'look' | 'reminders' | 'data' | 'account';
 export type DataPage = 'overview' | 'ai' | 'history' | 'progress' | 'records' | 'calendar' | 'body' | 'sleep' | 'tests' | 'watch';
 export type SortMode = 'fav' | 'freq' | 'recent' | 'az' | 'za';
 
@@ -347,6 +349,8 @@ export const useAppStore = defineStore('app', () => {
 
   // Einstellungen
   const settingsOpen = ref(false);
+  /** Geöffneter Abschnitt der Einstellungen; null = Übersicht. */
+  const settingsPage = ref<SettingsPage | null>(null);
   const settings = ref<Settings>({ ...DEFAULT_SETTINGS });
   const profile = ref<Profile | null>(null);
   const deleteAccount = ref({ open: false, password: '', busy: false, error: '' });
@@ -3063,6 +3067,7 @@ export const useAppStore = defineStore('app', () => {
   // Einstellungen / Konto
   // =====================================================================
   function openSettings() {
+    settingsPage.value = null;
     settingsOpen.value = true;
     deleteAccount.value = { open: false, password: '', busy: false, error: '' };
     openSecurity('');
@@ -3200,6 +3205,9 @@ export const useAppStore = defineStore('app', () => {
     const savedSettings = readJson<Partial<Settings> | null>(Keys.settings, null);
     // Einstellungen aus der Zeit vor dem Schalter: dort stand immer RPE - das bleibt so
     settings.value = { ...DEFAULT_SETTINGS, expertTerms: savedSettings !== null, ...savedSettings };
+    // Ältere Versionen haben auch ein leeres Feld gespeichert
+    settings.value.restGym = restSeconds(settings.value.restGym, DEFAULT_SETTINGS.restGym);
+    settings.value.restField = restSeconds(settings.value.restField, DEFAULT_SETTINGS.restField);
 
     let lateTimer: ReturnType<typeof setTimeout> | undefined;
     watch(() => otherUnsent.value > 0, (open) => {
@@ -3395,7 +3403,7 @@ export const useAppStore = defineStore('app', () => {
     openProgramEditor, addDay, removeDay, addExerciseRow, removeExerciseRow, moveExerciseRow, rowType, saveProgram,
     openCustomModal, saveCustomExercise, deleteCustomExercise,
     startTimer, adjustTimer, stopTimer, dismissTimer, openProgress, setBadges,
-    openSettings, exportData, confirmDeleteAccount, applyUpdate, closeTopLayer,
+    openSettings, settingsPage, exportData, confirmDeleteAccount, applyUpdate, closeTopLayer,
   };
 });
 

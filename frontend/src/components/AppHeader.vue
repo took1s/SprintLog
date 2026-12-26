@@ -1,37 +1,40 @@
 <script setup lang="ts">
-// Kopf mit großem Titel des Bereichs (wie iOS) und eine schwebende Tab-Leiste unten, wo der Daumen ist.
+// Feste Glasleisten: oben der Name des Bereichs mit Coach und Einstellungen, unten die vier Bereiche, wo der Daumen ist.
 // Die Leiste lässt sich wie bisher halten und durchziehen (lib/scrub.ts); beim Tippen in ein Feld blendet sie sich aus,
 // damit sie nicht über der Tastatur klebt.
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { intlLocale, t } from '@/i18n';
+import { t } from '@/i18n';
 import { useAppStore } from '@/stores/app';
 import { useAiStore } from '@/stores/ai';
 import { tap } from '@/lib/native';
 import { useScrub } from '@/lib/scrub';
-import { appearance, isSky } from '@/lib/theme';
+import { pictures } from '@/lib/picture';
+import { TABS } from '@/lib/tabSwipe';
 import AppIcon from '@/components/AppIcon.vue';
 
 const app = useAppStore();
 const ai = useAiStore();
 onMounted(() => { if (!ai.status) void ai.loadStatus(); });
-const { clockDate, online, sessionActive, shownUnsent, syncState, syncing, tab } = storeToRefs(app);
+const { online, sessionActive, shownUnsent, syncState, syncing, tab } = storeToRefs(app);
 const { openSettings, syncAll } = app;
 
-// Reihenfolge = Position des gleitenden Markers
-const TABS = [
-  { key: 'Home', label: 'nav.home', icon: 'home' }, { key: 'Training', label: 'nav.training', icon: 'gym' },
-  { key: 'Plan', label: 'nav.plan', icon: 'plan' }, { key: 'Data', label: 'nav.data', icon: 'data' },
-] as const;
 const index = computed(() => Math.max(0, TABS.findIndex((x) => x.key === tab.value)));
 const title = computed(() => t(TABS[index.value]!.label));
-/** «Главная» hat ihre Überschrift auf dem Himmel (TodayHero) - im Kopf steht dort nur das Datum. */
+/** «Главная» hat ihre Überschrift auf dem Bild (TodayHero) - im Kopf steht dort der Name der App, das Datum in der Woche. */
 const home = computed(() => tab.value === 'Home');
-/** «Тренировка» vor dem Start: die Einheit ist die Überschrift (TrainingStart), der Bereich steht klein darüber. */
+/** «Тренировка» vor dem Start: die Einheit ist die Überschrift (TrainingStart), der Name im Kopf ist dann keine zweite. */
 const small = computed(() => home.value || (tab.value === 'Training' && !sessionActive.value));
-const dateLabel = computed(() => clockDate.value.toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long' }));
-/** Über dem dunklen Boden von «Главная» ist auch die Leiste dunkel. */
-const barTheme = computed(() => (home.value && isSky(appearance.value.theme) ? { 'data-theme': appearance.value.theme, 'data-scheme': 'dark' } : {}));
+/** Über dem Bild ist das Glas klarer - nur solange dort nichts als das Bild liegt, sonst wäre der Name schlecht lesbar. */
+const overPicture = ref(false);
+function checkPicture() {
+  const text = pictures.value ? document.querySelector('.pic-text') : null;
+  overPicture.value = !!text && !!header.value && text.getBoundingClientRect().top > header.value.offsetHeight;
+}
+const header = useTemplateRef<HTMLElement>('header');
+onMounted(() => { checkPicture(); window.addEventListener('scroll', checkPicture, { passive: true }); window.addEventListener('resize', checkPicture); });
+onBeforeUnmount(() => { window.removeEventListener('scroll', checkPicture); window.removeEventListener('resize', checkPicture); });
+watch([tab, pictures], checkPicture, { flush: 'post' });
 function select(key: (typeof TABS)[number]['key']) {
   if (tab.value === key) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } // erneut antippen = nach oben (wie iOS)
   tap();
@@ -56,12 +59,11 @@ onBeforeUnmount(() => { document.removeEventListener('focusin', onFocusIn); docu
 </script>
 
 <template>
-  <header class="app-header" :class="{ 'is-home': small }">
-      <p v-if="home" class="today-date" data-test="app-title"><span data-test="today-date">{{ dateLabel }}</span></p>
-      <p v-else-if="small" class="today-date" data-test="app-title"><span>{{ title }}</span></p>
-      <h1 v-else class="app-title display" :class="{ 'is-long': title.length > 7 }" data-test="app-title">{{ title }}</h1>
-      <div class="flex flex-shrink-0 items-center gap-2">
-          <!-- Synchron: ein ruhiger Punkt. Offen/offline/Fehler: Text unter dem Titel, damit dieser ganz lesbar bleibt - Antippen sendet sofort. -->
+  <header ref="header" class="app-header bar-glass" :class="{ 'is-over': overPicture, 'has-status': syncState.tone !== 'green' }">
+    <div class="app-header-row">
+      <component :is="small ? 'p' : 'h1'" class="app-title" data-test="app-title">{{ home ? 'SprintLog' : title }}</component>
+      <div class="-mr-2.5 flex flex-shrink-0 items-center">
+          <!-- Synchron: ein ruhiger Punkt. Offen/offline/Fehler: Text in der zweiten Zeile unter dem Namen - Antippen sendet sofort. -->
           <component :is="shownUnsent ? 'button' : 'span'" :type="shownUnsent ? 'button' : undefined"
                 @click="shownUnsent && !syncing ? syncAll() : undefined"
                 class="sync-pill" :class="`is-${syncState.tone}`" data-test="sync-pill"
@@ -72,15 +74,16 @@ onBeforeUnmount(() => { document.removeEventListener('focusin', onFocusIn); docu
           </component>
           <!-- Coach: Trillerpfeife - immer erreichbar, auf jedem Bereich; der Name steht für Screenreader im aria-label -->
           <button v-if="ai.enabled" type="button" class="header-btn is-coach" :aria-label="t('ai.open')" :title="t('ai.open')" data-test="coach-ask" @click="ai.openChat()">
-              <AppIcon name="coach" class="h-[22px] w-[22px]" />
+              <AppIcon name="coach" class="h-6 w-6" />
           </button>
           <button type="button" class="header-btn" :aria-label="t('nav.settings')" @click="openSettings">
-              <AppIcon name="settings" class="h-[22px] w-[22px]" />
+              <AppIcon name="settings" class="h-6 w-6" />
           </button>
       </div>
+    </div>
   </header>
 
-  <nav class="tabbar-wrap" v-bind="barTheme" :class="{ 'is-hidden': typing }" :aria-label="t('nav.main')">
+  <nav class="tabbar-wrap bar-glass" :class="{ 'is-hidden': typing }" :aria-label="t('nav.main')">
       <div ref="bar" class="tabbar scrub-bar" :class="{ 'is-scrubbing': scrub.dragging.value }" role="tablist" data-test="main-tabs">
           <span class="tab-indicator" :style="markerStyle" aria-hidden="true"></span>
           <button v-for="(x, i) in TABS" :key="x.key" type="button" role="tab" :aria-selected="tab === x.key" @click="select(x.key)"

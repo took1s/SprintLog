@@ -183,6 +183,11 @@
 
 [data-theme] { --accent-ring: var(--c-accent); --c-today: var(--accent-ring); }
 
+/* Gemeinsamer Rahmen aller Bereiche (app.css "Rahmen"): --c-top farbiger Kopfbereich, --c-sheet Blatt darunter,
+   --c-glass Glas der festen Leisten, --c-status dunkler Grund hinter der weißen iOS-Uhrzeit (nur hell). Abgeleitet, damit jedes Theme passt; Himmel und Roter Mond haben eigene Töne. */
+[data-theme] { --c-sheet: var(--c-surface); --c-glass: var(--c-bg); --c-top: var(--c-surface-2); }
+[data-theme][data-scheme='light'] { --c-top: var(--c-well); --c-glass: var(--c-surface); --c-status: 92 98 110; }
+
 /* ============================== Farben ============================== */
 
 /* A · Pitch Night - Graphit, Rasen-Lime, Anzeigetafel */
@@ -221,6 +226,7 @@
 }
 
 [data-theme='pitch'][data-scheme='light'] {
+  --c-top: 222 230 214;
   color-scheme: light;
   --c-bg: 241 244 237;
   --c-surface: 255 255 255;
@@ -253,23 +259,23 @@
   --accent-ring: 52 110 0;
 }
 
-/* H · Himmel (Standard) - Nachtblau mit Weiß als Hauptaktion, tagsüber heller Himmel. Koralle nur für "heute".
-   --c-today: heutiger Tag; --c-ground/-2, --c-line: Boden und Feldlinie der Szene (SkyScene.vue) */
+/* H · Himmel (Standard) - ein Ton pro Modus: Nacht hellblau auf Nachtblau, Tag kräftiges Blau auf hellem Grund (Knopf, "heute", aktiver Bereich).
+   --c-today: heutiger Tag; --c-pic-tint: Ton des Bildes auf «Главная» in den dunklen Modi */
 [data-theme='sky'][data-scheme='dark'] {
   --heat2-text: var(--c-on-accent);
   color-scheme: dark;
-  --c-bg: 6 13 36;
+  --c-bg: 7 17 48;
   --c-surface: 16 28 64;
   --c-surface-2: 22 36 78;
   --c-fg: 243 247 255;
-  --c-fg-2: 212 222 244;
+  --c-fg-2: 205 216 242;
   --c-muted: 169 184 220;
   --c-subtle: 146 162 202;
   --c-faint: 84 100 144;
   --c-well: 0 0 0;
-  --c-accent: 243 247 255;
-  --c-accent-text: 172 200 255;
-  --c-on-accent: 10 22 56;
+  --c-accent: 120 173 255;
+  --c-accent-text: 156 195 255;
+  --c-on-accent: 4 16 46;
   --c-danger: 255 110 118;
   --c-danger-text: 255 142 148;
   --c-success: 64 214 150;
@@ -287,25 +293,27 @@
   --backdrop: rgb(2 5 16 / 0.7);
   --glow: none;
   --accent-ring: var(--c-accent-text);
-  --c-today: 255 100 108;
-  --c-ground: 21 41 106;
-  --c-ground-2: 6 13 36;
-  --c-line: 255 255 255;
+  --c-pic-tint: 134 182 255;
+  --c-today: 120 173 255;
+  --c-top: 23 57 138;
+  --c-sheet: 13 27 69;
+  --modal-bg: rgb(var(--c-sheet));
+  --c-glass: 10 21 56;
 }
 
 [data-theme='sky'][data-scheme='light'] {
   color-scheme: light;
-  --c-bg: 233 241 251;
+  --c-bg: 230 236 244;
   --c-surface: 255 255 255;
   --c-surface-2: 255 255 255;
-  --c-fg: 8 18 48;
-  --c-fg-2: 30 44 84;
-  --c-muted: 72 88 128;
-  --c-subtle: 88 104 144;
+  --c-fg: 10 18 38;
+  --c-fg-2: 48 58 84;
+  --c-muted: 70 80 103;
+  --c-subtle: 78 88 112;
   --c-faint: 158 172 204;
-  --c-well: 198 214 238;
-  --c-accent: 14 32 84;
-  --c-accent-text: 24 78 190;
+  --c-well: 205 215 230;
+  --c-accent: 26 71 196;
+  --c-accent-text: 26 71 196;
   --c-on-accent: 255 255 255;
   --c-danger: 212 34 52;
   --c-danger-text: 184 24 42;
@@ -325,44 +333,23 @@
   --backdrop: rgb(8 18 48 / 0.42);
   --glow: none;
   --accent-ring: var(--c-accent-text);
-  --c-ground: 21 41 106;
-  --c-ground-2: 6 13 36;
-  --c-line: 255 255 255;
-  --c-today: 206 34 58;
+  --c-top: 211 222 236;
+  --c-sheet: 251 252 254;
+  --modal-bg: rgb(var(--c-sheet));
+  --c-glass: 246 249 253;
+  --c-status: 84 104 142;
+  --c-today: 26 71 196;
 }
 
-/* Feste Farben der Szene und der Vorschau in den Einstellungen; was sich mit der Uhrzeit ändert, rechnet lib/sky.ts */
-:root {
-  --c-sky-white: 255 255 255;
-  --c-sky-top: 74 130 206;
-  --c-sun: 255 244 214;
-  --c-sun-low: 255 174 104;
-  --c-moon-shade: 206 220 246;
-  --c-crater: 132 154 204;
-  --c-red-1: 255 138 112;
-  --c-red-2: 236 58 46;
-  --c-red-3: 150 14 26;
-  /* Hantelscheibe in «Тренировка»: Gummi bleibt auch am Tag dunkel; Nabe = Hauptaktion des Themes */
-  --c-plate: 20 22 26;
-  --c-plate-2: 38 41 47;
-  --c-plate-shine: 104 109 118;
-  --c-plate-text: 236 238 242;
-  --c-plate-hub: var(--c-accent);
-  --c-plate-on-hub: var(--c-on-accent);
-}
-[data-theme='sky'] { --c-plate: 16 26 54; --c-plate-2: 27 41 78; --c-plate-shine: 107 127 174; --c-plate-hub: 255 255 255; --c-plate-on-hub: 10 22 56; }
-[data-theme='redmoon'] { --c-plate-hub: 222 220 221; --c-plate-on-hub: 22 3 5; }
-[data-theme='redmoon'] { --c-crater: 96 8 16; }
-.sky-swatch { --sw-1: 127 178 236; --sw-2: 220 236 253; --sw-3: 21 41 106; --sw-orb: 255 244 214; }
-.sky-swatch[data-mode='auto'] { --sw-2: 12 26 68; }
-.sky-swatch[data-mode='night'] { --sw-1: 4 10 34; --sw-2: 24 46 108; --sw-orb: 226 236 252; }
-.sky-swatch[data-mode='red'] { --sw-1: 5 2 6; --sw-2: 42 9 17; --sw-3: 60 14 24; --sw-orb: 236 58 46; }
+/* Vorschau der Modi in den Einstellungen: fester Ton, unabhängig vom aktuellen Look */
+.sky-swatch { --sw-tint: 134 182 255; }
+.sky-swatch[data-mode='red'] { --sw-tint: 255 74 63; }
 
 /* R · Roter Mond - fast Schwarz, warmes Rot; immer dunkel */
 [data-theme='redmoon'] {
   --heat3-text: var(--c-on-accent);
   color-scheme: dark;
-  --c-bg: 8 3 5;
+  --c-bg: 18 5 8;
   --c-surface: 30 12 17;
   --c-surface-2: 42 18 24;
   --c-fg: 255 243 241;
@@ -391,10 +378,12 @@
   --backdrop: rgb(4 0 1 / 0.74);
   --glow: none;
   --accent-ring: var(--c-accent-text);
+  --c-pic-tint: 255 74 63;
   --c-today: 255 74 63;
-  --c-ground: 42 10 17;
-  --c-ground-2: 8 3 5;
-  --c-line: 255 106 92;
+  --c-top: 74 18 28;
+  --c-sheet: 29 10 15;
+  --modal-bg: rgb(var(--c-sheet));
+  --c-glass: 26 9 13;
 }
 
 /* M · Matchday - Graphit ohne Farbstich, Kreideweiß, Lime nur als Signal */
@@ -466,6 +455,7 @@
 
 /* B · Clean Pro - hell, Orange, wie eine gute Lauf-App */
 [data-theme='clean'][data-scheme='light'] {
+  --c-top: 239 237 232;
   --heat3-text: var(--c-fg); /* Kalender: Tagesziffer auf 75 % Akzent */
   color-scheme: light;
   --c-bg: 246 245 242;
@@ -566,6 +556,7 @@
 }
 
 [data-theme='midnight'][data-scheme='light'] {
+  --c-top: 224 227 243;
   --heat3-text: var(--c-fg); /* Kalender: Tagesziffer auf 75 % Akzent */
   color-scheme: light;
   --c-bg: 243 244 251;
@@ -600,6 +591,7 @@
 
 /* D · Mono Athlete - Schwarz/Weiß, harte Linien, ein Rot */
 [data-theme='mono'][data-scheme='light'] {
+  --c-top: 224 224 221;
   --heat3-text: var(--c-fg); /* Kalender: Tagesziffer auf 75 % Akzent */
   color-scheme: light;
   --c-bg: 242 242 240;
@@ -699,6 +691,7 @@
 }
 
 [data-theme='halloween'][data-scheme='light'] {
+  --c-top: 239 233 236;
   color-scheme: light;
   --c-bg: 248 244 239;
   --c-surface: 255 255 255;

@@ -8,7 +8,7 @@ import { tap } from '@/lib/native';
  * Klick direkt nach einer Geste verwerfen (er landete sonst auf dem Knopf unter dem Finger).
  * Kurzes Zeitfenster ab dem Loslassen - kommt kein Klick, stört der Filter danach nicht.
  */
-function suppressClickOn(el: HTMLElement): void {
+export function suppressClickOn(el: HTMLElement): void {
   const swallow = (e: MouseEvent) => { e.stopPropagation(); e.preventDefault(); done(); };
   const done = () => { window.clearTimeout(timer); el.removeEventListener('click', swallow, true); };
   const timer = window.setTimeout(done, 120); // ein echter Tipp danach kommt frühestens nach einem neuen Aufsetzen
@@ -172,18 +172,24 @@ export function useScrub(el: Ref<HTMLElement | null>, opts: ScrubOptions) {
   return { dragging, hover, offset };
 }
 
+/** Gehört die seitliche Geste dem Element selbst (Kalender, Diagramm, waagrecht scrollende Reihe, Eingabe)? */
+export function ownSwipe(target: EventTarget | null, root: HTMLElement | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return !!target.closest('[data-own-swipe], .swipe-row, canvas, input, select, textarea, .overflow-x-auto, [role="slider"]')
+    // Ein Fenster im Inhalt hat eigene Gesten; liegt der Inhalt selbst in einem Fenster (Einstellungen), gehört ihm die Geste
+    || !!root?.contains(target.closest('[role="dialog"]'));
+}
+
 /**
  * Seitlich wischen im Inhalt wechselt den Abschnitt. Elemente mit eigener Wischgeste (Kalender, Diagramme,
  * waagrecht scrollende Leisten, Eingaben) und Wische vom linken Rand (Zurück-Geste des Browsers) bleiben unberührt.
  */
-export function useSwipeNav(el: Ref<HTMLElement | null>, onSwipe: (dir: -1 | 1) => void) {
+export function useSwipeNav(el: Ref<HTMLElement | null>, onSwipe: (dir: -1 | 1) => void, enabled: () => boolean = () => true) {
   let start: { x: number; y: number; t: number; id: number } | null = null;
 
-  const own = (target: EventTarget | null) =>
-    target instanceof Element && !!target.closest('[data-own-swipe], .swipe-row, canvas, input, select, textarea, .overflow-x-auto, [role="slider"], [role="dialog"]');
-
   const down = (e: PointerEvent) => {
-    if (e.pointerType === 'mouse' || start || own(e.target) || e.clientX < 24) return;
+    if (start) { if (e.pointerId !== start.id) start = null; return; } // zweiter Finger: kein Wisch
+    if (e.pointerType === 'mouse' || ownSwipe(e.target, el.value) || e.clientX < 24 || !enabled()) return;
     start = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
   };
   const up = (e: PointerEvent) => {

@@ -70,17 +70,17 @@ const realismClass = computed(() => ({ ok: 'text-emerald-400', ambitious: 'text-
   <transition name="sheet">
       <div v-if="draft.open" class="fixed inset-0 z-[70] flex items-end justify-center bg-ink/80 sm:items-center" @click.self="goals.closeGoal()">
           <div v-sheet-drag:handle="() => goals.closeGoal()" class="glass-panel modal-panel flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl" role="dialog" aria-modal="true" :aria-label="t('goals.sheetTitle')" data-test="goal-sheet">
-              <div class="flex items-start justify-between gap-3 px-6 pb-3 pt-6">
+              <div class="flex items-start justify-between gap-3 px-4 pb-3 pt-6">
                   <div class="min-w-0">
                       <p class="text-tiny font-bold caps text-accent tracking-label">{{ t('goals.sheetTitle') }}</p>
                       <h2 class="display mt-1 truncate text-2xl text-white">{{ ex ? exerciseName(ex) : t('goals.pick') }}</h2>
                   </div>
-                  <button type="button" @click="goals.closeGoal()" class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                  <button type="button" @click="goals.closeGoal()" class="sheet-close" :aria-label="t('common.close')">✕</button>
               </div>
 
               <!-- Schritt 1: Übung wählen -->
               <template v-if="!ex">
-                  <div class="px-6">
+                  <div class="px-4">
                       <input v-model="query" type="search" class="field h-12 w-full rounded-xl px-4" :placeholder="t('picker.search')" :aria-label="t('picker.search')" data-test="goal-search">
                   </div>
                   <ul class="mt-2 flex-1 overflow-y-auto px-3 pb-6">
@@ -98,7 +98,7 @@ const realismClass = computed(() => ({ ok: 'text-emerald-400', ambitious: 'text-
 
               <!-- Schritt 2: Werte -->
               <template v-else>
-                  <div class="flex-1 overflow-y-auto px-6 pb-4">
+                  <div class="flex-1 overflow-y-auto px-4 pb-4">
                       <label class="label-xs mb-2" for="goal-weight">{{ t('goals.targetWeight') }}</label>
                       <div class="stepper">
                           <button type="button" @click="stepWeight(-draft.increment)" class="stepper-btn" :aria-label="t('set.decrease', { what: t('set.fields.weight') })">-</button>

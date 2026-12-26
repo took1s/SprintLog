@@ -64,15 +64,15 @@ function save() {
       <div v-if="editor.open" class="fixed inset-0 z-[70] flex items-end justify-center bg-ink/80 sm:items-center" @click.self="planned.close()" @keydown.esc.stop="planned.close()">
           <form v-sheet-drag:handle="() => planned.close()" class="glass-panel modal-panel flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl"
                 role="dialog" aria-modal="true" aria-labelledby="planned-sheet-title" data-test="planned-sheet" @submit.prevent="save">
-              <div class="flex items-start justify-between gap-3 px-6 pb-3 pt-6">
+              <div class="flex items-start justify-between gap-3 px-4 pb-3 pt-6">
                   <div class="min-w-0">
                       <p class="text-tiny font-bold caps text-accent tracking-label">{{ t('planned.title') }}</p>
                       <h2 id="planned-sheet-title" class="display mt-1 break-words text-2xl leading-tight text-white">{{ editor.clientId ? t('planned.sheet.editTitle') : t('planned.sheet.newTitle') }}</h2>
                   </div>
-                  <button type="button" @click="planned.close()" class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white" :aria-label="t('common.close')">✕</button>
+                  <button type="button" @click="planned.close()" class="sheet-close" :aria-label="t('common.close')">✕</button>
               </div>
 
-              <div class="flex-1 overflow-y-auto px-6 pb-4">
+              <div class="flex-1 overflow-y-auto px-4 pb-4">
                   <!-- Tag -->
                   <label class="label-xs mb-2" for="planned-date">{{ t('planned.sheet.date') }}</label>
                   <input id="planned-date" v-model="d.date" type="date" required :min="today" :max="addDays(today, 180)" class="field h-12 w-full rounded-xl px-3" data-test="planned-date">
@@ -93,7 +93,7 @@ function save() {
                   </div>
                   <p v-else-if="taken" class="mt-2 text-xs text-yellow-300">{{ t('planned.sheet.takenDay') }}</p>
                   <p class="mt-3 text-tiny font-bold caps text-slate-400 tracking-label">{{ t('planned.sheet.freeDays') }}</p>
-                  <div class="no-scrollbar -mx-6 mt-1.5 flex gap-1.5 overflow-x-auto px-6" role="group" :aria-label="t('planned.sheet.freeDays')">
+                  <div class="no-scrollbar -mx-4 mt-1.5 flex gap-1.5 overflow-x-auto px-4" role="group" :aria-label="t('planned.sheet.freeDays')">
                       <button v-for="f in free" :key="f.day" type="button" class="planned-day-chip" :class="{ 'is-on': d.date === f.day }" :aria-pressed="d.date === f.day"
                               :title="f.beforeMatch ? t('planned.sheet.beforeMatch') : undefined" :data-free="f.day" @click="d.date = f.day">
                           <span>{{ short(f.day) }}</span>
