@@ -98,7 +98,7 @@ function startPhase(i: number, resumeLeft: number | null = null) {
   const p = phases.value[i];
   if (!p) { complete(); return; }
   if (resumeLeft != null && p.seconds != null) { endAt.value = null; pausedLeft.value = resumeLeft; }
-  else endAt.value = p.seconds != null ? Date.now() + p.seconds * 1000 : null;
+  else endAt.value = p.seconds != null ? now.value + p.seconds * 1000 : null; // dieselbe Uhrzeit wie in left, sonst steht kurz eine Sekunde zu viel da
   planSignal();
   remember();
 }
@@ -137,7 +137,7 @@ function back() {
 
 function togglePause() {
   if (!timed.value) return;
-  if (paused.value) { endAt.value = Date.now() + pausedLeft.value!; pausedLeft.value = null; }
+  if (paused.value) { now.value = Date.now(); endAt.value = now.value + pausedLeft.value!; pausedLeft.value = null; }
   else { pausedLeft.value = left.value; endAt.value = null; }
   planSignal();
 }
