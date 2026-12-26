@@ -3404,6 +3404,35 @@ test('swipe between the four tabs: neighbours only, not on inner pages, chips, t
   await touch.close();
 });
 
+test('iPhone: windows with a date only scroll up and down, no scroll bar, page keeps the full screen height below a window', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `iphone_${Date.now()}`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+  // Als App gestartet lässt sich im Test nicht nachstellen: wenigstens steht die Regel für die volle Höhe im fertigen CSS
+  const full = await page.evaluate(() => [...document.styleSheets].flatMap((x) => [...x.cssRules]).filter((r) => r instanceof CSSMediaRule && r.conditionText === '(display-mode: standalone)').map((r) => r.cssText).join());
+  assert.match(full, /html \{ min-height: min\(100lvh, .*safe-area-inset-top/);
+  await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+  for (const kind of ['match', 'team']) {
+    await page.click(`[data-test=log-${kind}]`);
+    await page.waitForSelector('[role=dialog][aria-modal=true]');
+    await page.waitForFunction(() => 'scrollLocked' in document.documentElement.dataset);
+    const got = await page.evaluate(() => {
+      const panel = document.querySelector('[role=dialog][aria-modal=true]');
+      const date = panel.querySelector('input[type=datetime-local]');
+      const [p, d] = [getComputedStyle(panel), getComputedStyle(date)];
+      return { x: p.overflowX, bar: p.scrollbarWidth, bottom: parseFloat(p.paddingBottom) >= 34, look: d.appearance, min: d.minWidth, box: d.boxSizing,
+        inside: date.getBoundingClientRect().right <= panel.getBoundingClientRect().right - 16, wide: panel.scrollWidth - panel.clientWidth };
+    });
+    assert.deepEqual(got, { x: 'hidden', bar: 'none', bottom: true, look: 'none', min: '0px', box: 'border-box', inside: true, wide: 0 }, kind);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[role=dialog][aria-modal=true]', { state: 'detached' });
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('inner pages: name with the way back on top, one sheet below, nothing sticks out (de, ru)', async () => {
   const { page, errors, context } = await newPage();
   await register(page, `inner_${Date.now()}`);
