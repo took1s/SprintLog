@@ -3343,7 +3343,7 @@ test('swipe between the four tabs: neighbours only, not on inner pages, chips, t
 
   // Eine Reihe, die selbst seitlich läuft, wechselt nichts
   await tab(0);
-  await tp.evaluate(() => { const row = document.createElement('div'); row.className = 'no-scrollbar'; row.style.cssText = 'position:relative;z-index:9;height:300px'; document.querySelector('main').prepend(row); });
+  await tp.evaluate(() => { const row = document.createElement('div'); row.dataset.ownSwipe = ''; row.style.cssText = 'position:relative;z-index:9;height:300px'; document.querySelector('main').prepend(row); });
   await swipe(330, 60, 200);
   await at(0, 'a scrolling row keeps its swipe');
 

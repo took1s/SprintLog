@@ -165,7 +165,7 @@ const rows = computed(() => {
           <span v-if="chart" class="dt-figure is-big"><b class="dt-value">{{ chart.value }}</b> <span v-if="chart.unit" class="dt-unit">{{ chart.unit }}</span> <span v-if="chart.change" class="dt-change" :class="{ 'is-up': chart.better }" data-test="data-change">{{ chart.change }}</span></span>
           <span v-else class="dt-note">{{ noWorkouts }}</span>
       </button>
-      <div v-if="chips.length > 1" class="no-scrollbar dt-chips" role="group" :aria-label="t('progress.changeExercise')" data-test="data-chips">
+      <div v-if="chips.length > 1" class="no-scrollbar dt-chips" data-own-swipe role="group" :aria-label="t('progress.changeExercise')" data-test="data-chips">
           <button v-for="x in chips" :key="x.key" type="button" class="dt-chip" :aria-pressed="x.key === lift?.key" :data-lift="x.key" @click="progress.key = x.key">{{ nameOf(x) }}</button>
       </div>
       <button v-if="lift && chart && chart.points.length > 1" type="button" class="dt-chart" :aria-label="`${t('data.pages.progress')}: ${nameOf(lift)}`" data-test="data-chart" @click="openLift">

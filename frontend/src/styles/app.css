@@ -964,7 +964,7 @@ html[data-keyboard] .coach-space { display: none; }
 
 /* Inhalt: seitlich wischen wechselt den Abschnitt (waagrechte Scroller behalten ihre Geste) */
 .swipe-nav, .swipe-nav * { touch-action: pan-y pinch-zoom; }
-.swipe-nav :is(.overflow-x-auto, .no-scrollbar), .swipe-nav :is(.overflow-x-auto, .no-scrollbar) * { touch-action: manipulation; }
+.swipe-nav :is(.overflow-x-auto, .dt-chips), .swipe-nav :is(.overflow-x-auto, .dt-chips) * { touch-action: manipulation; }
 
 /* Wischen zwischen den Hauptseiten (lib/tabSwipe.ts): die Seiten schieben sich, Kopf und Leiste bleiben stehen */
 html[data-slide] .app-header { view-transition-name: app-header; }

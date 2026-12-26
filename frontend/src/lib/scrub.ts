@@ -180,7 +180,9 @@ export function useSwipeNav(el: Ref<HTMLElement | null>, onSwipe: (dir: -1 | 1) 
   let start: { x: number; y: number; t: number; id: number } | null = null;
 
   const own = (target: EventTarget | null) =>
-    target instanceof Element && !!target.closest('[data-own-swipe], .swipe-row, canvas, input, select, textarea, .overflow-x-auto, .no-scrollbar, [role="slider"], [role="dialog"]');
+    target instanceof Element && !!target.closest('[data-own-swipe], .swipe-row, canvas, input, select, textarea, .overflow-x-auto, [role="slider"]')
+    // Ein Fenster im Inhalt hat eigene Gesten; liegt der Inhalt selbst in einem Fenster (Einstellungen), gehört ihm die Geste
+    || (target instanceof Element && !!el.value?.contains(target.closest('[role="dialog"]')));
 
   const down = (e: PointerEvent) => {
     if (start) { if (e.pointerId !== start.id) start = null; return; } // zweiter Finger: kein Wisch
