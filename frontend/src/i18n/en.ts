@@ -1808,7 +1808,8 @@ export const en = {
     stages: { reading: 'Reading your question', data: 'Looking at your training', analysing: 'Weighing load and progress', writing: 'Writing the answer' },
     thinkingTime: '{s} s',
     remaining: '{n} questions left today',
-    empty: 'Ask anything about today, recovery, your plan or your injury. The coach sees your workouts, week plan, recovery and check-ins.',
+    emptyTitle: 'How can I help?',
+    empty: 'An AI answers here, not a person. It sees your workouts, plan and check-ins, but can be wrong.',
     suggestions: {
       today: 'What should I do today?',
       week: 'Review my last week',
