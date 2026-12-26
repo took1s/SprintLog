@@ -748,6 +748,7 @@ test('exercise filter at home: only exercises without equipment, also while sear
   // Info-Seite nennt Gerät und Muskeln
   await page.fill('[data-test=picker-search]', 'close-grip bench');
   await page.click('[data-info="78"]');
+  await page.click('[data-info-tab=muscles]');
   assert.match(await page.innerText('[data-meta=equipment]'), /Barbell/);
   assert.match(await page.innerText('[data-meta=primary]'), /Triceps/);
   assert.deepEqual(errors, []);
@@ -794,6 +795,7 @@ test('goes well with: reason, details and adding, from the picker and from the r
   await page.click('[data-test=start-empty]');
   await page.fill('[data-test=picker-search]', 'bench press');
   await page.click('[data-info="1"]');
+  await page.click('[data-info-tab=muscles]');
   const first = page.locator('[data-test=info-pairings] li').first();
   assert.match(await first.innerText(), /Row[\s\S]*Opposite muscles/);
   const id = await first.locator('[data-pair]').getAttribute('data-pair');
@@ -807,6 +809,7 @@ test('goes well with: reason, details and adding, from the picker and from the r
   await page.waitForSelector('[data-test=exercise-info]', { state: 'detached' });
   await page.click('[data-block="1"] button[aria-haspopup=dialog]');
   await page.click('[data-test=block-sheet] [role=menuitem] >> nth=0');
+  await page.click('[data-info-tab=muscles]');
   await page.waitForSelector('[data-test=info-pairings]');
   assert.equal(await page.locator(`[data-pair="${id}"]`).count(), 0);
   const next = await page.locator('[data-pair]').first().getAttribute('data-pair');
@@ -910,7 +913,7 @@ test('workout UX: exercise info in picker, RPE right after the set, swipe delete
   // Info-Seite aus dem Picker: Technik + "Auswählen"
   await page.fill('[data-test=picker-search]', 'bench press');
   await page.click('[data-info="1"]');
-  await page.waitForSelector('[data-test=exercise-info] >> text=Your numbers');
+  await page.waitForSelector('[data-test=exercise-info] >> text=My numbers');
   // Ausführliche Anleitung statt der drei kurzen Hinweise
   assert.deepEqual(await page.$$eval('[data-test=info-howto] [data-howto]', (els) => els.map((el) => el.dataset.howto)), ['setup', 'move', 'mistakes', 'feel', 'start']);
   assert.match(await page.getAttribute('[data-test=info-video]', 'href'), /^https:\/\/www\.youtube\.com\/results\?search_query=Bench%20Press/);
@@ -3443,6 +3446,47 @@ test('iPhone: windows with a date only scroll up and down, no scroll bar, page k
     await page.keyboard.press('Escape');
     await page.waitForSelector('[role=dialog][aria-modal=true]', { state: 'detached' });
   }
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('exercise card: three tabs, everything reachable, the window keeps its height, nothing sticks out (de, ru)', async () => {
+  const { page, errors, context } = await newPage();
+  await register(page, `card_${Date.now()}`);
+  const bad = [];
+  for (const lang of ['ru', 'de']) {
+    await page.evaluate((l) => localStorage.setItem('sprintlog:locale', l), lang);
+    await page.reload();
+    await page.click('[data-test=main-tabs] [role=tab] >> nth=1');
+    await page.click('[data-test=start-session]');
+    await page.fill('[data-test=picker-search]', 'bench press');
+    await page.click('[data-info="1"]');
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 760 });
+      const heights = [];
+      for (const key of ['how', 'muscles', 'numbers']) {
+        await page.click(`[data-info-tab=${key}]`);
+        heights.push((await page.locator('[data-test=exercise-info]').boundingBox()).height);
+        bad.push(...await page.evaluate((at) => [...document.querySelectorAll('[data-test=exercise-info] :is(button, dt, dd, h2, h3, li, p, a)')]
+          .filter((e) => e.getBoundingClientRect().right > innerWidth || e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline').map((e) => `${at}: ${e.textContent.trim().slice(0, 40)}`), `${lang} ${width} ${key}`));
+      }
+      assert.equal(new Set(heights.map(Math.round)).size, 1, `same height ${heights}`);
+    }
+    await page.waitForSelector('[data-test=info-set-goal]');
+    await page.waitForSelector('[data-number=tracked]');
+    // Pfeiltasten wie bei Reitern üblich, am Ende wieder von vorn
+    await page.focus('[data-info-tab=numbers]');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.infoTab), 'how');
+    // Lange Anleitung gescrollt, Reiter gewechselt: der Inhalt beginnt unter den Reitern
+    await page.locator('[data-howto=start]').scrollIntoViewIfNeeded();
+    await page.click('[data-info-tab=muscles]');
+    assert.ok(await page.isVisible('[data-meta=equipment]'));
+    // Passende Übung öffnen: wieder bei der Ausführung
+    await page.click('[data-pair] >> nth=0');
+    await page.waitForSelector('[data-info-tab=how][aria-selected=true]');
+  }
+  assert.deepEqual(bad, []);
   assert.deepEqual(errors, []);
   await context.close();
 });
