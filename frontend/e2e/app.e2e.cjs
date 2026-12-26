@@ -3341,6 +3341,13 @@ test('swipe between the four tabs: neighbours only, not on inner pages, chips, t
   await tp.waitForSelector('[data-test=plan-week]');
   await at(2, 'back to the week, not to the tab before');
 
+  await tab(1);
+  await tp.tap('[data-test=open-catalog]');
+  await tp.waitForSelector('[data-test=catalog-back]');
+  await swipe(60, 330, 170);
+  await tp.waitForSelector('[data-test=start-session]');
+  await at(1, 'back from the catalogue');
+
   // Eine Reihe, die selbst seitlich läuft, wechselt nichts
   await tab(0);
   await tp.evaluate(() => { const row = document.createElement('div'); row.dataset.ownSwipe = ''; row.style.cssText = 'position:relative;z-index:9;height:300px'; document.querySelector('main').prepend(row); });

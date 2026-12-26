@@ -6,6 +6,7 @@ import { storeToRefs } from 'pinia';
 import { t } from '@/i18n';
 import { useAppStore, type DataPage } from '@/stores/app';
 import { useAiStore } from '@/stores/ai';
+import { useSwipeNav } from '@/lib/scrub';
 import CoachHint from '@/components/CoachHint.vue';
 import SubPage from '@/components/SubPage.vue';
 import Spinner from '@/components/Spinner.vue';
@@ -78,11 +79,14 @@ function back() {
   returnTo = last?.y ?? 0;
   dataPage.value = last?.page ?? null;
 }
+
+// Nach rechts wischen = zurück
+useSwipeNav(computed(() => (content.value?.$el as HTMLElement | undefined) ?? null), (dir) => { if (dir < 0) back(); });
 </script>
 
 <template>
   <section>
-    <SubPage v-if="page && current" :key="page" ref="content" :title="title" test="data-back" :data-page="page" data-test="data-page" @back="back">
+    <SubPage v-if="page && current" :key="page" ref="content" :title="title" test="data-back" class="swipe-nav" :data-page="page" data-test="data-page" @back="back">
       <Spinner v-if="loadingHistory && (current.workouts || page === 'calendar')" />
       <div v-else-if="current.workouts && !allWorkouts.length" class="glass-panel rounded-2xl px-6 py-12 text-center">
         <p class="font-mono text-sm caps tracking-widest text-slate-400">{{ t('data.empty') }}</p>

@@ -10,6 +10,7 @@ import { useGoalsStore } from '@/stores/goals';
 import { usePlannedStore } from '@/stores/planned';
 import { useRoutinesStore } from '@/stores/routines';
 import { parseDay } from '@/lib/routines';
+import { useSwipeNav } from '@/lib/scrub';
 import CoachHint from '@/components/CoachHint.vue';
 import GoalsPanel from '@/components/GoalsPanel.vue';
 import PlannedPanel from '@/components/PlannedPanel.vue';
@@ -65,6 +66,9 @@ async function close() {
   window.scrollTo(0, scrollBefore);
   document.querySelector<HTMLElement>(`[data-plan-row="${from}"]`)?.focus({ preventScroll: true });
 }
+// Nach rechts wischen = zurück
+const root = useTemplateRef<HTMLElement>('root');
+useSwipeNav(root, (dir) => { if (dir < 0) void close(); }, () => !!page.value);
 
 // Check-in von «Главная» oder aus einer Erinnerung: direkt die Eingabe zeigen (auch wenn der Bereich gerade erst öffnet)
 watch(() => checkIn.value.open, (isOpen) => { if (isOpen && page.value !== 'wellness') void open('wellness'); }, { immediate: true });
@@ -74,7 +78,7 @@ watch(() => otherPrograms.value.length, (n) => { if (!n && page.value === 'own')
 </script>
 
 <template>
-  <section>
+  <section ref="root">
       <div v-if="loadingPrograms" class="flex justify-center py-20">
           <div class="h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent"></div>
       </div>

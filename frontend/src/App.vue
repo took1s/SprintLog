@@ -107,7 +107,7 @@ watchEffect(() => {
 onMounted(() => { void app.init(); });
 
 // Seitlich wischen wechselt die Hauptseite. Nicht während einer Einheit (dort löscht der Wisch einen Satz) und nicht auf inneren
-// Seiten (dort heißt er «Zurück», components/SubPage.vue)
+// Seiten (dort heißt er «Zurück», PlanView, TrainingStart, DataView)
 const pages = useTemplateRef<HTMLElement>('pages');
 useSwipeNav(pages, (dir) => {
   const next = neighbourTab(tab.value, dir);

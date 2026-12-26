@@ -3,19 +3,15 @@
 // darunter das gemeinsame Blatt mit dem Inhalt.
 import { useTemplateRef } from 'vue';
 import { t } from '@/i18n';
-import { useSwipeNav } from '@/lib/scrub';
 
 defineProps<{ title: string; /** data-test der Zurück-Taste */ test: string; /** Platz für die Leiste der laufenden Einheit */ session?: boolean }>();
 const emit = defineEmits<{ back: [] }>();
 const button = useTemplateRef<HTMLButtonElement>('button');
-// Nach rechts wischen = zurück
-const root = useTemplateRef<HTMLElement>('root');
-useSwipeNav(root, (dir) => { if (dir < 0) emit('back'); });
 defineExpose({ focus: () => button.value?.focus({ preventScroll: true }) });
 </script>
 
 <template>
-  <div ref="root" class="frame sub-page swipe-nav">
+  <div class="frame sub-page">
     <div class="frame-top">
       <h1>
         <button ref="button" type="button" class="sub-back display" data-back :data-test="test" @click="emit('back')">

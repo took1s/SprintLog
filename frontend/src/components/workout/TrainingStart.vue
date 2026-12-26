@@ -15,6 +15,7 @@ import { mdLighter } from '@/lib/matchDayText';
 import { pictureFor } from '@/lib/picture';
 import { exerciseTrends, sparkPoints } from '@/lib/progress';
 import { appearance, isSky } from '@/lib/theme';
+import { useSwipeNav } from '@/lib/scrub';
 import { headingSize, plainName, useTodaySession } from '@/lib/todaySession';
 import { previousSets, usualMinutes } from '@/lib/workout';
 import AppIcon from '@/components/AppIcon.vue';
@@ -110,6 +111,8 @@ async function closeCatalog() {
   window.scrollTo(0, 0);
   root.value?.querySelector<HTMLElement>('[data-test=open-catalog]')?.focus({ preventScroll: true });
 }
+// Nach rechts wischen = zurück
+useSwipeNav(root, (dir) => { if (dir < 0) void closeCatalog(); }, () => catalogOpen.value);
 </script>
 
 <template>
