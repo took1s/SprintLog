@@ -21,6 +21,16 @@
   /* Auch der Wurzel-Hintergrund in Themenfarbe: Lücken beim Ein-/Ausblenden der Tastatur oder beim Zurückscrollen bleiben dunkel statt weiß */
   html { -webkit-text-size-adjust: 100%; background-color: rgb(var(--c-bg)); }
 
+  /* iPhone, vom Home-Bildschirm gestartet: WebKit gibt der App nur dann die volle Bildschirmhöhe, wenn die Seite mindestens so hoch ist
+     (WebKit 301108). Ein offenes Fenster hält den Body fest (lib/scrollLock), die Seite wird kurz - und unter jedem Fenster blieb ein leerer
+     Streifen in Höhe der Statusleiste. min(): ohne Statusleiste im Bild (Android) kommt nichts dazu. */
+  @media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); } }
+
+  /* Datum und Uhrzeit: iOS zeichnet sie als eigene Taste, rechnet den Innenabstand auf die volle Breite drauf und zentriert den Wert.
+     Das Feld ragte rechts hinaus und das ganze Fenster ließ sich seitlich schieben. Die Auswahl von iOS öffnet sich weiterhin. */
+  input:is([type='date'], [type='time'], [type='datetime-local']) { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
+  input::-webkit-date-and-time-value { margin: 0; min-height: 1lh; text-align: inherit; }
+
   /*
    * Kein Doppeltipp-Zoom (iOS Safari zoomt sonst, wenn man im Gym schnell mehrmals tippt, z. B. auf ✓ oder Stepper).
    * "manipulation" erlaubt weiterhin Scrollen und Zwei-Finger-Zoom (Barrierefreiheit) und nimmt die 300-ms-Verzögerung.
@@ -53,6 +63,9 @@
      Verlauf über den oberen Bildschirmrand hinaus ("Coach öffnet sich, aber man sieht nichts") */
   .fixed.inset-0.items-end > .h-\[92dvh\] { height: min(92dvh, 100%); }
   .fixed.inset-0.items-end > * { max-height: 100%; }
+  /* Fenster scrollen nur senkrecht; der letzte Knopf bleibt über dem Home-Indikator */
+  [aria-modal='true'].overflow-y-auto, [aria-modal='true'] .overflow-y-auto { overflow-x: hidden; }
+  @media (max-width: 639px) { .fixed.inset-0.items-end > .modal-panel.overflow-y-auto { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); } }
   /* Offene Tastatur (iPhone): das Sheet rückt in den sichtbaren Bereich über der Tastatur (Werte aus lib/scrollLock); der Hintergrund bleibt ganz abgedunkelt.
      So muss iOS beim Tippen nichts verschieben - das Eingabefeld steht direkt über der Tastatur, der Kopf bleibt sichtbar. */
   html[data-keyboard] .fixed.inset-0.items-end { padding-top: calc(var(--vv-top, 0px) + env(safe-area-inset-top) + 12px); padding-bottom: var(--kb, 0px); }
@@ -1070,7 +1083,9 @@ html[data-slide='prev'] { --slide: -1; }
 [data-theme='halloween'] [data-sheet]::after { width: 96px; height: 96px; background-color: rgb(var(--c-fg) / 0.07); }
 
 /* Utilities & Animationen */
-::-webkit-scrollbar { width: 0; height: 0; background: transparent; }
+/* Kein Balken am Rand beim Scrollen. iOS beachtet dabei nur display und (ab 18.2) scrollbar-width, nicht die Breite 0 */
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
 /* Natives (blaues) Löschen-X der Suchfelder ausblenden - eigene Löschen-Buttons im Theme */
 input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 input[type="number"]::-webkit-inner-spin-button,
