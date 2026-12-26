@@ -1552,6 +1552,7 @@ export const en = {
     deleteInfo: 'This permanently deletes your account, all workouts and custom exercises. Export your data first if you want to keep it.',
     confirmPassword: 'Confirm with password',
     deleteForever: 'Delete forever',
+    report: { button: 'Report a problem', subject: 'Problem in SprintLog', questions: 'What happened?\n\n\nWhat did you do before that?\n\n', fallback: 'If no e-mail opened, write to {email}' },
     version: 'SprintLog v4',
     nothingToExport: 'Nothing to export yet.',
     errors: { password: 'Enter your password to confirm.' },

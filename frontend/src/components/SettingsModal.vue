@@ -8,6 +8,7 @@ import { formatDate } from '@/lib/format';
 import { vSheetDrag } from '@/lib/gestures';
 import type { IconName } from '@/lib/icons';
 import { recoveryState } from '@/lib/accountRecovery';
+import { buildName, REPORT_EMAIL, reportLink } from '@/lib/report';
 import { useSwipeNav } from '@/lib/scrub';
 import { appearance, isSky, skyModeOf } from '@/lib/theme';
 import { useAiStore, type POSITIONS } from '@/stores/ai';
@@ -15,6 +16,7 @@ import { useAppStore, type SettingsPage } from '@/stores/app';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { useRemindersStore } from '@/stores/reminders';
 import { useTourStore } from '@/stores/tour';
+import { useUiStore } from '@/stores/ui';
 import AppIcon from '@/components/AppIcon.vue';
 import SubPage from '@/components/SubPage.vue';
 import SettingsAccount from './settings/SettingsAccount.vue';
@@ -28,6 +30,7 @@ const app = useAppStore();
 const ai = useAiStore();
 const onboarding = useOnboardingStore();
 const reminders = useRemindersStore();
+const ui = useUiStore();
 const { failedCount, profile, settings, settingsOpen, settingsPage, syncing, unsentCount, user } = storeToRefs(app);
 
 const PAGES: Record<SettingsPage, { icon: IconName; part: Component }> = {
@@ -59,6 +62,10 @@ const panel = useTemplateRef<HTMLElement>('panel');
 const pageBody = useTemplateRef<InstanceType<typeof SubPage>>('pageBody');
 const close = () => { settingsOpen.value = false; };
 const back = () => { if (settingsPage.value) settingsPage.value = null; else close(); };
+const report = computed(() => reportLink({
+  subject: t('settings.report.subject'), questions: t('settings.report.questions'),
+  details: [`${t('settings.version')} (${buildName()})`, `${locale.value}, ${appearance.value.theme}, ${window.innerWidth}x${window.innerHeight}`, navigator.userAgent],
+}));
 function startTour() { close(); useTourStore().start(); }
 
 watch(settingsPage, async (next, before) => {
@@ -99,9 +106,13 @@ useSwipeNav(computed(() => (pageBody.value?.$el as HTMLElement | undefined) ?? n
                 <AppIcon name="forward" class="set-chevron" />
               </button>
             </nav>
-            <div class="mt-auto flex items-center justify-between gap-3 pt-4">
-              <button type="button" class="set-link" data-test="settings-tour" @click="startTour">{{ t('tour.repeat') }}</button>
-              <span class="text-[13px] text-slate-400">{{ t('settings.version') }}</span>
+            <div class="mt-auto pt-1">
+              <div class="flex flex-wrap justify-between gap-x-6">
+                <button type="button" class="set-link" data-test="settings-tour" @click="startTour">{{ t('tour.repeat') }}</button>
+                <!-- Ohne Mail-Programm passiert beim Antippen nichts: darum steht die Adresse zusätzlich im Hinweis -->
+                <a class="set-link" :href="report" data-test="settings-report" @click="ui.toast(t('settings.report.fallback', { email: REPORT_EMAIL }), 'info')">{{ t('settings.report.button') }}</a>
+              </div>
+              <p class="text-[13px] text-slate-400">{{ t('settings.version') }}</p>
             </div>
           </div>
         </div>

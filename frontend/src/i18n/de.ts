@@ -1553,6 +1553,7 @@ export const de: Messages = {
     deleteInfo: 'Damit werden dein Konto, alle Einheiten und eigenen Übungen endgültig gelöscht. Exportiere vorher deine Daten, wenn du sie behalten willst.',
     confirmPassword: 'Mit Passwort bestätigen',
     deleteForever: 'Endgültig löschen',
+    report: { button: 'Problem melden', subject: 'Problem in SprintLog', questions: 'Was ist passiert?\n\n\nWas hast du davor gemacht?\n\n', fallback: 'Falls sich keine Mail öffnet, schreib an {email}' },
     version: 'SprintLog v4',
     nothingToExport: 'Noch nichts zu exportieren.',
     errors: { password: 'Gib zur Bestätigung dein Passwort ein.' },

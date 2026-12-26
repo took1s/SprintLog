@@ -589,6 +589,10 @@ test('settings: six sections without scrolling, back to the overview, rest secon
   assert.equal(await page.locator('[data-settings-page]').count(), 6);
   const fits = () => page.evaluate(() => { const p = document.querySelector('[data-test=settings]'); return p.scrollHeight <= p.clientHeight && p.scrollWidth <= p.clientWidth; });
   assert.ok(await fits(), 'the overview needs no scrolling');
+  // «Problem melden»: die Seite bleibt stehen, die Adresse steht auch ohne Mail-Programm da
+  await page.click('[data-test=settings-report]');
+  await page.waitForSelector('text=write to sprintlog.client@gmail.com');
+  assert.equal(await page.locator('[data-settings-page]').count(), 6);
   await page.click('[data-settings-page=training]');
   await page.click('[data-test=rest-gym] button >> nth=1');
   await page.fill('[data-test=rest-field] input', '');
