@@ -16,8 +16,7 @@ import FinishModal from '@/components/FinishModal.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { t } from '@/i18n';
 import { tap } from '@/lib/native';
-import { useSwipeNav } from '@/lib/scrub';
-import { neighbourTab, slide } from '@/lib/tabSwipe';
+import { useTabSwipe } from '@/lib/tabSwipe';
 import { useGoalsStore } from '@/stores/goals';
 import { useRoutinesStore } from '@/stores/routines';
 import { usePlannedStore } from '@/stores/planned';
@@ -34,10 +33,12 @@ import { useTourStore } from '@/stores/tour';
 
 // Seltener gebrauchte Teile als eigene Chunks (kleineres Start-Bundle; offline per Service-Worker-Cache verfügbar):
 // Auswertungen inkl. Chart.js, Plan, Satz-Dialog mit Animationen, Einstellungen, Editoren.
-const DataView = defineAsyncComponent(() => import('@/components/data/DataView.vue'));
+const loadData = () => import('@/components/data/DataView.vue');
+const DataView = defineAsyncComponent(loadData);
 // Anmeldung: braucht nur, wer abgemeldet ist - angemeldete Nutzer laden den Code nie
 const AuthView = defineAsyncComponent({ loader: () => import('@/components/AuthView.vue'), loadingComponent: Spinner, delay: 150 });
-const PlanView = defineAsyncComponent(() => import('@/components/PlanView.vue'));
+const loadPlan = () => import('@/components/PlanView.vue');
+const PlanView = defineAsyncComponent(loadPlan);
 const SetModal = defineAsyncComponent(() => import('@/components/SetModal.vue'));
 const CustomExerciseModal = defineAsyncComponent(() => import('@/components/CustomExerciseModal.vue'));
 const SettingsModal = defineAsyncComponent(() => import('@/components/SettingsModal.vue'));
@@ -109,17 +110,16 @@ onMounted(() => { void app.init(); });
 // Seitlich wischen wechselt die Hauptseite. Nicht während einer Einheit (dort löscht der Wisch einen Satz) und nicht auf inneren
 // Seiten (dort heißt er «Zurück», PlanView, TrainingStart, DataView)
 const pages = useTemplateRef<HTMLElement>('pages');
-useSwipeNav(pages, (dir) => {
-  const next = neighbourTab(tab.value, dir);
-  if (!next) return;
-  tap();
-  slide(dir, () => { tab.value = next; window.scrollTo(0, 0); });
-}, () => !sessionActive.value && !pages.value?.querySelector('[data-back]'));
+const { next: nextTab } = useTabSwipe(pages, tab, () => !sessionActive.value && !pages.value?.querySelector('[data-back]'), () => tap());
+/** Beim Wischen stehen kurz zwei Seiten nebeneinander, sonst nur die gewählte. */
+const panes = computed(() => (nextTab.value ? [tab.value, nextTab.value] : [tab.value]));
 
 /** Angemeldet und geladen: feste Leisten und der gemeinsame Rahmen (sonst Anmeldung oder Ladeanzeige). */
 const framed = computed(() => !booting.value && isAuthenticated.value && authMode.value !== 'reset');
 // Die Anmeldung ist länger als der Bildschirm: danach nicht auf halber Höhe unter der festen Leiste ankommen
 watch(framed, (on) => { if (on) window.scrollTo(0, 0); }, { flush: 'post' });
+// Seiten der Nachbarn vorab laden, damit beim ersten Wischen keine leere Fläche hereinfährt
+watch(framed, (on) => { if (on) window.setTimeout(() => { void loadPlan().catch(() => undefined); void loadData().catch(() => undefined); }, 1200); }, { immediate: true });
 
 // Erinnerungen: nach der Anmeldung planen, beim Abmelden löschen (enthalten Namen der Routinen)
 const reminders = useRemindersStore();
@@ -163,16 +163,18 @@ watch(() => reminders.focus, (f) => {
     <template v-else>
       <AppHeader />
 
-      <!-- Kein Transform/Opacity über die ganze Seite: das brachte Safari auf dem iPhone zum Absturz. Übergang: lib/tabSwipe.ts -->
-      <main ref="pages" :class="{ 'swipe-nav': !sessionActive }">
-        <StartPanel v-if="tab === 'Home'" />
-        <section v-else-if="tab === 'Training'">
-          <!-- Läuft eine Einheit: Blöcke mit Sätzen. Sonst: Einstieg, der Katalog öffnet sich von dort. -->
-          <WorkoutView v-if="sessionActive" />
-          <TrainingStart v-else />
-        </section>
-        <PlanView v-else-if="tab === 'Plan'" />
-        <DataView v-else-if="tab === 'Data'" />
+      <!-- Verschoben wird nur, solange der Finger liegt (lib/tabSwipe.ts): dauerhaftes Transform/Opacity über lange Seiten brachte Safari auf dem iPhone zum Absturz -->
+      <main ref="pages" class="relative" :class="{ 'swipe-nav': !sessionActive }">
+        <div v-for="key in panes" :key="key" :data-pane="key" :class="{ 'pane-next': key !== tab }" :inert="key !== tab">
+          <StartPanel v-if="key === 'Home'" />
+          <section v-else-if="key === 'Training'">
+            <!-- Läuft eine Einheit: Blöcke mit Sätzen. Sonst: Einstieg, der Katalog öffnet sich von dort. -->
+            <WorkoutView v-if="sessionActive" />
+            <TrainingStart v-else />
+          </section>
+          <PlanView v-else-if="key === 'Plan'" />
+          <DataView v-else-if="key === 'Data'" />
+        </div>
       </main>
 
       <SessionBar />
