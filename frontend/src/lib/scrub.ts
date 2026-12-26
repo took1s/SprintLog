@@ -176,7 +176,7 @@ export function useScrub(el: Ref<HTMLElement | null>, opts: ScrubOptions) {
  * Seitlich wischen im Inhalt wechselt den Abschnitt. Elemente mit eigener Wischgeste (Kalender, Diagramme,
  * waagrecht scrollende Leisten, Eingaben) und Wische vom linken Rand (Zurück-Geste des Browsers) bleiben unberührt.
  */
-export function useSwipeNav(el: Ref<HTMLElement | null>, onSwipe: (dir: -1 | 1) => void) {
+export function useSwipeNav(el: Ref<HTMLElement | null>, onSwipe: (dir: -1 | 1) => void, enabled: () => boolean = () => true) {
   let start: { x: number; y: number; t: number; id: number } | null = null;
 
   const own = (target: EventTarget | null) =>
@@ -185,7 +185,8 @@ export function useSwipeNav(el: Ref<HTMLElement | null>, onSwipe: (dir: -1 | 1) 
     || (target instanceof Element && !!el.value?.contains(target.closest('[role="dialog"]')));
 
   const down = (e: PointerEvent) => {
-    if (e.pointerType === 'mouse' || start || own(e.target) || e.clientX < 24) return;
+    if (start) { if (e.pointerId !== start.id) start = null; return; } // zweiter Finger: kein Wisch
+    if (e.pointerType === 'mouse' || own(e.target) || e.clientX < 24 || !enabled()) return;
     start = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
   };
   const up = (e: PointerEvent) => {

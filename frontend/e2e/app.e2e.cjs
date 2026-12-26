@@ -3338,6 +3338,72 @@ test('coach picture: first questions and empty chat only, the chat says an AI an
   await lab.context().close();
 });
 
+test('swipe between the four tabs: neighbours only, not on inner pages, chips, the left edge or during a session', async () => {
+  const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US' });
+  const tp = await touch.newPage();
+  const errors = [];
+  tp.on('pageerror', (e) => errors.push(e.message));
+  await register(tp, `tabs_${Date.now()}`);
+  const cdp = await touch.newCDPSession(tp);
+  const swipe = async (x1, x2, y, y2 = y) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y }] });
+    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1 + ((x2 - x1) * i) / 8, y: y + ((y2 - y) * i) / 8 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await tp.waitForTimeout(1200); // Chromium verwirft Tipper kurz nach einem Wisch (auch auf einer leeren Seite)
+  };
+  const active = () => tp.$$eval('[data-test=main-tabs] [role=tab]', (x) => x.findIndex((e) => e.getAttribute('aria-selected') === 'true'));
+  const tab = (i) => tp.tap(`[data-test=main-tabs] [role=tab] >> nth=${i}`);
+  const at = async (expected, what) => assert.equal(await active(), expected, what);
+
+  await swipe(60, 330, 250);
+  await at(0, 'nothing before the first tab');
+  for (const n of [1, 2, 3, 3]) { await swipe(330, 60, 250); await at(n, 'next'); }
+  assert.equal(await tp.evaluate(() => document.documentElement.dataset.slide), undefined, 'the transition is over');
+  await tp.waitForSelector('[data-test=data-tiles]');
+  for (const n of [2, 1, 0]) { await swipe(60, 330, 250); await at(n, 'back'); }
+  await swipe(300, 240, 300, 600);
+  await at(0, 'scrolling is no swipe');
+  await tab(2);
+  await swipe(20, 330, 250); // noch weiter außen blättert Chromium selbst zurück
+  await at(2, 'left edge belongs to the back gesture of the phone');
+
+  // Innere Seite: weiter tut nichts, zurück heißt «Zurück»; danach geht es zwischen den Hauptseiten weiter
+  await tp.tap('[data-plan-row=goals]');
+  await tp.waitForSelector('[data-page=goals]');
+  await swipe(330, 60, 500);
+  await at(2, 'inner page');
+  assert.ok(await tp.isVisible('[data-page=goals]'), 'the page stays open');
+  await swipe(60, 330, 500);
+  await tp.waitForSelector('[data-test=plan-week]');
+  await at(2, 'back to the week, not to the tab before');
+
+  await tab(1);
+  await tp.tap('[data-test=open-catalog]');
+  await tp.waitForSelector('[data-test=catalog-back]');
+  await swipe(60, 330, 170);
+  await tp.waitForSelector('[data-test=start-session]');
+  await at(1, 'back from the catalogue');
+
+  // Eine Reihe, die selbst seitlich läuft, wechselt nichts
+  await tab(0);
+  await tp.evaluate(() => { const row = document.createElement('div'); row.dataset.ownSwipe = ''; row.style.cssText = 'position:relative;z-index:9;height:300px'; document.querySelector('main').prepend(row); });
+  await swipe(330, 60, 200);
+  await at(0, 'a scrolling row keeps its swipe');
+
+  // Laufende Einheit: kein Wechsel, der Wisch gehört den Sätzen
+  await tab(1);
+  await tp.tap('[data-test=start-session]'); // ohne Plan: leere Einheit, die Auswahl geht gleich auf
+  await tp.fill('[data-test=picker-search]', 'bench');
+  await tp.click('[role=option]:has-text("Bench Press")');
+  await tp.click('[data-test=picker-add]');
+  await tp.waitForSelector('[data-block]');
+  await tp.waitForTimeout(400);
+  await swipe(330, 60, 200);
+  await at(1, 'not during a session');
+  assert.deepEqual(errors, []);
+  await touch.close();
+});
+
 test('inner pages: name with the way back on top, one sheet below, nothing sticks out (de, ru)', async () => {
   const { page, errors, context } = await newPage();
   await register(page, `inner_${Date.now()}`);
