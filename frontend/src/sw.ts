@@ -98,6 +98,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/swagger') || url.pathname === '/health') return;
+  if (url.pathname.startsWith('/legal')) return; // öffentliche Seiten: nie die App-Shell, immer der aktuelle Stand vom Server
 
   if (request.mode === 'navigate') {
     event.respondWith(appShell(request));

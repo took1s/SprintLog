@@ -6,11 +6,13 @@ import { storeToRefs } from 'pinia';
 import { useAppStore } from '@/stores/app';
 import { t, locale, setLocale, SUPPORTED_LOCALES } from '@/i18n';
 import { activeScheme, appearance, setScheme, setSkyMode } from '@/lib/theme';
+import { useConsentStore } from '@/stores/consent';
 
 const app = useAppStore();
 const { authBusy, authError, authNotice, authForm, authMode, authOptions, isAuthenticated } = storeToRefs(app);
 const { fieldError, submitAuth, setAuthMode } = app;
 
+const consent = useConsentStore();
 const FEATURES = ['oneTap', 'insights', 'offline'] as const;
 const showPassword = ref(false);
 const capsLock = ref(false);
@@ -148,6 +150,15 @@ import BrandMark from '@/components/BrandMark.vue';
           </p>
         </div>
 
+        <!-- Ausdrückliche Einwilligung (Art. 9 DSGVO): eigener Haken, nie vorausgewählt -->
+        <div v-if="authMode === 'register'" class="mb-4">
+          <label class="flex cursor-pointer items-start gap-3 py-1">
+            <input v-model="authForm.consent" type="checkbox" class="mt-0.5 h-6 w-6 flex-shrink-0" data-test="auth-consent" :aria-invalid="!!fieldError('consent')" aria-describedby="auth-consent-error">
+            <span class="text-sm leading-relaxed text-slate-200">{{ t('consent.health.check') }}</span>
+          </label>
+          <p id="auth-consent-error" class="text-xs text-red-400" role="alert">{{ fieldError('consent') }}</p>
+        </div>
+
         <p v-if="authNotice" class="mb-4 rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-300" role="status">{{ authNotice }}</p>
         <p v-if="authError" class="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400" role="alert">{{ authError }}</p>
 
@@ -165,8 +176,11 @@ import BrandMark from '@/components/BrandMark.vue';
           </button>
         </div>
         <p v-if="authMode === 'recover'" class="mt-5 text-center text-xs leading-relaxed text-slate-500">{{ t('auth.codeInfo') }}</p>
-        <p v-if="authMode === 'register'" class="mt-5 text-center text-xs leading-relaxed text-slate-500">{{ t('auth.registerNote') }}</p>
+        <p v-if="authMode === 'register'" class="mt-5 text-center text-xs leading-relaxed text-slate-500">{{ t('auth.registerNote') }} {{ t('consent.age') }}</p>
       </form>
     </main>
+    <footer class="flex flex-wrap justify-center gap-x-4">
+      <button v-for="d in (['privacy', 'imprint'] as const)" :key="d" type="button" class="min-h-[2.75rem] px-2 text-xs font-bold text-slate-400 hover:text-white" :data-legal="d" @click="consent.doc = d">{{ t(`consent.links.${d}`) }}</button>
+    </footer>
   </div>
 </template>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// Einstellungen > Konto: Zugang sichern, abmelden, ganz unten löschen.
+// Einstellungen > Konto: Zugang sichern, Datenschutz, abmelden, ganz unten löschen.
 import { storeToRefs } from 'pinia';
 import { t } from '@/i18n';
 import { recoveryState } from '@/lib/accountRecovery';
 import { useAppStore } from '@/stores/app';
 import AccountSecurity from '@/components/AccountSecurity.vue';
+import PrivacySettings from '@/components/PrivacySettings.vue';
 
 const app = useAppStore();
 const { deleteAccount, online, profile } = storeToRefs(app);
@@ -13,6 +14,7 @@ const { deleteAccount, online, profile } = storeToRefs(app);
 <template>
   <p v-if="recoveryState(profile) === 'none'" class="set-warn set-group" data-test="recovery-warning">{{ t('settings.recovery.warn') }}</p>
   <AccountSecurity />
+  <PrivacySettings />
 
   <section class="set-group set-rows">
     <button type="button" class="set-row" data-test="logout" @click="app.logout()"><span class="set-label">{{ t('settings.logout') }}</span></button>

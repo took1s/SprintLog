@@ -68,6 +68,8 @@ export const userKeys = (userId: number) => ({
   onboarding: `${PREFIX}:${userId}:onboarding`,
   /** Schon gesehene Ein-Satz-Hinweise (nur bei neuen Konten vorhanden). */
   hints: `${PREFIX}:${userId}:hints`,
+  /** Kopie der Einwilligungen (Nachweis liegt im Konto). */
+  consents: `${PREFIX}:${userId}:consents`,
   /** Übungskarte öffnet sich vor neuen Übungen von selbst: an/aus und schon gezeigte Übungen. */
   guide: `${PREFIX}:${userId}:guide`,
   routinePlayer: `${PREFIX}:${userId}:routinePlayer`,

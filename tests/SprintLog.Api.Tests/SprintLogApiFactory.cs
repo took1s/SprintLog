@@ -93,7 +93,7 @@ public sealed class SprintLogApiFactory : WebApplicationFactory<Program>, IAsync
     }
 
     /// <summary>Registriert einen neuen Nutzer mit zufälligem Namen und liefert einen authentifizierten Client.</summary>
-    public async Task<TestUser> CreateUserAsync(string? username = null, string password = "correct-horse-battery")
+    public async Task<TestUser> CreateUserAsync(string? username = null, string password = "correct-horse-battery", bool aiConsent = true)
     {
         username ??= "user_" + Guid.NewGuid().ToString("N")[..12];
         var client = CreateClient();
@@ -101,6 +101,8 @@ public sealed class SprintLogApiFactory : WebApplicationFactory<Program>, IAsync
         response.EnsureSuccessStatusCode();
         var token = (await response.Content.ReadFromJsonAsync<TokenResponse>(Json))!;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        // Ohne diese Einwilligung lehnt der KI-Coach ab (siehe ConsentTests)
+        if (aiConsent) (await client.PutAsJsonAsync("/api/profile/consents/ai", new { version = "test", granted = true })).EnsureSuccessStatusCode();
         return new TestUser(client, token.UserId, token.Username, password, token.Token!);
     }
 }

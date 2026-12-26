@@ -4,6 +4,7 @@ const { test: nodeTest, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const { readFileSync } = require('node:fs');
 const { chromium } = require('playwright');
 
 const PORT = Number(process.env.E2E_PORT ?? 5199); // eigener Port: mehrere Läufe gleichzeitig möglich
@@ -54,13 +55,15 @@ async function newPage({ locale = 'en-US' } = {}) {
 }
 
 const PASSWORD = 'secret-password';
+const CONSENT_VERSION = /CONSENT_VERSION = '([^']+)'/.exec(readFileSync(path.join(__dirname, '..', 'src', 'legal', 'version.ts'), 'utf8'))[1];
 
 /** Registrierung über die UI. Liefert einen Bearer-Token für direkte API-Prüfungen und die Wiederherstellungscodes. */
-async function registerWithCodes(page, username, { onboarding = false } = {}) {
+async function registerWithCodes(page, username, { onboarding = false, aiConsent = true } = {}) {
   await page.goto(BASE);
   await page.click('[data-test=to-register]');
   await page.fill('#auth-user', username);
   await page.fill('#auth-pass', PASSWORD);
+  await page.check('[data-test=auth-consent]');
   await page.click('button[type=submit]');
   // Wiederherstellungscodes werden genau einmal gezeigt und müssen bestätigt werden.
   await page.waitForSelector('[data-test=recovery-codes] li');
@@ -80,6 +83,8 @@ async function registerWithCodes(page, username, { onboarding = false } = {}) {
   assert.equal(await page.evaluate(() => localStorage.getItem('sprintlog_jwt')), null);
   assert.equal(await page.evaluate(() => document.cookie), '', 'session cookies are httpOnly');
   const { token } = await api('POST', '/api/auth/login', null, { username, password: PASSWORD });
+  // Erlaubnis für den KI-Coach: hat einen eigenen Test, sonst wie "auf einem anderen Gerät erteilt"
+  if (aiConsent) await api('PUT', '/api/profile/consents/ai', token, { version: CONSENT_VERSION, granted: true });
   return { token, codes };
 }
 
@@ -694,7 +699,7 @@ test('forgot password: recovery code and e-mail reset link, sessions are httpOnl
 
 test('older app versions with a token in localStorage are moved to a cookie session', async () => {
   const username = `legacytok_${Date.now()}`;
-  const registered = await api('POST', '/api/auth/register', null, { username, password: PASSWORD });
+  const registered = await api('POST', '/api/auth/register', null, { username, password: PASSWORD, healthConsent: CONSENT_VERSION });
   const { page, errors, context } = await newPage();
   await page.goto(BASE);
   await page.evaluate(([token, user]) => {
@@ -3611,3 +3616,81 @@ async function waitFor(fn, timeout = 5000) {
     await new Promise((r) => setTimeout(r, 150));
   }
 }
+
+test('consent: sign-up needs the health tick, the AI coach asks before sending and can be switched off', async () => {
+  const username = `consent_${Date.now()}`;
+  const { page, errors, context } = await newPage();
+  await page.goto(BASE);
+  await page.click('[data-test=to-register]');
+  assert.equal(await page.isChecked('[data-test=auth-consent]'), false);
+  await page.fill('#auth-user', username);
+  await page.fill('#auth-pass', PASSWORD);
+  await page.click('button[type=submit]');
+  await page.waitForSelector('text=Please agree first');
+  await page.click('[data-legal=privacy]');
+  await page.waitForSelector('[data-test=legal] >> text=AI coach (Anthropic)');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-test=legal]', { state: 'detached' });
+
+  const { token } = await registerWithCodes(page, username, { aiConsent: false });
+  assert.equal((await api('GET', '/api/profile/consents', token)).health.version, CONSENT_VERSION);
+  assert.equal(await page.locator('[data-test=consent-health]').count(), 0);
+
+  // Erste Frage: erst fragen, bei "Nein" nichts senden
+  const sent = [];
+  page.on('request', (r) => { if (r.url().includes('/api/ai/ask')) sent.push(r.url()); });
+  await page.click('[data-test=coach-ask]');
+  await page.click('[data-suggestion=today]');
+  await page.click('[data-test=consent-ai-no]');
+  await page.waitForSelector('[data-error=ai_consent]');
+  assert.equal(sent.length, 0);
+  await page.click('[data-test=ai-retry]');
+  await page.click('[data-test=consent-ai-yes]');
+  await page.waitForSelector('[data-role=assistant] >> text=Mock coach');
+  assert.equal(sent.length, 1);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-test=ai-chat]', { state: 'detached' });
+
+  // Widerruf in den Einstellungen
+  await openSettings(page, 'account');
+  assert.equal(await page.isChecked('[data-test=consent-ai-toggle]'), true);
+  await page.uncheck('[data-test=consent-ai-toggle]');
+  await page.waitForFunction(() => !document.querySelector('[data-test=consent-ai-toggle]').checked);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal((await api('GET', '/api/profile/consents', token)).ai, null);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(await page.evaluate(() => window.__cspViolations), []);
+  await context.close();
+});
+
+test('consent: existing accounts are asked once, legal pages open without login even with the service worker', async () => {
+  const username = `oldacc_${Date.now()}`;
+  await api('POST', '/api/auth/register', null, { username, password: PASSWORD });
+  const { page, errors, context } = await newPage();
+  await page.goto(BASE);
+  await page.fill('#auth-user', username);
+  await page.fill('#auth-pass', PASSWORD);
+  await page.click('button[type=submit]');
+  await page.waitForSelector('[data-test=consent-health]');
+  // Kein Zwang: Export und Löschen sind ohne Zustimmung erreichbar
+  await page.click('[data-test=consent-health-other]');
+  await page.waitForSelector('[data-settings-page=data]');
+  await page.click('[data-settings-page=account]');
+  await page.waitForSelector('[data-test=settings-privacy]');
+  await page.waitForSelector('[data-test=delete-account]');
+  await page.click('button[aria-label="Close"]');
+  await page.click('[data-test=consent-health-yes]');
+  await page.waitForSelector('[data-test=consent-health]', { state: 'detached' });
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForSelector('[data-test=start-panel]');
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(await page.locator('[data-test=consent-health]').count(), 0);
+
+  await page.goto(`${BASE}/legal/privacy.de.html`);
+  assert.equal(await page.innerText('h1'), 'Datenschutzerklärung');
+  await page.click('footer >> text=Konto löschen');
+  assert.equal(await page.innerText('h1'), 'Konto löschen');
+  assert.deepEqual(errors, []);
+  await context.close();
+});

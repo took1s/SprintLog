@@ -12,7 +12,7 @@ import type { WorkoutOp } from '@/lib/liveWorkout';
 import { computed, ref, watch } from 'vue';
 import { locale, t } from '../i18n';
 import { exerciseName } from '../i18n/content';
-import { isApiError } from '../lib/api';
+import { ApiError, isApiError } from '../lib/api';
 import { buildAiContext } from '../lib/aiContext';
 import type { Reason } from '../lib/coach';
 import { scheduleFor, type PlanAnswers } from '../lib/planBuilder';
@@ -20,6 +20,7 @@ import { WEEKDAYS, kindOf, hasSchedule } from '../lib/schedule';
 import { readJson, userKeys, writeJson } from '../lib/storage';
 import type { Exercise, TrainingProgram } from '../types';
 import { useAppStore } from './app';
+import { useConsentStore } from './consent';
 import { useGoalsStore } from './goals';
 import { useRoutinesStore, type RoutineDraft } from './routines';
 import { usePlannedStore, type PlannedDraft } from './planned';
@@ -76,12 +77,12 @@ export interface AthleteProfile {
 export const emptyProfile = (): AthleteProfile => ({ position: null, birthYear: null, heightCm: null, weightKg: null, level: null, goals: null, injuries: null, equipment: null, sessionMinutes: null, notes: null });
 export const POSITIONS = ['goalkeeper', 'defender', 'fullback', 'midfielder', 'winger', 'striker'] as const;
 
-export type AiErrorCode = 'ai_disabled' | 'ai_quota' | 'ai_budget' | 'ai_rate' | 'ai_no_credit' | 'ai_key_invalid' | 'ai_model' | 'ai_busy' | 'ai_unavailable' | 'ai_bad_plan' | 'ai_empty' | 'ai_refused' | 'ai_timeout' | 'offline' | 'unknown';
+export type AiErrorCode = 'ai_disabled' | 'ai_quota' | 'ai_budget' | 'ai_rate' | 'ai_no_credit' | 'ai_key_invalid' | 'ai_model' | 'ai_busy' | 'ai_unavailable' | 'ai_bad_plan' | 'ai_empty' | 'ai_refused' | 'ai_timeout' | 'ai_consent' | 'offline' | 'unknown';
 
 const MAX_STORED = 40;
 /** Wie viele frühere Nachrichten als Gesprächsverlauf mitgehen (Kosten vs. Zusammenhang). */
 const HISTORY = 8;
-const CODES: readonly AiErrorCode[] = ['ai_disabled', 'ai_quota', 'ai_budget', 'ai_no_credit', 'ai_key_invalid', 'ai_model', 'ai_busy', 'ai_unavailable', 'ai_bad_plan', 'ai_empty', 'ai_refused', 'ai_timeout'];
+const CODES: readonly AiErrorCode[] = ['ai_disabled', 'ai_quota', 'ai_budget', 'ai_no_credit', 'ai_key_invalid', 'ai_model', 'ai_busy', 'ai_unavailable', 'ai_bad_plan', 'ai_empty', 'ai_refused', 'ai_timeout', 'ai_consent'];
 const DEFAULT_COSTS = { quick: 1, deep: 4, plan: 6, analysis: 6 } as const;
 
 function errorCode(e: unknown): AiErrorCode {
@@ -174,14 +175,19 @@ export const useAiStore = defineStore('ai', () => {
    * KI-Anfrage mit automatischer Wiederholung bei Netzwerkfehlern. Doppelte Ausführung ist unkritisch (keine Daten werden
    * geändert, höchstens eine Einheit des Tageskontingents). Erfolg setzt den Sync-Status wieder auf online.
    */
-  async function aiPost<T>(path: string, body: unknown): Promise<T> {
+  async function aiPost<T>(path: string, body: unknown, { silent = false } = {}): Promise<T> {
     const api = app.api(); // einmal: eine Wiederholung darf nicht an ein anderes Konto gehen
+    const consent = useConsentStore();
+    const user = app.user?.userId;
+    // Einzige Stelle, an der etwas zur KI geht: ohne Einwilligung bleibt alles auf unserem Server
+    if (!(await consent.ensureAi({ silent })) || user !== app.user?.userId) throw new ApiError(403, 'ai_consent');
     for (let attempt = 0; ; attempt++) {
       try {
         const res = await api.post<T>(path, body);
         app.online = navigator.onLine !== false; // wie markOnline(): echter Netzverlust hat Vorrang
         return res;
       } catch (e) {
+        if (isApiError(e) && e.message.startsWith('ai_consent')) consent.aiRejected();
         if (!(isApiError(e) && e.isNetwork) || attempt >= RETRY_DELAYS.length || !deviceOnline.value) throw e;
         await sleep(RETRY_DELAYS[attempt]);
       }
@@ -351,7 +357,7 @@ export const useAiStore = defineStore('ai', () => {
     if (silent && left('quick') < 1) return false;
     translating.value = id;
     try {
-      const res = await aiPost<{ program: TrainingProgram; remaining: number }>(`/api/ai/translate-program/${id}`, { requestId: newRequestId() });
+      const res = await aiPost<{ program: TrainingProgram; remaining: number }>(`/api/ai/translate-program/${id}`, { requestId: newRequestId() }, { silent });
       setRemaining(res.remaining);
       await app.loadPrograms();
       if (!silent) ui.toast(t('plan.translated'), 'success');
