@@ -3358,7 +3358,21 @@ test('swipe between the four tabs: neighbours only, not on inner pages, chips, t
   await swipe(60, 330, 250);
   await at(0, 'nothing before the first tab');
   for (const n of [1, 2, 3, 3]) { await swipe(330, 60, 250); await at(n, 'next'); }
-  assert.equal(await tp.evaluate(() => document.documentElement.dataset.slide), undefined, 'the transition is over');
+  // Mitten im Ziehen: beide Seiten nebeneinander, der Finger liegt noch, danach zurückgelegt = bleiben
+  await tp.evaluate(() => window.scrollTo(0, 200));
+  const y0 = await tp.evaluate(() => scrollY);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 60, y: 250 }] });
+  for (const x of [80, 120, 160, 200, 208]) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 250 }] }); await tp.waitForTimeout(20); }
+  const mid = await tp.evaluate(() => [...document.querySelectorAll('[data-pane]')].map((e) => [e.dataset.pane, Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().top)]));
+  assert.deepEqual(mid.map((x) => x[0]), ['Data', 'Plan']);
+  assert.equal(mid[0][1] - mid[1][1], 390, 'side by side');
+  assert.equal(mid[1][2] - mid[0][2], y0, 'the neighbour starts at its top');
+  assert.equal(await tp.evaluate(() => document.documentElement.scrollWidth), 390, 'nothing sticks out');
+  for (const x of [160, 100, 80]) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 250 }] }); await tp.waitForTimeout(20); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await tp.waitForTimeout(1200);
+  await at(3, 'put back');
+  assert.deepEqual(await tp.evaluate(() => [scrollY, document.querySelectorAll('[data-pane]').length, 'dragging' in document.documentElement.dataset]), [y0, 1, false]);
   await tp.waitForSelector('[data-test=data-tiles]');
   for (const n of [2, 1, 0]) { await swipe(60, 330, 250); await at(n, 'back'); }
   await swipe(300, 240, 300, 600);
