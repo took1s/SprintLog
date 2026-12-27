@@ -200,7 +200,7 @@ Statt der Mock-API kann auch die echte API laufen (`dotnet run`, ebenfalls Port 
 | `JWT_SECRET` | ja | Signierschlüssel, mindestens 32 Byte |
 | `Database__MigrateOnStartup` | nein | `true` = Migrationen beim Start anwenden (Standard: `false`) |
 | `Swagger__Enabled` | nein | Swagger auch außerhalb von Development anzeigen |
-| `RateLimiting__AuthPermitLimit` | nein | Login-/Registrierungsversuche pro Minute und IP (Standard: 10) |
+| `RateLimiting__AuthPermitLimit` | nein | Login-/Registrierungsversuche pro Minute und IP (Standard: 10); auf Render zählt `CF-Connecting-IP` |
 | `BREVO_API_KEY` | nein | API-Key von [Brevo](https://www.brevo.com) für E-Mails (Passwort-Reset). Ohne Key: nur Wiederherstellungscodes |
 | `Email__From` | mit Brevo | Absenderadresse (in Brevo als Sender bestätigt) |
 | `Email__FromName` | nein | Absendername (Standard: SprintLog) |
