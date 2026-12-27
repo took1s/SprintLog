@@ -3256,7 +3256,7 @@ test('look: four modes in the settings colour the whole app, the picture is only
   // Ohne Netz: das Bild kommt aus dem Vorrat, auch das des anderen Modus
   await page.evaluate(() => navigator.serviceWorker.ready);
   const stored = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat().filter((u) => u.endsWith('.webp')));
-  assert.deepEqual(stored.map((u) => u.match(/\w+-(?:day|night)/)[0]).sort(), ['coach', 'core', 'data', 'field', 'general', 'home', 'legs', 'plan', 'press', 'pull'].flatMap((n) => [`${n}-day`, `${n}-night`]));
+  assert.deepEqual(stored.map((u) => u.match(/\w+-(?:day|night)/)[0]).sort(), ['coach', 'core', 'data', 'field', 'general', 'home', 'legs', 'login', 'plan', 'press', 'pull'].flatMap((n) => [`${n}-day`, `${n}-night`]));
   assert.deepEqual(errors, []);
   assert.deepEqual(await page.evaluate(() => window.__cspViolations), []);
   await context.close();
@@ -3283,7 +3283,7 @@ test('update: an unchanged picture comes from the old version\'s cache, a broken
     for (const r of await cache.keys()) if (r.url.endsWith('.webp')) { const x = await cache.match(r); out[r.url.match(/\w+-(?:day|night)/)[0]] = [x.headers.get('content-type'), (await x.blob()).size]; }
     return out;
   });
-  assert.equal(Object.keys(got).length, 20);
+  assert.equal(Object.keys(got).length, 22);
   for (const [name, [type, size]] of Object.entries(got)) {
     if (name.endsWith('night')) assert.deepEqual([type, size], ['image/webp', 4], `${name}: kept, not downloaded again`);
     else assert.ok(type === 'image/webp' && size > 10000, `${name}: the broken entry was replaced`);
@@ -3317,6 +3317,43 @@ test('home screen app on iOS 26: header text, settings, first questions and mess
   await page.waitForTimeout(400);
   assert.ok(await middle('.settings-panel .app-header-row button') >= 44, 'settings');
   assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.toast-stack')).top)) >= NOTCH + 36, 'messages');
+  await context.close();
+});
+
+test('sign-in screen: photo above, the whole form fits without scrolling, header readable on the photo (ru, de, day and night)', async () => {
+  const { page, errors, context } = await newPage();
+  const lab = await (await browser.newContext()).newPage();
+  const cdp = await context.newCDPSession(page);
+  const bad = [];
+  for (const [w, h, top] of [[393, 852, 59], [375, 812, 50], [360, 640, 0]]) {
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom: top ? 34 : 0 } });
+    await page.setViewportSize({ width: w, height: h });
+    for (const [theme, scheme, lang] of [['sky', 'light', 'de'], ['sky', 'dark', 'ru'], ['redmoon', 'dark', 'ru']]) {
+      await page.goto(BASE);
+      await page.evaluate(([t, s, l]) => { localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: t, scheme: s, v: 3 })); localStorage.setItem('sprintlog:locale', l); }, [theme, scheme, lang]);
+      await page.reload();
+      await page.waitForSelector('#auth-user');
+      const what = `${w}x${h} ${theme} ${scheme}`;
+      const m = await page.evaluate(() => {
+        const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+        return { wide: document.documentElement.scrollWidth - innerWidth, button: box('button[type=submit]').bottom, photo: box('.login-sheet').top, left: box('[data-test=login-picture]').left, right: box('[data-test=login-picture]').right };
+      });
+      if (m.wide > 0 || m.left !== 0 || m.right !== w) bad.push(`${what}: photo ${m.left}-${m.right}, ${m.wide}px too wide`);
+      if (m.button > h) bad.push(`${what}: button ends at ${m.button}`);
+      if (m.photo < 230) bad.push(`${what}: photo only ${m.photo}px`);
+      const head = page.locator('.login-head > *');
+      for (const i of [0, 1]) {
+        const el = head.nth(i);
+        const clip = await el.boundingBox();
+        const color = await el.evaluate((e) => { const c = getComputedStyle(e).color; e.style.visibility = 'hidden'; return c; });
+        const png = (await page.screenshot({ clip })).toString('base64');
+        const c = await lab.evaluate(minContrast, [png, color]);
+        if (c < 4.5) bad.push(`${what}: header ${i} ${c.toFixed(2)}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+  assert.deepEqual(errors, []);
   await context.close();
 });
 

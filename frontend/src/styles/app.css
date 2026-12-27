@@ -643,6 +643,26 @@
 /* «Данные»: Stoppuhr auf der Laufbahn */
 .page-pic[data-picture='data'] { --pic: url('../assets/pictures/data-night.webp'); --pic-at: center 30%; --pic-light: 1.7; --pic-height: 1.22; }
 [data-scheme='light'] .page-pic[data-picture='data'] { --pic: url('../assets/pictures/data-day.webp'); }
+/* Anmeldung (AuthView): Tunnel zum Spielfeld. Ball und Hantel enden bei 78 % der Bildhöhe und stehen immer knapp über dem Blatt */
+.login { display: flex; min-height: 100vh; flex-direction: column; margin: calc(-1 * env(safe-area-inset-top)) calc(50% - 50vw) 0; }
+@supports (height: 1dvh) { .login { min-height: 100dvh; } }
+.login-top { position: relative; min-height: 15rem; flex: 1; isolation: isolate; }
+.page-pic.is-login { inset: 0 0 -28px; width: auto; height: auto; margin: 0; -webkit-mask-image: none; mask-image: none; }
+.page-pic[data-picture='login'] { --pic: url('../assets/pictures/login-night.webp'); --pic-at: center bottom -19vw; --pic-size: 100% auto; --pic-light: 1.15; }
+[data-scheme='light'] .page-pic[data-picture='login'] { --pic: url('../assets/pictures/login-day.webp'); }
+/* Die Decke ist in beiden Bildern dunkel: Kopf immer hell, mit Schleier dahinter */
+.login-head { position: relative; display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + var(--edge) + 0.5rem) 0.75rem 3rem 1rem; color: rgb(var(--c-on-pic)); background: linear-gradient(rgb(var(--c-veil) / 0.66) calc(100% - 3rem), transparent); }
+.login-lang { display: flex; height: 2.75rem; min-width: 2.5rem; align-items: center; justify-content: center; border-radius: var(--r-pill); font-size: 14px; font-weight: 600; text-transform: uppercase; opacity: 0.9; }
+.login-lang[aria-pressed='true'] { font-weight: 800; opacity: 1; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.login-sheet { position: relative; border-radius: 28px 28px 0 0; padding: 1.5rem 1rem calc(env(safe-area-inset-bottom) + 1rem); background: rgb(var(--c-sheet)); }
+/* Tablet quer und Computer: Foto links, Formular rechts */
+.login-facts { display: none; }
+@media (min-width: 1024px) {
+  .login { flex-direction: row; }
+  .page-pic.is-login { --pic-at: center 60%; --pic-size: cover; bottom: 0; }
+  .login-facts { position: absolute; inset: auto 0 0; display: grid; gap: 0.5rem; padding: 4rem 2rem 2rem; font-size: 16px; color: rgb(var(--c-on-pic)); background: linear-gradient(transparent, rgb(var(--c-veil) / 0.8) 50%); }
+  .login-sheet { display: flex; width: 32rem; align-items: center; border-radius: 0; padding: 2rem; }
+}
 /* Erste Fragen und leerer Chat: der Trainer steht im freien Platz darüber. Unter 6rem Höhe kein Bild */
 .coach-space { position: relative; min-height: 0; flex: 1 1 0; container-type: size; }
 .page-pic.is-coach { top: calc(-1 * var(--coach-top, 0rem)); left: calc(-1 * var(--coach-side, 1rem)); z-index: 0; width: auto; right: calc(-1 * var(--coach-side, 1rem)); bottom: -1.5rem; height: auto; margin: 0; background: none; -webkit-mask-image: linear-gradient(transparent, black 12%, black 62%, transparent 96%); mask-image: linear-gradient(transparent, black 12%, black 62%, transparent 96%); }
@@ -659,7 +679,7 @@
 .ai-ask:focus-visible { outline: 2px solid rgb(var(--accent-ring)); outline-offset: 2px; }
 html[data-keyboard] .coach-space { display: none; }
 /* «Тренировка»: Bild nach dem Schwerpunkt der Einheit (lib/picture.ts) */
-.page-pic:not([data-picture='home'], [data-picture='plan'], [data-picture='data'], [data-picture='coach']) { --pic-at: center 72%; --pic-light: 2.3; --pic-height: 1.2; }
+.page-pic:not([data-picture='home'], [data-picture='plan'], [data-picture='data'], [data-picture='coach'], [data-picture='login']) { --pic-at: center 72%; --pic-light: 2.3; --pic-height: 1.2; }
 .page-pic[data-picture='press'] { --pic: url('../assets/pictures/press-night.webp'); }
 .page-pic[data-picture='pull'] { --pic: url('../assets/pictures/pull-night.webp'); }
 .page-pic[data-picture='legs'] { --pic: url('../assets/pictures/legs-night.webp'); }
@@ -682,7 +702,7 @@ html[data-keyboard] .coach-space { display: none; }
 [data-scheme='light'] .page-pic[data-picture='core'] { --pic: url('../assets/pictures/core-day.webp'); }
 [data-scheme='light'] .page-pic[data-picture='field'] { --pic: url('../assets/pictures/field-day.webp'); }
 [data-scheme='light'] .page-pic[data-picture='general'] { --pic: url('../assets/pictures/general-day.webp'); }
-[data-scheme='light'] .page-pic:not([data-picture='home'], [data-picture='plan'], [data-picture='data'], [data-picture='coach'])::before { filter: brightness(1.3); }
+[data-scheme='light'] .page-pic:not([data-picture='home'], [data-picture='plan'], [data-picture='data'], [data-picture='coach'], [data-picture='login'])::before { filter: brightness(1.3); }
 [data-scheme='light'] .page-pic[data-picture='field']::before { filter: brightness(1.1); }
 
 /* ---------- «Тренировка» vor dem Start: TrainingStart.vue ---------- */
