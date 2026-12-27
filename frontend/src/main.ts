@@ -15,11 +15,13 @@ import { ensureLocale, locale } from './i18n';
 import App from './App.vue';
 import { useAppStore } from './stores/app';
 import { initMonitoring } from './lib/monitoring';
+import { initEdgeBlur } from './lib/edgeBlur';
 import { initScrollLock } from './lib/scrollLock';
 import { initAndroidBack } from './lib/androidBack';
 
 // Theme vor dem ersten Rendern setzen (kein Aufflackern).
 initAppearance();
+initEdgeBlur();
 initScrollLock();
 initAndroidBack();
 
