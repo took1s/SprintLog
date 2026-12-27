@@ -64,7 +64,7 @@ export interface Api {
   put<T = unknown>(path: string, body?: unknown): Promise<T>;
   patch<T = unknown>(path: string, body?: unknown): Promise<T>;
   del<T = unknown>(path: string, body?: unknown): Promise<T>;
-  /** Access-Token per Refresh-Cookie erneuern (Rotation). false = Sitzung ungültig; wirft ApiError(0) ohne Verbindung, ApiError(503) bei anhaltendem Rotations-Konflikt. */
+  /** Access-Token per Refresh-Cookie erneuern (Rotation). false = Sitzung ungültig; wirft ApiError(0) ohne Verbindung, sonst einen ApiError mit isRetryable (Server wacht auf, Rotations-Konflikt). */
   refreshSession(): Promise<boolean>;
 }
 
@@ -200,13 +200,23 @@ export function createRefreshingApi(send: Send, read: Read, { onUnauthorized, ge
   // Mehrere gleichzeitige 401 lösen genau einen Refresh aus.
   let refreshing: Promise<boolean> | null = null;
 
+  /**
+   * Nur 401 heißt «Sitzung abgelaufen». Wacht der Server gerade auf, antwortet das Gateway davor mit 429 oder 502/503 -
+   * das darf niemanden abmelden (dabei verschwände auch der Verlauf vom Gerät).
+   */
+  function renewed(response: Response): boolean {
+    if (response.ok) return true;
+    if (response.status === 401) return false;
+    throw new ApiError(response.status >= 500 || response.status === 429 ? response.status : 503, t('common.noConnection'));
+  }
+
   async function refreshOnce(): Promise<boolean> {
     if (native) {
       // App: Refresh-Token aus dem App-Speicher im Body schicken, neue Tokens aus der Antwort übernehmen.
       if (!native.refreshToken) return false;
       const response = await send('POST', '/api/auth/refresh', { refreshToken: native.refreshToken });
       await captureTokens(native, response);
-      return response.ok;
+      return renewed(response);
     }
     const legacy = getLegacyToken?.();
     const headers: Record<string, string> = legacy ? { Authorization: `Bearer ${legacy}` } : {};
@@ -220,7 +230,7 @@ export function createRefreshingApi(send: Send, read: Read, { onUnauthorized, ge
     // Immer noch 409: Die Sitzung ist NICHT abgelaufen - nicht abmelden, sondern später erneut versuchen.
     if (response.status === 409) throw new ApiError(503, t('common.sessionBusy'));
     if (response.ok && legacy) onLegacyTokenUsed?.();
-    return response.ok;
+    return renewed(response);
   }
 
   function refresh(): Promise<boolean> {
