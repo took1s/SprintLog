@@ -3291,6 +3291,35 @@ test('update: an unchanged picture comes from the old version\'s cache, a broken
   await context.close();
 });
 
+test('home screen app on iOS 26: header text, settings, first questions and messages stand below the blur of the system', async () => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true, locale: 'en-US' });
+  await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  const NOTCH = 50;
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: NOTCH, bottom: 34 } });
+  await registerWithCodes(page, `edge_${Date.now()}`, { onboarding: true });
+  const middle = async (sel) => { const b = await page.locator(sel).first().boundingBox(); return Math.round(b.y + b.height / 2) - NOTCH; };
+  await page.waitForSelector('[data-test=onboarding-skip]');
+  await page.waitForTimeout(400);
+  assert.ok(await middle('[data-test=onboarding-skip]') >= 40, 'first questions');
+  await page.click('[data-test=onboarding-skip]');
+  await page.click('[data-test=tour-finish]');
+  for (const i of [0, 1, 2, 3]) {
+    await page.locator('[data-test=main-tabs] [role=tab]').nth(i).tap();
+    await page.waitForTimeout(150);
+    for (const sel of ['[data-test=app-title]', '.app-header .header-btn']) assert.ok(await middle(sel) >= 44, `tab ${i}: ${sel} ${await middle(sel)}`);
+    const gap = await page.evaluate(() => document.querySelector('main :is(h1, h2, h3, .pic-text)').getBoundingClientRect().top - document.querySelector('.app-header').getBoundingClientRect().bottom);
+    assert.ok(gap >= 24, `tab ${i}: first text ${gap}px below the header`);
+  }
+  await page.locator('.app-header .header-btn').last().tap();
+  await page.waitForSelector('.settings-panel');
+  await page.waitForTimeout(400);
+  assert.ok(await middle('.settings-panel .app-header-row button') >= 44, 'settings');
+  assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.toast-stack')).top)) >= NOTCH + 36, 'messages');
+  await context.close();
+});
+
 test('coach picture: first questions and empty chat only, the chat says an AI answers, controls stay readable', async () => {
   const { page, errors, context } = await newPage();
   const lab = await (await browser.newContext()).newPage();
@@ -3327,6 +3356,12 @@ test('coach picture: first questions and empty chat only, the chat says an AI an
   await page.waitForSelector('[data-test=ai-chat]');
   assert.match(await page.innerText('[data-test=ai-empty]'), /An AI answers here, not a person/);
   await page.waitForFunction(() => document.querySelector('[data-test=coach-picture]')?.getBoundingClientRect().height > 150);
+  // Das Bild schließt an den Kopf des Fensters an, und beim ausführlichen Modus (mehr Text unten) bleibt es stehen
+  const starts = () => page.evaluate(() => Math.round(document.querySelector('[data-test=coach-picture]').getBoundingClientRect().top - document.querySelector('[data-test=ai-chat] header').getBoundingClientRect().bottom));
+  assert.equal(await starts(), 0);
+  await page.click('[data-test=ai-mode-deep]');
+  assert.ok(await picture.isVisible(), 'picture stays in the detailed mode');
+  assert.equal(await starts(), 0);
   // Tastatur offen (lib/scrollLock setzt das Merkmal) oder kein Platz: kein Bild, alle Fragen bleiben erreichbar
   await page.evaluate(() => { document.documentElement.dataset.keyboard = ''; });
   assert.equal(await picture.isVisible(), false);

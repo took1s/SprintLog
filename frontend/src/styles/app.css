@@ -14,7 +14,7 @@
 @layer base {
   /* Rahmen: Kopf 52px und Tab-Leiste 56px stehen fest, der Inhalt läuft darunter durch. Über dem Home-Indikator reicht etwas weniger als die volle Sicherheitszone. */
   :root {
-    --header-h: 3.25rem; --tabbar-h: 3.5rem; --tabbar-bottom: max(0px, calc(env(safe-area-inset-bottom) - 12px)); --tabbar-space: calc(var(--tabbar-bottom) + var(--tabbar-h) + 0.5rem);
+    --edge: 0rem; --header-h: calc(3.25rem + var(--edge)); --tabbar-h: 3.5rem; --tabbar-bottom: max(0px, calc(env(safe-area-inset-bottom) - 12px)); --tabbar-space: calc(var(--tabbar-bottom) + var(--tabbar-h) + 0.5rem);
     scroll-padding: calc(env(safe-area-inset-top) + var(--header-h) + 0.75rem) 0 var(--tabbar-space);
   }
 
@@ -25,6 +25,8 @@
      (WebKit 301108). Ein offenes Fenster hält den Body fest (lib/scrollLock), die Seite wird kurz - und unter jedem Fenster blieb ein leerer
      Streifen in Höhe der Statusleiste. min(): ohne Statusleiste im Bild (Android) kommt nichts dazu. */
   @media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); } }
+  /* iOS 26 verwischt den oberen Rand (lib/edgeBlur.ts): Text und Symbole der Kopfleisten stehen darum 20px tiefer */
+  html[data-edge-blur] { --edge: 1.25rem; }
 
   /* Datum und Uhrzeit: iOS zeichnet sie als eigene Taste, rechnet den Innenabstand auf die volle Breite drauf und zentriert den Wert.
      Das Feld ragte rechts hinaus und das ganze Fenster ließ sich seitlich schieben. Die Auswahl von iOS öffnet sich weiterhin. */
@@ -217,7 +219,7 @@
   [data-scheme='light'] .app-header.is-over { background: rgb(var(--c-glass) / 0.6); }
   .app-header::before { content: ''; position: absolute; inset: 0 0 auto; height: calc(env(safe-area-inset-top) * 1.3); pointer-events: none; opacity: 0; background: linear-gradient(rgb(var(--c-status)) 48%, transparent); }
   @media (display-mode: standalone) { [data-scheme='light'] .app-header::before { opacity: 1; } }
-  .app-header-row { @apply relative mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 sm:px-8; height: var(--header-h); }
+  .app-header-row { @apply relative mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 sm:px-8; height: var(--header-h); padding-top: var(--edge); }
   .app-title { min-width: 0; overflow: hidden; padding: 0.1em 0; /* Unterlängen ("Training") nicht abschneiden */ text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 700; line-height: 1.2; color: rgb(var(--c-fg)); transition: transform 0.2s var(--ease-out); }
   .app-title::first-letter { text-transform: uppercase; }
   .header-btn {
@@ -620,7 +622,7 @@
 }
 :is([data-theme='sky'], [data-theme='redmoon']) .data-top { --pic-need: 26rem; --pic-min: 9rem; --pic-max: calc(env(safe-area-inset-top) + 14.25rem); }
 :is([data-theme='sky'], [data-theme='redmoon']) .plan-top { --pic-need: 25.75rem; --pic-min: 9rem; --pic-max: calc(env(safe-area-inset-top) + 14.75rem); }
-:is([data-theme='sky'], [data-theme='redmoon']) .training-top { --pic-need: 29.25rem; --pic-min: 9rem; --pic-max: max(22rem, min(86vw, 28rem)); }
+:is([data-theme='sky'], [data-theme='redmoon']) .training-top { --pic-need: 28.5rem; --pic-min: 9rem; --pic-max: max(22rem, min(86vw, 28rem)); }
 :is([data-theme='sky'], [data-theme='redmoon']) .pic-top::before { background: rgb(var(--c-bg)); }
 .page-pic {
   --pic-at: center bottom; --pic-size: cover; --pic-from: 56%; --pic-to: 92%; --pic-light: 1.08; --pic-height: 1.3;
@@ -641,12 +643,15 @@
 /* «Данные»: Stoppuhr auf der Laufbahn */
 .page-pic[data-picture='data'] { --pic: url('../assets/pictures/data-night.webp'); --pic-at: center 30%; --pic-light: 1.7; --pic-height: 1.22; }
 [data-scheme='light'] .page-pic[data-picture='data'] { --pic: url('../assets/pictures/data-day.webp'); }
-/* Erste Fragen und leerer Chat: der Trainer steht im freien Platz darüber. Unter 9rem Höhe kein Bild */
+/* Erste Fragen und leerer Chat: der Trainer steht im freien Platz darüber. Unter 6rem Höhe kein Bild */
 .coach-space { position: relative; min-height: 0; flex: 1 1 0; container-type: size; }
 .page-pic.is-coach { top: calc(-1 * var(--coach-top, 0rem)); left: calc(-1 * var(--coach-side, 1rem)); z-index: 0; width: auto; right: calc(-1 * var(--coach-side, 1rem)); bottom: -1.5rem; height: auto; margin: 0; background: none; -webkit-mask-image: linear-gradient(transparent, black 12%, black 62%, transparent 96%); mask-image: linear-gradient(transparent, black 12%, black 62%, transparent 96%); }
 .page-pic[data-picture='coach'] { --pic: url('../assets/pictures/coach-night.webp'); --pic-at: center 56%; --pic-light: 1.75; }
 [data-scheme='light'] .page-pic[data-picture='coach'] { --pic: url('../assets/pictures/coach-day.webp'); }
-@container (max-height: 9rem) { .page-pic.is-coach { display: none; } }
+/* Leerer Chat: das Bild beginnt direkt unter dem Kopf des Fensters und zeigt den Trainer vom Kopf an, wie niedrig der Platz auch ist */
+[data-test='ai-messages'] .page-pic.is-coach { top: -1rem; -webkit-mask-image: linear-gradient(black 60%, transparent 96%); mask-image: linear-gradient(black 60%, transparent 96%); }
+@container (max-height: 17rem) { [data-test='ai-messages'] .page-pic.is-coach { --pic-at: center -34cqw; } }
+@container (max-height: 6rem) { .page-pic.is-coach { display: none; } }
 /* Fragen im leeren Chat: eine Reihe zum Wischen, damit darüber Platz bleibt */
 .ai-asks { display: flex; gap: 8px; margin: 0 -1rem; overflow-x: auto; padding: 2px 1rem; }
 .ai-ask { width: 12.5rem; min-height: 3.75rem; flex-shrink: 0; border-radius: var(--r-md); padding: 0.5rem 0.875rem; text-align: left; font-size: 15px; font-weight: 600; line-height: 1.3; color: rgb(var(--c-fg)); background: rgb(var(--c-fg) / 0.07); }
@@ -658,7 +663,7 @@ html[data-keyboard] .coach-space { display: none; }
 .page-pic[data-picture='press'] { --pic: url('../assets/pictures/press-night.webp'); }
 .page-pic[data-picture='pull'] { --pic: url('../assets/pictures/pull-night.webp'); }
 .page-pic[data-picture='legs'] { --pic: url('../assets/pictures/legs-night.webp'); }
-.page-pic[data-picture='core'] { --pic: url('../assets/pictures/core-night.webp'); --pic-at: center 80%; --pic-size: 130%; --pic-light: 2.5; }
+.page-pic[data-picture='core'] { --pic: url('../assets/pictures/core-night.webp'); --pic-at: center 74%; --pic-size: 130%; --pic-light: 2.5; }
 .page-pic[data-picture='field'] { --pic: url('../assets/pictures/field-night.webp'); --pic-at: center 44%; --pic-size: 135%; --pic-light: 1.5; }
 .page-pic[data-picture='general'] { --pic: url('../assets/pictures/general-night.webp'); }
 .page-pic:is([data-picture='press'], [data-picture='legs']) { --pic-at: center 62%; }
@@ -720,7 +725,7 @@ html[data-keyboard] .coach-space { display: none; }
 .onboarding.has-pic .onboarding-option:not(.is-day) { min-height: 3.5rem; border-width: 0 0 1px; border-radius: 0; background: none; padding: 0.625rem 0; }
 .onboarding.has-pic .onboarding-option.is-on:not(.is-day)::after { content: ''; width: 0.5rem; height: 0.875rem; flex-shrink: 0; margin: 0 0.375rem 0.25rem auto; border: solid rgb(var(--c-accent-text)); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 /* Der Himmel reicht bis zum oberen Rand, unter «Überspringen» und den Fortschritt */
-.onboarding { --coach-top: calc(max(1rem, env(safe-area-inset-top)) + 3.5rem); }
+.onboarding { --coach-top: calc(max(1rem, env(safe-area-inset-top)) + var(--edge) + 3.5rem); }
 .onboarding .page-pic.is-coach { -webkit-mask-image: linear-gradient(black 66%, transparent 96%); mask-image: linear-gradient(black 66%, transparent 96%); }
 /* Schleier in der Grundfarbe: «Zurück», «Überspringen» und Fortschritt bleiben auch vor der Tribüne lesbar */
 .onboarding .coach-space::before { content: ''; position: absolute; z-index: 1; top: calc(-1 * var(--coach-top)); left: -1rem; right: -1rem; height: calc(var(--coach-top) + 2rem); background: linear-gradient(rgb(var(--c-bg) / 0.82) 55%, transparent); }
@@ -1210,6 +1215,8 @@ input[type="number"] { -moz-appearance: textfield; }
 
 .slide-up-enter-active, .slide-up-leave-active { transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s; }
 .slide-up-enter-from, .slide-up-leave-to { transform: translateY(30px) scale(0.98); opacity: 0; }
+/* Unter Uhr und Kamera-Aussparung, sonst verdeckt die Statusleiste die Meldung */
+.toast-stack { top: calc(env(safe-area-inset-top) + var(--edge) + 1rem); }
 .toast-enter-active, .toast-leave-active { transition: all 0.25s ease; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(-12px); }
 .swap-enter-active, .swap-leave-active { transition: opacity 0.18s ease, transform 0.18s ease; }
@@ -1436,7 +1443,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .settings-overlay { position: fixed; inset: 0; z-index: 40; display: flex; justify-content: center; background: rgb(var(--c-bg) / 0.8); }
 .settings-panel { position: relative; display: flex; width: 100%; height: 100%; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; background: rgb(var(--c-bg)); }
 .settings-panel > .app-header { position: sticky; z-index: 10; flex-shrink: 0; }
-.settings-panel .app-header-row { padding: 0 1rem; }
+.settings-panel .app-header-row { padding: var(--edge) 1rem 0; }
 .settings-body { --side: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right)); display: flex; min-height: 0; flex: 1 0 auto; margin: 0; flex-direction: column; padding: 1.5rem var(--side) 0; }
 .settings-body > :is(.frame-top, .frame-sheet)::before { left: calc(-1 * var(--side)); right: calc(-1 * var(--side)); width: auto; margin-left: 0; }
 .settings-body > .frame-sheet { display: flex; flex-direction: column; padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem); }
