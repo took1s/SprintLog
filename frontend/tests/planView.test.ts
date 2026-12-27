@@ -87,8 +87,14 @@ describe('PlanView', () => {
     await nextTick();
     expect(w.get('[data-test=plan-page]').attributes('data-page')).toBe('wellness');
     w.unmount();
+    // Bitte kam, bevor der Bereich offen war (Tipp auf «Главная», Erinnerung)
+    app.openCheckIn();
     const again = mount(PlanView);
     expect(again.find('[data-test=wellness-card]').exists()).toBe(true);
+    again.unmount();
+    // Ohne neue Bitte (Wisch zum Plan): die Woche, auch wenn die Eingabe nie abgebrochen wurde
+    expect(app.checkIn.open).toBe(true);
+    expect(mount(PlanView).find('[data-test=plan-page]').exists()).toBe(false);
   });
 
   test('switching the plan leads back to the week', async () => {

@@ -2576,6 +2576,8 @@ export const useAppStore = defineStore('app', () => {
   // Tägliches Befinden (Wellness) - lokal zuerst, dann PUT pro Tag
   // =====================================================================
   const wellness = ref<WellnessEntry[]>([]);
+  /** «Zeig den Check-in jetzt» - einmalige Bitte an den Plan-Bereich, der sie abholt. `open` allein bleibt stehen, wenn man die Seite ohne «Abbrechen» verlässt. */
+  const checkInAsked = ref(false);
   const checkIn = ref({ open: false, date: localDay(), sleep: null as number | null, energy: null as number | null, soreness: null as number | null, mood: null as number | null, sleepHours: null as number | null, note: '', busy: false });
   const todayWellness = computed(() => wellness.value.find((w) => w.date === localDay(clockDate.value)) ?? null);
   /** Wert, Einstufung gegen die eigene Norm und Gründe (lib/readiness.ts). */
@@ -2643,6 +2645,7 @@ export const useAppStore = defineStore('app', () => {
     const day = date > localDay(clockDate.value) ? localDay(clockDate.value) : date;
     const entry = wellness.value.find((w) => w.date === day) ?? null;
     const watchSleep = athleteStore.daily.find((d) => d.day === day)?.sleepMinutes;
+    checkInAsked.value = true;
     checkIn.value = {
       open: true, date: day, busy: false,
       // Neuer Tag: nichts vorbelegt - eine nicht angefasste Anfrage soll nicht als "mittel" zählen
@@ -3367,7 +3370,7 @@ export const useAppStore = defineStore('app', () => {
     isAuthenticated, keys, exercisesById, allWorkouts, records, prInfo, usage, clockDate,
     calendarFocus, openCalendarDay, activeProgram, otherPrograms, programInfo, nextPlanKicker, loadInfo, loadZone, planTargets, planProgress, exerciseGroups,
     planWeek, isDeloadNow, currentPrescription, templateFilter, filteredTemplates,
-    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, matchLoggedToday, setWorkoutHealth, logWatchSession, wellness, nights, checkIn, todayWellness, readinessInfo, readinessToday, readinessWeek, readinessDays, readinessHint, checkInReady,
+    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, matchLoggedToday, setWorkoutHealth, logWatchSession, wellness, nights, checkIn, checkInAsked, todayWellness, readinessInfo, readinessToday, readinessWeek, readinessDays, readinessHint, checkInReady,
     loadWellness, pushPendingWellness, openCheckIn, setWellnessValue, saveCheckIn, checkInDays, missedYesterday, progressInPlan,
     pendingCount, unsentCount, shownUnsent, failedCount, syncState, syncAll, storing,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,

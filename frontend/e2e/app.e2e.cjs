@@ -3398,6 +3398,21 @@ test('swipe between the four tabs: neighbours only, not on inner pages, chips, t
   await tp.waitForSelector('[data-test=plan-week]');
   await at(2, 'back to the week, not to the tab before');
 
+  // Check-in geöffnet und ohne «Abbrechen» verlassen: der nächste Wisch zum Plan zeigt die Woche, nicht wieder die Eingabe
+  await tp.tap('[data-plan-row=wellness]');
+  await tp.tap('[data-test=check-in]');
+  await tp.tap('[data-wellness=sleep-4]');
+  await swipe(60, 330, 500);
+  await tp.waitForSelector('[data-test=plan-week]');
+  await swipe(60, 330, 250);
+  await swipe(330, 60, 250);
+  await at(2, 'on the plan again');
+  assert.equal(await tp.locator('[data-page=wellness]').count(), 0, 'the check-in does not open by itself');
+  // Angefangene Antworten sind noch da
+  await tp.tap('[data-plan-row=wellness]');
+  assert.equal(await tp.getAttribute('[data-wellness=sleep-4]', 'aria-checked'), 'true');
+  await swipe(60, 330, 500);
+
   await tab(1);
   await tp.tap('[data-test=open-catalog]');
   await tp.waitForSelector('[data-test=catalog-back]');
