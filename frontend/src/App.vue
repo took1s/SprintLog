@@ -30,6 +30,7 @@ import { appearance, newLookOffer, setSkyMode } from '@/lib/theme';
 import { useUiStore } from '@/stores/ui';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { useTourStore } from '@/stores/tour';
+import { useConsentStore } from '@/stores/consent';
 
 // Seltener gebrauchte Teile als eigene Chunks (kleineres Start-Bundle; offline per Service-Worker-Cache verfügbar):
 // Auswertungen inkl. Chart.js, Plan, Satz-Dialog mit Animationen, Einstellungen, Editoren.
@@ -44,6 +45,8 @@ const CustomExerciseModal = defineAsyncComponent(() => import('@/components/Cust
 const SettingsModal = defineAsyncComponent(() => import('@/components/SettingsModal.vue'));
 const TourOverlay = defineAsyncComponent(() => import('@/components/TourOverlay.vue'));
 const OnboardingSheet = defineAsyncComponent(() => import('@/components/OnboardingSheet.vue'));
+const ConsentSheet = defineAsyncComponent(() => import('@/components/ConsentSheet.vue'));
+const LegalSheet = defineAsyncComponent(() => import('@/components/LegalSheet.vue'));
 const ProgramEditor = defineAsyncComponent(() => import('@/components/ProgramEditor.vue'));
 const MatchModal = defineAsyncComponent(() => import('@/components/MatchModal.vue'));
 const TeamModal = defineAsyncComponent(() => import('@/components/TeamModal.vue'));
@@ -74,10 +77,11 @@ const planned = usePlannedStore();
 const aiStore = useAiStore();
 const onboarding = useOnboardingStore();
 const tour = useTourStore();
+const consent = useConsentStore();
 const { booting, isAuthenticated, tab, authMode, sessionActive } = storeToRefs(app);
 
 /** Dialog-Chunks erst beim ersten Öffnen laden - danach bleiben sie gemountet (Schließen-Animation bleibt erhalten). */
-const used = reactive({ set: false, custom: false, settings: false, editor: false, match: false, team: false, codes: false, info: false, goal: false, routine: false, routineDetail: false, library: false, player: false, tests: false, testDay: false, planned: false, hold: false, builder: false, summary: false, ai: false, profile: false, memory: false, onboarding: false, tour: false });
+const used = reactive({ set: false, custom: false, settings: false, editor: false, match: false, team: false, codes: false, info: false, goal: false, routine: false, routineDetail: false, library: false, player: false, tests: false, testDay: false, planned: false, hold: false, builder: false, summary: false, ai: false, profile: false, memory: false, onboarding: false, tour: false, consent: false, legal: false });
 watchEffect(() => {
   if (app.setModal.open) used.set = true;
   if (app.customModal.open) used.custom = true;
@@ -103,6 +107,8 @@ watchEffect(() => {
   if (aiStore.memoryOpen) used.memory = true;
   if (onboarding.open) used.onboarding = true;
   if (tour.open) used.tour = true;
+  if (consent.askHealth || consent.ai.open) used.consent = true;
+  if (consent.doc) used.legal = true;
 });
 
 onMounted(() => { void app.init(); });
@@ -205,6 +211,8 @@ watch(() => reminders.focus, (f) => {
       <TourOverlay v-if="used.tour" />
     </template>
 
+    <ConsentSheet v-if="used.consent && isAuthenticated" />
+    <LegalSheet v-if="used.legal" />
     <RecoveryCodesModal v-if="used.codes" />
     <ConfirmDialog />
   </div>

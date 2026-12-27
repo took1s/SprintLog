@@ -6,7 +6,9 @@ import AiUsagePanel from '../src/components/AiUsagePanel.vue';
 import { setLocale } from '../src/i18n';
 import { nextQuotaReset } from '../src/lib/aiUsage';
 import { useAiStore } from '../src/stores/ai';
+import { CONSENT_VERSION } from '../src/legal/version';
 import { useAppStore } from '../src/stores/app';
+import { useConsentStore } from '../src/stores/consent';
 
 const status = { enabled: true, remaining: 9, dailyLimit: 12, costs: { quick: 1, deep: 4, plan: 6, analysis: 6 } };
 
@@ -14,6 +16,7 @@ function setup(post: () => Promise<unknown>) {
   const app = useAppStore();
   app.user = { userId: 7, username: 'tester' };
   vi.spyOn(app, 'api').mockReturnValue({ get: async () => status, post: vi.fn(post) } as unknown as ReturnType<typeof app.api>);
+  useConsentStore().state.ai = { version: CONSENT_VERSION, grantedAt: '2026-12-25T08:00:00Z' }; // ohne Einwilligung würde erst gefragt
   const ai = useAiStore();
   ai.status = { ...status };
   return ai;

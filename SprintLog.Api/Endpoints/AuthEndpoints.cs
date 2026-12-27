@@ -83,6 +83,12 @@ public static class AuthEndpoints
             return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Username is already taken.");
         }
 
+        if (req.HealthConsent is { } version)
+        {
+            db.UserConsents.Add(new UserConsent { UserId = user.Id, Kind = UserConsent.Health, Version = version, GrantedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync(ct);
+        }
+
         // Wiederherstellungscodes gleich mitgeben: ohne E-Mail ist das der einzige Weg zurück ins Konto.
         var codes = await recovery.RegenerateAsync(user.Id, ct);
         return Results.Created("/api/auth/me", await SignInAsync(http, user, sessions, tokens, ct, codes));

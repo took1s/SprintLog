@@ -62,6 +62,8 @@ import { coachToday, regionsOf } from '../lib/coach';
 import { effortScale } from '../lib/effort';
 import { answersFor } from '../lib/onboarding';
 import { markNewcomer, useOnboardingStore } from './onboarding';
+import { useConsentStore } from './consent';
+import { CONSENT_VERSION } from '../legal/version';
 import { recommendPlans, scheduleFor, type PlanAnswers } from '../lib/planBuilder';
 import { regionOf } from '../lib/recovery';
 import { isLocalExerciseId, localExerciseId, mergeExercises, queueHasLocalExercises, remapIds, remapKeys, remapQueue, remapSets } from '../lib/offlineExercises';
@@ -263,6 +265,7 @@ export const useAppStore = defineStore('app', () => {
   const plannedStore = usePlannedStore();
   const athleteStore = useAthleteStore();
   const onboardingStore = useOnboardingStore();
+  const consentStore = useConsentStore();
 
   // =====================================================================
   // Zustand
@@ -271,7 +274,7 @@ export const useAppStore = defineStore('app', () => {
   // Auth (die Sitzung selbst liegt in httpOnly-Cookies - hier nur, wer angemeldet ist)
   const user = ref<AuthUser | null>(null);
   const authMode = ref<AuthMode>('login');
-  const authForm = ref({ username: '', password: '', code: '', newPassword: '', login: '' });
+  const authForm = ref({ username: '', password: '', code: '', newPassword: '', login: '', consent: false });
   const authNotice = ref('');
   const authOptions = ref({ emailEnabled: false });
   const resetToken = ref<string | null>(null);
@@ -526,7 +529,7 @@ export const useAppStore = defineStore('app', () => {
   /** Favoriten und Wochenplan warten nur im Gerätespeicher - der Zähler macht Änderungen daran sichtbar. */
   const pendingMapsRev = ref(0);
   /** Alles außer Einheiten, was noch nicht beim Server ist (dieselben Listen wie countUnsent beim Abmelden). */
-  const otherUnsent = computed(() => {
+  const otherUnsent = computed((): number => {
     void pendingMapsRev.value;
     const lists: readonly (readonly { pending?: unknown }[])[] = [
       routinesStore.routines, plannedStore.items, goalsStore.goals, wellness.value, athleteStore.tests, athleteStore.daily, athleteStore.proteinEntries,
@@ -534,7 +537,7 @@ export const useAppStore = defineStore('app', () => {
     return lists.reduce((n, list) => n + list.filter((x) => x.pending).length, 0)
       + exercises.value.filter((e) => isLocalExerciseId(e.id)).length
       + Object.keys(pendingFavorites()).length + Object.keys(pendingSchedules()).length
-      + (onboardingStore.pending ? 1 : 0) + (useAiStore().profile.pending ? 1 : 0);
+      + (onboardingStore.pending ? 1 : 0) + (consentStore.pending ? 1 : 0) + (useAiStore().profile.pending ? 1 : 0);
   });
   const unsentCount = computed(() => pendingCount.value + otherUnsent.value);
   /** Ein Haken ist meist nach Sekundenbruchteilen beim Server: Der Kopf meldet ihn erst, wenn er hängen bleibt. */
@@ -892,13 +895,16 @@ export const useAppStore = defineStore('app', () => {
       } else if (mode === 'register' && f.password.length < 8) {
         authFields.value = { password: [t('auth.errors.passwordShort')] };
         return;
+      } else if (mode === 'register' && !f.consent) {
+        authFields.value = { consent: [t('consent.health.required')] };
+        return;
       }
     }
 
     // Vor dem Warten festhalten: gesendet wird, was beim Antippen im Formular stand
     const request: Record<AuthMode, [string, unknown]> = {
       login: ['/api/auth/login', { username, password: f.password }],
-      register: ['/api/auth/register', { username, password: f.password }],
+      register: ['/api/auth/register', { username, password: f.password, healthConsent: CONSENT_VERSION }],
       recover: ['/api/auth/recover', { username, code: f.code, newPassword: f.newPassword }],
       reset: ['/api/auth/reset-password', { token: resetToken.value, newPassword: f.newPassword }],
       forgot: ['/api/auth/forgot-password', { login: f.login.trim() }],
@@ -940,7 +946,7 @@ export const useAppStore = defineStore('app', () => {
 
   async function completeSignIn(signedIn: AuthUser, message: string) {
     setAuth(signedIn);
-    authForm.value = { username: '', password: '', code: '', newPassword: '', login: '' };
+    authForm.value = { username: '', password: '', code: '', newPassword: '', login: '', consent: false };
     resetToken.value = null;
     authMode.value = 'login';
     hydrate();
@@ -1050,6 +1056,7 @@ export const useAppStore = defineStore('app', () => {
     plannedStore.clear();
     athleteStore.clear();
     onboardingStore.clear();
+    consentStore.clear();
     removeLegacyToken();
     void nativeSession.clear();
     remove(Keys.user);
@@ -1088,6 +1095,7 @@ export const useAppStore = defineStore('app', () => {
     historyKnown.value = readJson<Workout[] | null>(k.history, null) !== null;
     migrateLegacyStorage();
     onboardingStore.hydrate();
+    consentStore.hydrate();
   }
 
   /** Übernimmt Daten aus v2 (globale Schlüssel ohne Nutzerbezug). */
@@ -1120,7 +1128,7 @@ export const useAppStore = defineStore('app', () => {
     // Offline angelegte Übungen zuerst zum Server - Favoriten und Ziele können sonst noch auf lokale IDs zeigen
     const exercisesReady = (async () => { await loadExercises(); await pushLocalExercises(); })();
     await Promise.allSettled([exercisesReady, loadPrograms(), loadTemplates(), loadWellness()]);
-    await Promise.allSettled([loadFavorites(), goalsStore.load(), routinesStore.load(), plannedStore.load(), athleteStore.load(), onboardingStore.load()]);
+    await Promise.allSettled([loadFavorites(), goalsStore.load(), routinesStore.load(), plannedStore.load(), athleteStore.load(), onboardingStore.load(), consentStore.load()]);
     await syncNow({ reload: false });
     await loadHistory();
   }
@@ -1365,7 +1373,7 @@ export const useAppStore = defineStore('app', () => {
     if (exercises.value.some((e) => isLocalExerciseId(e.id))) void pushLocalExercises().then(() => { if (pendingCount.value) void syncNow(); });
     else if (pendingCount.value) void syncNow();
     // Ohne Ausstehendes senden die Stores nichts
-    for (const store of [routinesStore, plannedStore, goalsStore, athleteStore, onboardingStore]) void store.pushPending();
+    for (const store of [routinesStore, plannedStore, goalsStore, athleteStore, onboardingStore, consentStore]) void store.pushPending();
     void pushPendingWellness();
     if (Object.keys(pendingSchedules()).length) void pushPendingSchedules();
     if (useAiStore().profile.pending) void useAiStore().loadProfile();

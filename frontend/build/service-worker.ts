@@ -18,7 +18,8 @@ export function serviceWorker({ publicFiles = ['manifest.json', 'icon-192.png', 
 
       const assets = Object.values(bundle)
         .map((f) => f.fileName)
-        .filter((name) => name !== 'sw.js' && !name.endsWith('.map'))
+        // Rechtsseiten sind für Leute ohne App; in der App stehen dieselben Texte im Bundle
+        .filter((name) => name !== 'sw.js' && !name.endsWith('.map') && !name.startsWith('legal/'))
         .filter((name) => !name.endsWith('.woff2') || FONT_SUBSETS.test(name))
         .filter((name) => !name.endsWith('.woff')) // ältere Formate braucht kein unterstützter Browser
         .sort();

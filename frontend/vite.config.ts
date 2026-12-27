@@ -3,6 +3,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { serviceWorker } from './build/service-worker';
+import { legalPages } from './build/legal-pages';
 import pkg from '../package.json' with { type: 'json' };
 
 const api = process.env.SPRINTLOG_API ?? 'http://localhost:5111'; // dotnet run bzw. npm run mock
@@ -35,7 +36,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     root: fileURLToPath(new URL('.', import.meta.url)),
-    plugins: native ? [vue(), nativeCsp(new URL(nativeApi).origin)] : [vue(), serviceWorker()],
+    plugins: native ? [vue(), nativeCsp(new URL(nativeApi).origin)] : [vue(), legalPages(), serviceWorker()],
     define: {
       // Version der Web-App (package.json) - wird als X-Client-Version an die API geschickt und in den Logs angezeigt.
       __APP_VERSION__: JSON.stringify(pkg.version),

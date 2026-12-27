@@ -34,5 +34,6 @@ export function keepOnlyUnsent(k: UserKeys): void {
 export function countUnsent(k: UserKeys): number {
   const lists = (Object.keys(LISTS) as (keyof typeof LISTS)[]).reduce((n, name) => n + list(k[name]).filter(LISTS[name]).length, 0);
   const maps = [k.favoritesPending, k.schedulePending].reduce((n, key) => n + Object.keys(readJson<object>(key, {})).length, 0);
-  return list(k.queue).length + lists + maps + [k.athlete, k.sport].filter((key) => pending(readJson(key))).length;
+  const consents = readJson<{ pendingHealth?: boolean; pendingAiOff?: boolean }>(k.consents, {});
+  return list(k.queue).length + lists + maps + (consents.pendingHealth || consents.pendingAiOff ? 1 : 0) + [k.athlete, k.sport].filter((key) => pending(readJson(key))).length;
 }

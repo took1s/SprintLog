@@ -50,6 +50,7 @@ public static partial class AiEndpoints
         var userId = http.User.GetUserId();
         if (userId is null) return Results.Unauthorized();
         if (!ai.IsEnabled) return Error(new AiException("ai_disabled", HttpStatusCode.ServiceUnavailable));
+        if (!await ConsentEndpoints.HasAiAsync(db, userId.Value, requestCt)) return Error(new AiException("ai_consent", HttpStatusCode.Forbidden));
         var errors = input.Validate();
         if (errors.HasErrors) return errors.ToResult();
         var limit = await quota.LimitForAsync(http.User, db, requestCt);
@@ -115,6 +116,7 @@ public static partial class AiEndpoints
         var userId = http.User.GetUserId();
         if (userId is null) return Results.Unauthorized();
         if (!ai.IsEnabled) return Error(new AiException("ai_disabled", HttpStatusCode.ServiceUnavailable));
+        if (!await ConsentEndpoints.HasAiAsync(db, userId.Value, requestCt)) return Error(new AiException("ai_consent", HttpStatusCode.Forbidden));
         var errors = input.Validate();
         if (errors.HasErrors) return errors.ToResult();
         var limit = await quota.LimitForAsync(http.User, db, requestCt);
@@ -162,6 +164,7 @@ public static partial class AiEndpoints
         var userId = http.User.GetUserId();
         if (userId is null) return Results.Unauthorized();
         if (!ai.IsEnabled) return Error(new AiException("ai_disabled", HttpStatusCode.ServiceUnavailable));
+        if (!await ConsentEndpoints.HasAiAsync(db, userId.Value, requestCt)) return Error(new AiException("ai_consent", HttpStatusCode.Forbidden));
         var errors = input.Validate();
         if (errors.HasErrors) return errors.ToResult();
         var limit = await quota.LimitForAsync(http.User, db, requestCt);
@@ -217,6 +220,7 @@ public static partial class AiEndpoints
         var userId = http.User.GetUserId();
         if (userId is null) return Results.Unauthorized();
         if (!ai.IsEnabled) return Error(new AiException("ai_disabled", HttpStatusCode.ServiceUnavailable));
+        if (!await ConsentEndpoints.HasAiAsync(db, userId.Value, requestCt)) return Error(new AiException("ai_consent", HttpStatusCode.Forbidden));
         if (!AiRequests.IsValidId(input?.RequestId)) return new ValidationErrors().Add("requestId", "Invalid request id.").ToResult();
         var program = await db.Programs.Include(p => p.Days).ThenInclude(d => d.Exercises).FirstOrDefaultAsync(p => p.Id == id && p.UserId == userId, requestCt);
         if (program is null) return Results.NotFound();

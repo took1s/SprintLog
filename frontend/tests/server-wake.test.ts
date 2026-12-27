@@ -6,6 +6,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { flushPromises, mount } from '@vue/test-utils';
 import AuthView from '../src/components/AuthView.vue';
 import { useAppStore } from '../src/stores/app';
+import { CONSENT_VERSION } from '../src/legal/version';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 type Reply = () => Response | Promise<Response>;
@@ -58,6 +59,18 @@ describe('signing in while the server wakes up', () => {
       expect(app.serverWaking).toBe(false);
       expect(count('POST /api/auth/login')).toBe(1);
     });
+
+  test('registering while the server wakes up still sends the consent to health data', async () => {
+    const { count } = server({ wakesAfter: 30_000, routes: { 'POST /api/auth/register': () => json({ userId: 8, username: 'anna' }) } });
+    const app = fillIn();
+    app.setAuthMode('register');
+    app.authForm.consent = true;
+    void app.submitAuth();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(count('POST /api/auth/register')).toBe(1);
+    const sent = vi.mocked(fetch).mock.calls.find(([url]) => url === '/api/auth/register')?.[1]?.body;
+    expect(JSON.parse(String(sent))).toMatchObject({ username: 'anna', healthConsent: CONSENT_VERSION });
+  });
 
   test('the screen says that the server is waking up', async () => {
     server({ wakesAfter: 60_000 });
