@@ -8,7 +8,7 @@ import { t, locale, setLocale, SUPPORTED_LOCALES } from '@/i18n';
 import { activeScheme, appearance, setScheme, setSkyMode } from '@/lib/theme';
 
 const app = useAppStore();
-const { authBusy, authError, authNotice, authForm, authMode, authOptions, isAuthenticated } = storeToRefs(app);
+const { authBusy, serverWaking, authError, authNotice, authForm, authMode, authOptions, isAuthenticated } = storeToRefs(app);
 const { fieldError, submitAuth, setAuthMode } = app;
 
 const FEATURES = ['oneTap', 'insights', 'offline'] as const;
@@ -150,6 +150,8 @@ import BrandMark from '@/components/BrandMark.vue';
 
         <p v-if="authNotice" class="mb-4 rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-300" role="status">{{ authNotice }}</p>
         <p v-if="authError" class="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400" role="alert">{{ authError }}</p>
+
+        <p v-if="serverWaking" data-test="server-waking" class="mb-4 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-slate-300" role="status">{{ t('auth.waking') }}</p>
 
         <button type="submit" :disabled="authBusy || (authMode === 'forgot' && !!authNotice)" class="btn-primary mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-base">
           <span v-if="authBusy" class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>

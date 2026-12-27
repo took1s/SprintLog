@@ -140,6 +140,7 @@ export const en = {
     codeInfo: 'You got 10 recovery codes when you created the account. Each code works once.',
     usernamePlaceholder: 'athlete_01',
     loginPlaceholder: 'athlete_01 or you@example.com',
+    waking: 'The server is waking up, this usually takes up to a minute. No need to tap again, it continues by itself.',
     errors: {
       usernameRequired: 'Username is required.',
       credentialsRequired: 'Username and password are required.',
@@ -147,6 +148,7 @@ export const en = {
       codeRequired: 'Enter one of your recovery codes.',
       passwordShort: 'Password must be at least 8 characters.',
       offline: 'No connection to server. Signing in requires internet once.',
+      serverAsleep: 'The server is not responding. Try again in a few minutes.',
       sessionExpired: 'Session expired. Please log in again.',
     },
     notice: { resetSent: 'If the account has a confirmed e-mail, a reset link is on its way. Check your inbox (and spam).' },

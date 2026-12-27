@@ -50,6 +50,7 @@ function server(custom: Handler = () => undefined) {
     const method = init?.method ?? 'GET';
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     if (url === '/api/auth/login') { as = body.username === 'anna' ? 7 : 8; return json({ userId: as, username: body.username }); }
+    if (url === '/api/auth/options') return json({ emailEnabled: false });
     if (method !== 'GET' && !url.startsWith('/api/auth/')) writes.push({ method, url, as, body });
     const own = await custom(method, url, body);
     if (own) return own;
