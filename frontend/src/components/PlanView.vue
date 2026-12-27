@@ -24,7 +24,7 @@ import PlanProgram from '@/components/plan/PlanProgram.vue';
 import PlanWeek from '@/components/plan/PlanWeek.vue';
 
 const app = useAppStore();
-const { activeProgram, checkIn, loadZone, loadingPrograms, otherPrograms, readinessToday, sessionActive } = storeToRefs(app);
+const { activeProgram, checkInAsked, loadZone, loadingPrograms, otherPrograms, readinessToday, sessionActive } = storeToRefs(app);
 const { views: goals } = storeToRefs(useGoalsStore());
 const { next: extras } = storeToRefs(usePlannedStore());
 const routines = useRoutinesStore();
@@ -71,7 +71,8 @@ const root = useTemplateRef<HTMLElement>('root');
 useSwipeNav(root, (dir) => { if (dir < 0) void close(); }, () => !!page.value);
 
 // Check-in von «Главная» oder aus einer Erinnerung: direkt die Eingabe zeigen (auch wenn der Bereich gerade erst öffnet)
-watch(() => checkIn.value.open, (isOpen) => { if (isOpen && page.value !== 'wellness') void open('wellness'); }, { immediate: true });
+// Die Bitte gilt einmal: sonst ging die Eingabe bei jedem Wisch zum Plan wieder auf, sobald sie einmal ohne «Abbrechen» verlassen war
+watch(checkInAsked, (asked) => { if (!asked) return; checkInAsked.value = false; if (page.value !== 'wellness') void open('wellness'); }, { immediate: true });
 // Plan gestartet, gewechselt oder pausiert: zurück zur Woche, dort steht das Ergebnis
 watch(() => activeProgram.value?.id, () => { if (page.value === 'program' || page.value === 'library' || page.value === 'own') { page.value = null; window.scrollTo(0, 0); } });
 watch(() => otherPrograms.value.length, (n) => { if (!n && page.value === 'own') page.value = null; });
