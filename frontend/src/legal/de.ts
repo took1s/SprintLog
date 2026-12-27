@@ -20,7 +20,7 @@ export const de: LegalTexts = {
           'Gesundheit, soweit du es einträgst: Körpergewicht, Eiweiß, Schlaf, Energie, Muskelkater, Stimmung, Schmerzen, Verletzungen, Ruhepuls, Herzfrequenzvariabilität, Schritte.',
           'Apple Health (nur iPhone-App und nur mit deiner Freigabe): Schlaf, Ruhepuls, Herzfrequenzvariabilität, Schritte und Trainings. Die App schreibt nichts in Apple Health und nutzt diese Daten nie für Werbung.',
           'Sportler-Profil und Gedächtnis des Coachs: Position, Geburtsjahr, Größe, Gewicht, Ziele, Verletzungen, Ausrüstung und was der Coach sich merken soll.',
-          'Technik: Zeitpunkt, aufgerufene Funktion, Antwortzeit, App-Version und Nutzernummer jeder Anfrage. Beim Hoster fällt dabei auch deine IP-Adresse an.',
+          'Technik: Zeitpunkt, aufgerufene Funktion, Antwortzeit, App-Version und Nutzernummer jeder Anfrage. Beim Hoster fällt dabei auch deine IP-Adresse an. Gegen das Erraten von Passwörtern zählt der Server Anfragen pro IP-Adresse; dafür bleibt sie nur kurz im Arbeitsspeicher.',
         ] },
         { title: 'Wofür und auf welcher Grundlage', list: [
           'Konto und Training: um dir die App bereitzustellen (Art. 6 Abs. 1 b DSGVO).',

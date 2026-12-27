@@ -3261,7 +3261,7 @@ test('look: four modes in the settings colour the whole app, the picture is only
   // Ohne Netz: das Bild kommt aus dem Vorrat, auch das des anderen Modus
   await page.evaluate(() => navigator.serviceWorker.ready);
   const stored = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat().filter((u) => u.endsWith('.webp')));
-  assert.deepEqual(stored.map((u) => u.match(/\w+-(?:day|night)/)[0]).sort(), ['coach', 'core', 'data', 'field', 'general', 'home', 'legs', 'plan', 'press', 'pull'].flatMap((n) => [`${n}-day`, `${n}-night`]));
+  assert.deepEqual(stored.map((u) => u.match(/\w+-(?:day|night)/)[0]).sort(), ['coach', 'core', 'data', 'field', 'general', 'home', 'legs', 'login', 'plan', 'press', 'pull'].flatMap((n) => [`${n}-day`, `${n}-night`]));
   assert.deepEqual(errors, []);
   assert.deepEqual(await page.evaluate(() => window.__cspViolations), []);
   await context.close();
@@ -3288,11 +3288,77 @@ test('update: an unchanged picture comes from the old version\'s cache, a broken
     for (const r of await cache.keys()) if (r.url.endsWith('.webp')) { const x = await cache.match(r); out[r.url.match(/\w+-(?:day|night)/)[0]] = [x.headers.get('content-type'), (await x.blob()).size]; }
     return out;
   });
-  assert.equal(Object.keys(got).length, 20);
+  assert.equal(Object.keys(got).length, 22);
   for (const [name, [type, size]] of Object.entries(got)) {
     if (name.endsWith('night')) assert.deepEqual([type, size], ['image/webp', 4], `${name}: kept, not downloaded again`);
     else assert.ok(type === 'image/webp' && size > 10000, `${name}: the broken entry was replaced`);
   }
+  await context.close();
+});
+
+test('home screen app on iOS 26: header text, settings, first questions and messages stand below the blur of the system', async () => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true, locale: 'en-US' });
+  await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  const NOTCH = 50;
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: NOTCH, bottom: 34 } });
+  await registerWithCodes(page, `edge_${Date.now()}`, { onboarding: true });
+  const middle = async (sel) => { const b = await page.locator(sel).first().boundingBox(); return Math.round(b.y + b.height / 2) - NOTCH; };
+  await page.waitForSelector('[data-test=onboarding-skip]');
+  await page.waitForTimeout(400);
+  assert.ok(await middle('[data-test=onboarding-skip]') >= 40, 'first questions');
+  await page.click('[data-test=onboarding-skip]');
+  await page.click('[data-test=tour-finish]');
+  for (const i of [0, 1, 2, 3]) {
+    await page.locator('[data-test=main-tabs] [role=tab]').nth(i).tap();
+    await page.waitForTimeout(150);
+    for (const sel of ['[data-test=app-title]', '.app-header .header-btn']) assert.ok(await middle(sel) >= 44, `tab ${i}: ${sel} ${await middle(sel)}`);
+    const gap = await page.evaluate(() => document.querySelector('main :is(h1, h2, h3, .pic-text)').getBoundingClientRect().top - document.querySelector('.app-header').getBoundingClientRect().bottom);
+    assert.ok(gap >= 24, `tab ${i}: first text ${gap}px below the header`);
+  }
+  await page.locator('.app-header .header-btn').last().tap();
+  await page.waitForSelector('.settings-panel');
+  await page.waitForTimeout(400);
+  assert.ok(await middle('.settings-panel .app-header-row button') >= 44, 'settings');
+  assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.toast-stack')).top)) >= NOTCH + 36, 'messages');
+  await context.close();
+});
+
+test('sign-in screen: photo above, the whole form fits without scrolling, header readable on the photo (ru, de, day and night)', async () => {
+  const { page, errors, context } = await newPage();
+  const lab = await (await browser.newContext()).newPage();
+  const cdp = await context.newCDPSession(page);
+  const bad = [];
+  for (const [w, h, top] of [[393, 852, 59], [375, 812, 50], [360, 640, 0]]) {
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom: top ? 34 : 0 } });
+    await page.setViewportSize({ width: w, height: h });
+    for (const [theme, scheme, lang] of [['sky', 'light', 'de'], ['sky', 'dark', 'ru'], ['redmoon', 'dark', 'ru']]) {
+      await page.goto(BASE);
+      await page.evaluate(([t, s, l]) => { localStorage.setItem('sprintlog:appearance', JSON.stringify({ theme: t, scheme: s, v: 3 })); localStorage.setItem('sprintlog:locale', l); }, [theme, scheme, lang]);
+      await page.reload();
+      await page.waitForSelector('#auth-user');
+      const what = `${w}x${h} ${theme} ${scheme}`;
+      const m = await page.evaluate(() => {
+        const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+        return { wide: document.documentElement.scrollWidth - innerWidth, button: box('button[type=submit]').bottom, photo: box('.login-sheet').top, left: box('[data-test=login-picture]').left, right: box('[data-test=login-picture]').right };
+      });
+      if (m.wide > 0 || m.left !== 0 || m.right !== w) bad.push(`${what}: photo ${m.left}-${m.right}, ${m.wide}px too wide`);
+      if (m.button > h) bad.push(`${what}: button ends at ${m.button}`);
+      if (m.photo < 230) bad.push(`${what}: photo only ${m.photo}px`);
+      const head = page.locator('.login-head > *');
+      for (const i of [0, 1]) {
+        const el = head.nth(i);
+        const clip = await el.boundingBox();
+        const color = await el.evaluate((e) => { const c = getComputedStyle(e).color; e.style.visibility = 'hidden'; return c; });
+        const png = (await page.screenshot({ clip })).toString('base64');
+        const c = await lab.evaluate(minContrast, [png, color]);
+        if (c < 4.5) bad.push(`${what}: header ${i} ${c.toFixed(2)}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+  assert.deepEqual(errors, []);
   await context.close();
 });
 
@@ -3332,6 +3398,12 @@ test('coach picture: first questions and empty chat only, the chat says an AI an
   await page.waitForSelector('[data-test=ai-chat]');
   assert.match(await page.innerText('[data-test=ai-empty]'), /An AI answers here, not a person/);
   await page.waitForFunction(() => document.querySelector('[data-test=coach-picture]')?.getBoundingClientRect().height > 150);
+  // Das Bild schließt an den Kopf des Fensters an, und beim ausführlichen Modus (mehr Text unten) bleibt es stehen
+  const starts = () => page.evaluate(() => Math.round(document.querySelector('[data-test=coach-picture]').getBoundingClientRect().top - document.querySelector('[data-test=ai-chat] header').getBoundingClientRect().bottom));
+  assert.equal(await starts(), 0);
+  await page.click('[data-test=ai-mode-deep]');
+  assert.ok(await picture.isVisible(), 'picture stays in the detailed mode');
+  assert.equal(await starts(), 0);
   // Tastatur offen (lib/scrollLock setzt das Merkmal) oder kein Platz: kein Bild, alle Fragen bleiben erreichbar
   await page.evaluate(() => { document.documentElement.dataset.keyboard = ''; });
   assert.equal(await picture.isVisible(), false);
@@ -3402,6 +3474,21 @@ test('swipe between the four tabs: neighbours only, not on inner pages, chips, t
   await swipe(60, 330, 500);
   await tp.waitForSelector('[data-test=plan-week]');
   await at(2, 'back to the week, not to the tab before');
+
+  // Check-in geöffnet und ohne «Abbrechen» verlassen: der nächste Wisch zum Plan zeigt die Woche, nicht wieder die Eingabe
+  await tp.tap('[data-plan-row=wellness]');
+  await tp.tap('[data-test=check-in]');
+  await tp.tap('[data-wellness=sleep-4]');
+  await swipe(60, 330, 500);
+  await tp.waitForSelector('[data-test=plan-week]');
+  await swipe(60, 330, 250);
+  await swipe(330, 60, 250);
+  await at(2, 'on the plan again');
+  assert.equal(await tp.locator('[data-page=wellness]').count(), 0, 'the check-in does not open by itself');
+  // Angefangene Antworten sind noch da
+  await tp.tap('[data-plan-row=wellness]');
+  assert.equal(await tp.getAttribute('[data-wellness=sleep-4]', 'aria-checked'), 'true');
+  await swipe(60, 330, 500);
 
   await tab(1);
   await tp.tap('[data-test=open-catalog]');

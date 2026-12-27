@@ -167,7 +167,7 @@ builder.Services.AddRateLimiter(options =>
     {
         var limit = http.RequestServices.GetRequiredService<IConfiguration>().GetValue("RateLimiting:AuthPermitLimit", 10);
         return RateLimitPartition.GetFixedWindowLimiter(
-            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            ClientAddress.RateLimitKey(http),
             _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
     });
     // KI: höchstens 6 Anfragen pro Minute (läuft vor der Authentifizierung, daher pro IP; das Tageskontingent pro Nutzer regelt AiQuota)
@@ -175,16 +175,16 @@ builder.Services.AddRateLimiter(options =>
     {
         var limit = http.RequestServices.GetRequiredService<IConfiguration>().GetValue("RateLimiting:AiPermitLimit", 6);
         return RateLimitPartition.GetFixedWindowLimiter(
-            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            ClientAddress.RateLimitKey(http),
             _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
     });
     // Browser-Fehler: höchstens 30 Meldungen pro Minute und IP (eine Fehlerschleife soll das Kontingent nicht leeren).
     options.AddPolicy(MonitoringEndpoints.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        ClientAddress.RateLimitKey(http),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
-// Hinter dem Render-Proxy: echte Client-IP aus X-Forwarded-For übernehmen (wichtig für das Rate Limiting).
+// Hinter dem Render-Proxy: https aus X-Forwarded-Proto übernehmen. Die Adresse für die Rate Limits kommt aus ClientAddress.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;

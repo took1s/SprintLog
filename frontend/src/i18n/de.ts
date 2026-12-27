@@ -141,6 +141,7 @@ export const de: Messages = {
     codeInfo: 'Beim Erstellen des Kontos hast du 10 Wiederherstellungscodes bekommen. Jeder Code funktioniert einmal.',
     usernamePlaceholder: 'athlet_01',
     loginPlaceholder: 'athlet_01 oder du@beispiel.de',
+    waking: 'Der Server wacht gerade auf, das dauert meist bis zu einer Minute. Du musst nicht noch einmal tippen, es geht von selbst weiter.',
     errors: {
       usernameRequired: 'Benutzername ist erforderlich.',
       credentialsRequired: 'Benutzername und Passwort sind erforderlich.',
@@ -148,6 +149,7 @@ export const de: Messages = {
       codeRequired: 'Gib einen deiner Wiederherstellungscodes ein.',
       passwordShort: 'Das Passwort muss mindestens 8 Zeichen haben.',
       offline: 'Keine Verbindung zum Server. Für die Anmeldung ist einmal Internet nötig.',
+      serverAsleep: 'Der Server antwortet nicht. Versuch es in ein paar Minuten noch einmal.',
       sessionExpired: 'Sitzung abgelaufen. Bitte melde dich erneut an.',
     },
     notice: { resetSent: 'Wenn das Konto eine bestätigte E-Mail hat, ist ein Link unterwegs. Prüfe deinen Posteingang (und den Spam-Ordner).' },

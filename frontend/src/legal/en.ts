@@ -20,7 +20,7 @@ export const en: LegalTexts = {
           'Health, as far as you enter it: body weight, protein, sleep, energy, soreness, mood, pain, injuries, resting heart rate, heart rate variability, steps.',
           'Apple Health (iPhone app only, and only if you allow it): sleep, resting heart rate, heart rate variability, steps and workouts. The app writes nothing to Apple Health and never uses this data for advertising.',
           'Athlete profile and coach memory: position, year of birth, height, weight, goals, injuries, equipment and what the coach should remember.',
-          'Technical data: time, function called, response time, app version and user number of each request. Our host also sees your IP address.',
+          'Technical data: time, function called, response time, app version and user number of each request. Our host also sees your IP address. To stop password guessing, the server counts requests per IP address; for this it is only kept in memory for a short time.',
         ] },
         { title: 'Why, and on what legal basis', list: [
           'Account and training: to provide the app (Art. 6(1)(b) GDPR).',

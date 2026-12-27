@@ -153,7 +153,7 @@ watch(() => reminders.focus, (f) => {
 </script>
 
 <template>
-  <div class="relative mx-auto w-full px-4 sm:px-8" :class="framed ? 'page max-w-3xl pb-40' : 'max-w-5xl pb-8 pt-4 sm:pt-8'">
+  <div class="relative mx-auto w-full px-4 sm:px-8" :class="framed ? 'page max-w-3xl pb-40' : 'login-page'">
     <div class="bg-orb-1"></div>
     <div class="bg-orb-2"></div>
     <HalloweenDecor v-if="appearance.theme === 'halloween'" />

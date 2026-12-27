@@ -5,6 +5,7 @@ import { closeTopSheet } from '@/lib/gestures';
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { createApi, type Api, type FieldErrors, forAccount, isApiError } from '../lib/api';
+import { waitForServer } from '../lib/serverWake';
 import { Keys, userKeys, readJson, writeJson, remove, decodeToken, newClientId } from '../lib/storage';
 import { createAckLog, isTemporaryError, mergeFresh } from '../lib/clientSync';
 import { countUnsent, keepOnlyUnsent } from '../lib/unsent';
@@ -280,6 +281,8 @@ export const useAppStore = defineStore('app', () => {
   /** Frisch erzeugte Wiederherstellungscodes - werden genau einmal angezeigt. */
   const recoveryCodes = ref<string[] | null>(null);
   const authBusy = ref(false);
+  /** Anmeldung wartet, weil der Server erst aufwacht (Render Free): Hinweis statt endlosem Kreisel. */
+  const serverWaking = ref(false);
   const authError = ref('');
   const authFields = ref<FieldErrors>({});
   const booting = ref(true);
@@ -898,21 +901,25 @@ export const useAppStore = defineStore('app', () => {
       }
     }
 
+    // Vor dem Warten festhalten: gesendet wird, was beim Antippen im Formular stand
+    const request: Record<AuthMode, [string, unknown]> = {
+      login: ['/api/auth/login', { username, password: f.password }],
+      register: ['/api/auth/register', { username, password: f.password, healthConsent: CONSENT_VERSION }],
+      recover: ['/api/auth/recover', { username, code: f.code, newPassword: f.newPassword }],
+      reset: ['/api/auth/reset-password', { token: resetToken.value, newPassword: f.newPassword }],
+      forgot: ['/api/auth/forgot-password', { login: f.login.trim() }],
+    };
+    const [path, body] = request[mode];
+
     authBusy.value = true;
     try {
+      await serverReady();
+      if (authMode.value !== mode) return; // während des Wartens ein anderes Formular geöffnet
       if (mode === 'forgot') {
-        await api().post('/api/auth/forgot-password', { login: f.login.trim() });
+        await api().post(path, body);
         authNotice.value = t('auth.notice.resetSent');
         return;
       }
-      const request: Record<AuthMode, [string, unknown]> = {
-        login: ['/api/auth/login', { username, password: f.password }],
-        register: ['/api/auth/register', { username, password: f.password, healthConsent: CONSENT_VERSION }],
-        recover: ['/api/auth/recover', { username, code: f.code, newPassword: f.newPassword }],
-        reset: ['/api/auth/reset-password', { token: resetToken.value, newPassword: f.newPassword }],
-        forgot: ['', null],
-      };
-      const [path, body] = request[mode];
       const result = await api().post<AuthResult>(path, body);
       if (result.recoveryCodes?.length) recoveryCodes.value = result.recoveryCodes;
       if (mode === 'register') {
@@ -929,7 +936,8 @@ export const useAppStore = defineStore('app', () => {
         forgot: '',
       }[mode]);
     } catch (e) {
-      authError.value = isNetworkError(e) ? t('auth.errors.offline') : errorMessage(e);
+      if (authMode.value !== mode) return;
+      authError.value = isNetworkError(e) ? t('auth.errors.offline') : isApiError(e) && e.message === 'server_asleep' ? t('auth.errors.serverAsleep') : errorMessage(e);
       authFields.value = isApiError(e) ? e.fields : {};
     } finally {
       authBusy.value = false;
@@ -944,6 +952,7 @@ export const useAppStore = defineStore('app', () => {
     hydrate();
     // Bei den Start-Fragen läge der Gruß genau über "Zurück" und "Überspringen"
     if (!onboardingStore.open) toast(message, 'success');
+    authBusy.value = false; // angemeldet: das Laden der Daten gehört nicht mehr zum Formular
     await refreshAll();
   }
 
@@ -956,8 +965,27 @@ export const useAppStore = defineStore('app', () => {
 
   function toggleAuthMode() { setAuthMode(authMode.value === 'login' ? 'register' : 'login'); }
 
+  /** Antwortet unsere API? Die Anfrage braucht keine Anmeldung und zählt nicht als Anmeldeversuch. */
+  async function probeServer() {
+    const options = await client.get<{ emailEnabled: boolean } | null>('/api/auth/options');
+    if (typeof options?.emailEnabled !== 'boolean') throw new Error('not our API'); // Ladeseite des Hosters
+    authOptions.value = options;
+  }
+  let waking: Promise<void> | null = null;
+  /** Wartet auf den Server; gleichzeitige Aufrufer teilen sich einen Durchlauf. */
+  function wakeServer(): Promise<void> {
+    waking ??= waitForServer(probeServer).finally(() => { waking = null; });
+    return waking;
+  }
+  /** Wie wakeServer, mit Hinweis auf dem Anmeldebildschirm, sobald es länger dauert als eine normale Antwort. */
+  async function serverReady() {
+    const hint = setTimeout(() => { serverWaking.value = true; }, 2_500);
+    try { await wakeServer(); } finally { clearTimeout(hint); serverWaking.value = false; }
+  }
+
+  /** Beim Öffnen des Anmeldebildschirms: weckt den Server schon, während jemand Name und Passwort eingibt. */
   async function loadAuthOptions() {
-    try { authOptions.value = await api().get<{ emailEnabled: boolean }>('/api/auth/options'); } catch { /* offline: ohne E-Mail-Option */ }
+    try { await wakeServer(); } catch { /* offline: ohne E-Mail-Option */ }
   }
 
   function fieldError(field: string): string {
@@ -972,12 +1000,17 @@ export const useAppStore = defineStore('app', () => {
   }
 
   /** Beim Start: Sitzung erneuern (gleitende 30 Tage). Offline bleibt man angemeldet und arbeitet lokal. */
-  async function refreshSession() {
+  async function refreshSession({ retry = true } = {}): Promise<void> {
     try {
       if (await client.refreshSession()) markOnline();
       else handleUnauthorized();
     } catch (e) {
       if (isNetworkError(e)) online.value = false;
+      if (!retry || !keepPending(e)) return;
+      // Server schläft noch: einmal warten und die Daten dann doch laden (sonst bliebe bis zum nächsten Start der alte Stand)
+      const epoch = accountEpoch;
+      try { await wakeServer(); } catch { return; }
+      if (epoch === accountEpoch) await refreshSession({ retry: false });
     }
   }
 
@@ -2584,6 +2617,8 @@ export const useAppStore = defineStore('app', () => {
   // Tägliches Befinden (Wellness) - lokal zuerst, dann PUT pro Tag
   // =====================================================================
   const wellness = ref<WellnessEntry[]>([]);
+  /** «Zeig den Check-in jetzt» - einmalige Bitte an den Plan-Bereich, der sie abholt. `open` allein bleibt stehen, wenn man die Seite ohne «Abbrechen» verlässt. */
+  const checkInAsked = ref(false);
   const checkIn = ref({ open: false, date: localDay(), sleep: null as number | null, energy: null as number | null, soreness: null as number | null, mood: null as number | null, sleepHours: null as number | null, note: '', busy: false });
   const todayWellness = computed(() => wellness.value.find((w) => w.date === localDay(clockDate.value)) ?? null);
   /** Wert, Einstufung gegen die eigene Norm und Gründe (lib/readiness.ts). */
@@ -2651,6 +2686,7 @@ export const useAppStore = defineStore('app', () => {
     const day = date > localDay(clockDate.value) ? localDay(clockDate.value) : date;
     const entry = wellness.value.find((w) => w.date === day) ?? null;
     const watchSleep = athleteStore.daily.find((d) => d.day === day)?.sleepMinutes;
+    checkInAsked.value = true;
     checkIn.value = {
       open: true, date: day, busy: false,
       // Neuer Tag: nichts vorbelegt - eine nicht angefasste Anfrage soll nicht als "mittel" zählen
@@ -3361,7 +3397,7 @@ export const useAppStore = defineStore('app', () => {
 
   return {
     // Zustand
-    user, authMode, authForm, authBusy, authError, authFields, authNotice, authOptions, resetToken, recoveryCodes, booting, security,
+    user, authMode, authForm, authBusy, serverWaking, authError, authFields, authNotice, authOptions, resetToken, recoveryCodes, booting, security,
     online, syncing, updateWorker,
     exercises, history, favorites, queue, loadingExercises, loadingHistory, programs, templates, loadingPrograms, programEditor, expandedDay,
     tab, area, openTraining, dataPage, search, sortMode, sortOpen, muscleFilters,
@@ -3375,7 +3411,7 @@ export const useAppStore = defineStore('app', () => {
     isAuthenticated, keys, exercisesById, allWorkouts, records, prInfo, usage, clockDate,
     calendarFocus, openCalendarDay, activeProgram, otherPrograms, programInfo, nextPlanKicker, loadInfo, loadZone, planTargets, planProgress, exerciseGroups,
     planWeek, isDeloadNow, currentPrescription, templateFilter, filteredTemplates,
-    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, matchLoggedToday, setWorkoutHealth, logWatchSession, wellness, nights, checkIn, todayWellness, readinessInfo, readinessToday, readinessWeek, readinessDays, readinessHint, checkInReady,
+    rememberExercises, matchModal, openMatchModal, saveMatch, teamModal, openTeamModal, saveTeam, teamLoggedToday, matchLoggedToday, setWorkoutHealth, logWatchSession, wellness, nights, checkIn, checkInAsked, todayWellness, readinessInfo, readinessToday, readinessWeek, readinessDays, readinessHint, checkInReady,
     loadWellness, pushPendingWellness, openCheckIn, setWellnessValue, saveCheckIn, checkInDays, missedYesterday, progressInPlan,
     pendingCount, unsentCount, shownUnsent, failedCount, syncState, syncAll, storing,
     categoryExercises, availableMuscleGroups, allMuscleGroups, filteredExercises, sortLabel,

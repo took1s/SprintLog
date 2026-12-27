@@ -184,8 +184,8 @@
 [data-theme] { --accent-ring: var(--c-accent); --c-today: var(--accent-ring); }
 
 /* Gemeinsamer Rahmen aller Bereiche (app.css "Rahmen"): --c-top farbiger Kopfbereich, --c-sheet Blatt darunter,
-   --c-glass Glas der festen Leisten, --c-status dunkler Grund hinter der weißen iOS-Uhrzeit (nur hell). Abgeleitet, damit jedes Theme passt; Himmel und Roter Mond haben eigene Töne. */
-[data-theme] { --c-sheet: var(--c-surface); --c-glass: var(--c-bg); --c-top: var(--c-surface-2); }
+   --c-glass Glas der festen Leisten, --c-status dunkler Grund hinter der weißen iOS-Uhrzeit (nur hell). --c-on-pic Schrift und --c-veil Schleier direkt auf einem dunklen Foto (Anmeldung). Abgeleitet, damit jedes Theme passt; Himmel und Roter Mond haben eigene Töne. */
+[data-theme] { --c-sheet: var(--c-surface); --c-glass: var(--c-bg); --c-top: var(--c-surface-2); --c-pic-tint: 255 255 255; --c-on-pic: 255 255 255; --c-veil: 6 10 18; }
 [data-theme][data-scheme='light'] { --c-top: var(--c-well); --c-glass: var(--c-surface); --c-status: 92 98 110; }
 
 /* ============================== Farben ============================== */

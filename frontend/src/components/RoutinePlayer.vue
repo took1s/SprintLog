@@ -259,7 +259,7 @@ const clock = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).
   <transition name="fade">
       <div v-if="r" class="routine-player fixed inset-0 z-[80] flex flex-col" role="dialog" aria-modal="true" :aria-label="r.title" data-test="routine-player" @keydown.esc.stop="close">
           <!-- Kopf: Titel, Schritt x von y, Fortschritt -->
-          <header class="flex items-center gap-3 px-5 pb-2" :style="{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }">
+          <header class="flex items-center gap-3 px-5 pb-2" :style="{ paddingTop: 'calc(max(1rem, env(safe-area-inset-top)) + var(--edge))' }">
               <button type="button" class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white" :aria-label="t('routines.player.exit')" data-test="player-close" @click="close">✕</button>
               <div class="min-w-0 flex-1">
                   <p class="truncate text-tiny font-bold caps tracking-label text-accent">{{ r.title }}<template v-if="roundLabel"> · <span data-test="player-round">{{ roundLabel }}</span></template></p>

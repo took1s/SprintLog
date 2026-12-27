@@ -160,7 +160,7 @@ function backToTests() { if (s.value) athlete.patchTestDay({ stage: 'block', blo
 <template>
   <transition name="fade">
       <div v-if="testDayOpen" class="routine-player fixed inset-0 z-[80] flex flex-col" role="dialog" aria-modal="true" :aria-label="t('testDay.title')" data-test="test-day" @keydown.esc.stop="minimize">
-          <header class="flex items-center gap-3 px-5 pb-2" :style="{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }">
+          <header class="flex items-center gap-3 px-5 pb-2" :style="{ paddingTop: 'calc(max(1rem, env(safe-area-inset-top)) + var(--edge))' }">
               <button type="button" class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white" :aria-label="t('testDay.minimize')" data-test="test-day-close" @click="minimize">
                   <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
               </button>

@@ -56,7 +56,7 @@ watch([step, visible], () => { if (visible.value) void nextTick(() => title.valu
 <template>
   <transition name="sheet">
       <div v-if="visible" class="onboarding fixed inset-0 z-[80] flex justify-center bg-ink" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" :class="{ 'has-pic': picture }" data-test="onboarding" :data-step="step">
-          <div class="flex h-full w-full max-w-md flex-col px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
+          <div class="flex h-full w-full max-w-md flex-col px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[calc(max(1rem,env(safe-area-inset-top))+var(--edge))]">
               <div class="relative z-[2] flex min-h-[2.75rem] items-center justify-between gap-3">
                   <button v-if="index > 0" type="button" class="-ml-2 min-h-[2.75rem] px-2 text-sm font-bold text-white" data-test="onboarding-back" @click="onboarding.go(-1)">‹ {{ t('onboarding.back') }}</button>
                   <span v-else></span>
